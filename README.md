@@ -1,0 +1,28 @@
+# Github Tool Index
+
+Tyler's index of AI tools, MCP servers, CLIs, skills, frameworks, and repos —
+257 tools catalogued from his saved GitHub collection, each with a researched
+description, how it's used, keywords, and tracking status.
+
+## What's in here
+
+- `github-tools-inventory.md` — the full index: 257 tools grouped by shelf
+  (A–N), with descriptions, how-used notes, keywords, repo links, and
+  installed/active tracking status.
+- `tool-keywords.json` — the same data as structured JSON: repo, description,
+  how_used, keywords, and source per tool. Built for semantic search over the
+  index.
+
+## Source
+
+Built from Tyler's saved "github" Instagram collection on @andersonphotovideo,
+verified repo-by-repo against GitHub on Nov 28, 2026, with a description and
+keyword research pass the same day. Descriptions are what the repos and their
+docs say — not endorsements, and install status is "none until used" unless
+a tool is tracked as installed.
+
+## The dashboard
+
+The interactive version of this index — the GitHub Tools Dashboard with
+search, shelves, and tracking — lives in Muse, not in this repo. This repo
+holds the underlying data.
