@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#e4dcd0" />
+    <title>Tool shelf</title>
+    <link rel="stylesheet" href="../design/tokens.css" />
+    <link rel="stylesheet" href="../design/components.css" />
+    <link rel="stylesheet" href="page.css" />
+  </head>
+  <body>
+    <a class="skip" href="#tools">Skip to the tools</a>
+    <div class="page">
+      <header class="mast">
+        <p class="eyebrow">Private index</p>
+        <h1>The shelf</h1>
+        <p class="lede">
+          Tap a box to hide everything else. Animation, Video, 3D, Voice,
+          and the other boxes all work the same way. Tap a second box to add it.
+        </p>
+        <form id="search-form" role="search">
+          <label class="search-label" for="q">Search</label>
+          <input
+            id="q"
+            class="search"
+            type="search"
+            name="q"
+            placeholder="Try blender or animation"
+            autocomplete="off"
+          />
+          <p class="search-hint">Exact words come first. Close matches follow.</p>
+        </form>
+      </header>
+
+      <h2 class="block-label" id="show-only">Show only</h2>
+      <div id="picked" class="picked" hidden></div>
+      <div id="tiles" aria-labelledby="show-only"></div>
+
+      <div class="toolbar">
+        <p class="showing" id="showing" aria-live="polite">Loading the shelf…</p>
+        <div class="fold">
+          <button type="button" class="button" id="open-all">Open all</button>
+          <button type="button" class="button" id="fold-all">Fold all</button>
+          <button type="button" class="button button--quiet" id="copy-link">Copy link</button>
+        </div>
+      </div>
+
+      <main id="tools"></main>
+
+      <footer class="foot">
+        <p>
+          Every tool stays in the list. A box only hides the others.
+          Nothing here installs itself.
+        </p>
+        <p>
+          People open this page. Agents still read
+          <a href="../tools.jsonl">tools.jsonl</a>.
+          Colors and type live in <a href="../design/DESIGN.md">the design notes</a>.
+        </p>
+      </footer>
+    </div>
+    <script type="module" src="app.js"></script>
+    <noscript>
+      <p class="banner-error page">This shelf needs JavaScript to open and fold the groups.</p>
+    </noscript>
+  </body>
+</html>

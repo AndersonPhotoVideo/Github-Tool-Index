@@ -10,8 +10,13 @@ the right tool for a job instead of building one from scratch.
 - `tools.jsonl` — **search this first.** One tool per line, one JSON object
   per line: `name`, `repo`, `shelf`, `category`, `summary` (one line),
   `description` (full), `how_used` (full), `keywords`, and `note` when
-  there is one. Grep it, don't load the whole file into context unless
-  you need to.
+  there is one. Two browse fields were added later: `kind`
+  (`skill`, `tool`, `app`, `model`, `mcp`, `library`) and `topics`
+  (plain-language ids; the first is the home group). They do not replace
+  keyword search. Schema: `SCHEMA.md`. Grep the file, don't load the whole
+  thing into context unless you need to.
+- `viewer/` — the human shelf. People open it in a browser. Agents still
+  grep `tools.jsonl`.
 - `tool-keywords.json` — the full source data behind `tools.jsonl`,
   plus identity verdicts for ambiguous names.
 - `github-tools-inventory.md` — the human-readable inventory with
