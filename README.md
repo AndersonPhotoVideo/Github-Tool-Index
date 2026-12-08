@@ -12,6 +12,19 @@ description, how it's used, keywords, and tracking status.
 - `tool-keywords.json` — the same data as structured JSON: repo, description,
   how_used, keywords, and source per tool. Built for semantic search over the
   index.
+- `tools.jsonl` — **the agent-readable index.** One tool per line: name,
+  repo, shelf, one-line summary, full description, full how-used, and
+  keywords. Built for grep and for embedding — one line per tool, full
+  text on every line, no entry missing a description, use case, or
+  keywords. `AGENTS.md` tells any agent landing here how to search it.
+
+## For agents
+
+Fetch `tools.jsonl` raw and grep it:
+`https://raw.githubusercontent.com/AndersonPhotoVideo/Github-Tool-Index/main/tools.jsonl`
+`AGENTS.md` in this repo has the search and recommendation rules. Short
+version: recommend from the index, never install without Tyler's go, and
+check here before building a new tool from scratch.
 
 ## Source
 
