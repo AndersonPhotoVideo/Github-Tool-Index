@@ -1,7 +1,7 @@
 # AGENTS.md — How to use this index
 
 This repo is Tyler's index of AI tools, MCP servers, CLIs, skills,
-frameworks, and repos — 257 entries, each with a researched description,
+frameworks, and repos — 258 entries, each with a researched description,
 how it's used, and keywords. It exists so any of Tyler's agents can find
 the right tool for a job instead of building one from scratch.
 
@@ -15,8 +15,10 @@ the right tool for a job instead of building one from scratch.
   (plain-language ids; the first is the home group). They do not replace
   keyword search. Schema: `SCHEMA.md`. Grep the file, don't load the whole
   thing into context unless you need to.
-- `viewer/` — the human shelf. People open it in a browser. Agents still
-  grep `tools.jsonl`.
+- `Tool Shelf.html` — the human shelf as one file. People double-click it.
+  Agents still grep `tools.jsonl`.
+- `viewer/` — the same shelf split into files. The single file is built
+  from these with `scripts/build_shelf_html.py`.
 - `tool-keywords.json` — the full source data behind `tools.jsonl`,
   plus identity verdicts for ambiguous names.
 - `github-tools-inventory.md` — the human-readable inventory with

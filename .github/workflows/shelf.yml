@@ -1,0 +1,15 @@
+name: shelf
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  shelf-html:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tool Shelf.html matches tools.jsonl
+        run: python3 scripts/build_shelf_html.py --check
+      - name: Index counts and boxes
+        run: python3 tests/check_index.py

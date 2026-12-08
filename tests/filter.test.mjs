@@ -12,11 +12,11 @@ const topics = JSON.parse(readFileSync(new URL("../design/topics.json", import.m
 const order = topics.map((topic) => topic.id);
 
 const all = filterEntries(entries, { cats: [], q: "" });
-assert.equal(all.length, 257, "empty filter keeps every entry");
+assert.equal(all.length, 258, "empty filter keeps every entry");
 
 const grouped = groupEntries(all, [], order);
 const groupedNames = new Set(grouped.flatMap((group) => group.items.map((entry) => entry.name)));
-assert.equal(groupedNames.size, 257, "every entry appears in the everything view");
+assert.equal(groupedNames.size, 258, "every entry appears in the everything view");
 const animationGroup = grouped.find((group) => group.id === "animation");
 assert.equal(
   animationGroup.items.length,
@@ -25,7 +25,7 @@ assert.equal(
 );
 
 const three = filterEntries(entries, { cats: ["3d"], q: "" });
-assert.ok(three.length > 0 && three.length < 257);
+assert.ok(three.length > 0 && three.length < 258);
 assert.ok(three.every((entry) => entry.topics.includes("3d")), "3D filter returned a non-3D item");
 
 const names = new Set(three.map((entry) => entry.name));
@@ -41,7 +41,7 @@ const both = filterEntries(entries, { cats: ["3d", "money"], q: "" });
 const overlap = three.filter((entry) => entry.topics.includes("money")).length;
 assert.equal(both.length, three.length + money.length - overlap);
 assert.ok(both.every((entry) => entry.topics.includes("3d") || entry.topics.includes("money")));
-assert.ok(both.length < 257);
+assert.ok(both.length < 258);
 
 const searched = filterEntries(entries, { cats: ["3d"], q: "blender" });
 assert.ok(searched.length >= 1);
@@ -49,7 +49,7 @@ assert.ok(searched.every((entry) => entry.topics.includes("3d")));
 assert.ok(searched.some((entry) => entry.name === "Blender"));
 
 const animation = filterEntries(entries, { cats: ["animation"], q: "" });
-assert.ok(animation.length > 0 && animation.length < 257);
+assert.ok(animation.length > 0 && animation.length < 258);
 assert.ok(animation.every((entry) => entry.topics.includes("animation")));
 for (const required of ["GSAP", "Remotion", "Blender", "lemo-opuscar"]) {
   assert.ok(animation.some((entry) => entry.name === required), `Animation missed ${required}`);
@@ -72,7 +72,10 @@ assert.ok(!voice.some((entry) => entry.name === "Blender"));
 const coding = filterEntries(entries, { cats: ["coding"], q: "" });
 assert.ok(coding.every((entry) => entry.topics.includes("coding")));
 assert.ok(coding.some((entry) => entry.name === "Cursor"));
+assert.ok(coding.some((entry) => entry.name === "Rust Anything"));
 assert.ok(!coding.some((entry) => entry.name === "Blender"));
+const rustSearch = filterEntries(entries, { cats: [], q: "rust anything" });
+assert.ok(rustSearch.some((entry) => entry.name === "Rust Anything" && entry.repo === "erkamyaman/rust-anything"));
 
 const memory = filterEntries(entries, { cats: ["memory"], q: "" });
 assert.ok(memory.every((entry) => entry.topics.includes("memory")));
@@ -81,6 +84,7 @@ assert.ok(memory.some((entry) => entry.name === "Claude-Mem"));
 const connectors = filterEntries(entries, { cats: ["connectors"], q: "" });
 assert.ok(connectors.every((entry) => entry.topics.includes("connectors")));
 assert.ok(connectors.some((entry) => entry.name === "Playwright MCP"));
+assert.ok(connectors.some((entry) => entry.name === "Rust Anything"));
 assert.ok(!connectors.some((entry) => entry.name === "n8n"));
 
 const index = buildIndex(entries);

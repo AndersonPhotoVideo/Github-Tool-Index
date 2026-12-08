@@ -90,6 +90,7 @@ TOPIC_OVERRIDE = {
     "OpenViking": ["memory", "learn"],
     "Graft": ["memory", "agents"],
     "Cursor": ["coding"],
+    "Rust Anything": ["coding", "connectors", "skills"],
     "Aider": ["coding"],
     "Cline": ["coding"],
     "Codex": ["coding"],
@@ -133,6 +134,7 @@ TOPIC_OVERRIDE = {
 KIND_OVERRIDE = {
     "Book to Skill": "tool",
     "Craft Anything": "tool",
+    "Rust Anything": "tool",
     "Headroom": "tool",
     "No AI Slop": "tool",
     "hcom": "tool",

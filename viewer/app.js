@@ -81,8 +81,19 @@ function headsUp(note) {
   return "";
 }
 
+let writingUrl = false;
+
+function urlQuery() {
+  const hash = location.hash.startsWith("#") ? location.hash.slice(1) : "";
+  // A double-clicked file cannot use ?query. The hash works in Chrome and Edge,
+  // including when the folder path has spaces. The optional local server still uses ?query.
+  if (location.protocol === "file:") return new URLSearchParams(hash);
+  if (location.search.length > 1) return new URLSearchParams(location.search);
+  return new URLSearchParams(hash);
+}
+
 function readUrl() {
-  const params = new URLSearchParams(location.search);
+  const params = urlQuery();
   const known = new Set(state.topics.map((topic) => topic.id));
   state.cats = (params.get("cat") || "")
     .split(",")
@@ -94,13 +105,34 @@ function readUrl() {
 }
 
 function writeUrl() {
+  if (writingUrl) return;
   const params = new URLSearchParams();
   if (state.cats.length) params.set("cat", state.cats.join(","));
   if (state.q.trim()) params.set("q", state.q.trim());
   if (state.allShut) params.set("folded", "1");
   const next = params.toString();
-  const path = `${location.pathname}${next ? `?${next}` : ""}`;
-  history.replaceState(null, "", path);
+  writingUrl = true;
+  try {
+    if (location.protocol === "file:") {
+      const current = location.hash.startsWith("#") ? location.hash.slice(1) : "";
+      if (new URLSearchParams(current).toString() === next) return;
+      try {
+        const url = new URL(location.href);
+        url.search = "";
+        url.hash = next;
+        history.replaceState(null, "", url.href);
+      } catch {
+        location.hash = next;
+      }
+      return;
+    }
+    const path = `${location.pathname}${next ? `?${next}` : ""}`;
+    history.replaceState(null, "", path);
+  } catch {
+    /* The address bar can stay as it is. The shelf itself still filters. */
+  } finally {
+    writingUrl = false;
+  }
 }
 
 function matching(cats) {
@@ -498,26 +530,49 @@ searchEl.addEventListener("input", () => {
 });
 
 window.addEventListener("popstate", () => {
+  if (!state.topics.length) return;
   readUrl();
   render();
 });
 
+window.addEventListener("hashchange", () => {
+  if (writingUrl || !state.topics.length) return;
+  readUrl();
+  render();
+});
+
+function entriesFromText(text) {
+  return String(text)
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+}
+
 async function boot() {
   try {
-    const [topicRes, toolRes] = await Promise.all([
-      fetch("../design/topics.json"),
-      fetch("../tools.jsonl"),
-    ]);
-    if (!topicRes.ok || !toolRes.ok) throw new Error("fetch failed");
-    state.topics = await topicRes.json();
+    const inlineEntries = window.SHELF_ENTRIES;
+    const inlineTopics = window.SHELF_TOPICS;
+    if (Array.isArray(inlineEntries) && Array.isArray(inlineTopics)) {
+      state.topics = inlineTopics;
+      state.entries = inlineEntries;
+    } else {
+      const [topicRes, toolRes] = await Promise.all([
+        fetch("../design/topics.json"),
+        fetch("../tools.jsonl"),
+      ]);
+      if (!topicRes.ok || !toolRes.ok) throw new Error("fetch failed");
+      state.topics = await topicRes.json();
+      state.entries = entriesFromText(await toolRes.text());
+    }
     state.byId = new Map(state.topics.map((topic) => [topic.id, topic]));
-    const text = await toolRes.text();
-    state.entries = text
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => JSON.parse(line));
-    state.index = buildIndex(state.entries);
+    try {
+      state.index = buildIndex(state.entries);
+    } catch (error) {
+      console.error(error);
+      state.index = null;
+    }
     readUrl();
     render();
   } catch (error) {
@@ -526,7 +581,7 @@ async function boot() {
     const message = document.createElement("div");
     message.className = "banner-error";
     message.textContent =
-      "The shelf did not load from this page. On a Mac, run ./open-shelf.sh in this folder. On Windows, double-click open-shelf.cmd. Then open http://localhost:8790/viewer/ — port 8790, not 8765. 8765 belongs to Winston.";
+      "Double-click Tool Shelf.html in this folder. It opens in Chrome or Edge with no setup. The optional developer server is open-shelf.cmd on Windows, then http://localhost:8790/viewer/ . Do not use port 8765. That one belongs to Winston.";
     toolsEl.replaceChildren(message);
   }
 }

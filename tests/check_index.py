@@ -18,8 +18,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_COUNT = 257
-EXPECTED_SHA = "7a1d37890417e8a6b3d97a4cd3382e8a0b93e7f4682a834d6bb4ef7942561872"
+EXPECTED_COUNT = 258
+EXPECTED_SHA = "56922e615410a61a213a4842db8ba76c19d63173ffc38a0f16142cafe97d8ec2"
 ORIGINAL_KEYS = (
     "name",
     "repo",
@@ -108,6 +108,7 @@ CODING = {
     "Cline",
     "Codex",
     "Cursor",
+    "Rust Anything",
     "Gemini CLI",
     "Mini-SWE-Agent",
     "Open Interpreter",
@@ -125,6 +126,7 @@ CONNECTORS = {
     "Apify MCP",
     "Codebase Memory MCP",
     "Composio",
+    "Rust Anything",
     "Figma MCP",
     "Keepa MCP",
     "Playwright MCP",
@@ -262,6 +264,15 @@ def main() -> None:
             failures.append(f"{label} does not point at port 8790")
         if "localhost:8765" in body:
             failures.append(f"{label} still points at port 8765")
+
+    built = subprocess.run(
+        [sys.executable, "scripts/build_shelf_html.py", "--check"],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+    )
+    if built.returncode != 0:
+        failures.append((built.stdout or "") + (built.stderr or "") + "Tool Shelf.html is out of date")
 
     node = subprocess.run(
         ["node", "tests/filter.test.mjs"],

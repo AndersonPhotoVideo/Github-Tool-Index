@@ -4,7 +4,7 @@ The page is a contact sheet on a warm studio wall: paper cards, a dark
 print rule, and one pigment per box. It is for a person who works with
 pictures and wants one obvious tap. It is not a dashboard.
 
-Open it with `./open-shelf.sh` on a Mac, or double-click `open-shelf.cmd` on Windows, then go to `http://localhost:8790/viewer/`. The shelf uses port 8790. Port 8765 belongs to Winston. If 8790 is already taken, the launcher says so and does not start.
+On Windows, double-click `Tool Shelf.html` at the top of this folder. It opens in Chrome or Edge from a path such as `C:\Users\Tyler Anderson\...`, with no server. On a Mac or Linux, double-click the same file. The optional developer server is `open-shelf.cmd` (Windows) or `./open-shelf.sh` (Mac or Linux), then http://localhost:8790/viewer/ . Port 8765 belongs to Winston.
 
 ## Tokens
 
