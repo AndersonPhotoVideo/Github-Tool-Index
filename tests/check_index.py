@@ -243,6 +243,26 @@ def main() -> None:
     if len(homes) != EXPECTED_COUNT:
         failures.append("a home topic is missing")
 
+    launchers = ("open-shelf.sh", "open-shelf.cmd")
+    for name in launchers:
+        body = (ROOT / name).read_text(encoding="utf-8")
+        if "PORT=8790" not in body and "set PORT=8790" not in body:
+            failures.append(f"{name} does not use port 8790")
+        if "already taken" not in body:
+            failures.append(f"{name} does not say when the port is taken")
+        if "Winston" not in body or "8765" not in body:
+            failures.append(f"{name} does not warn that 8765 belongs to Winston")
+        if "http.server 8765" in body or "localhost:8765" in body:
+            failures.append(f"{name} still starts on port 8765")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    design = (ROOT / "design" / "DESIGN.md").read_text(encoding="utf-8")
+    viewer = (ROOT / "viewer" / "app.js").read_text(encoding="utf-8")
+    for label, body in (("README.md", readme), ("design/DESIGN.md", design), ("viewer/app.js", viewer)):
+        if "localhost:8790" not in body:
+            failures.append(f"{label} does not point at port 8790")
+        if "localhost:8765" in body:
+            failures.append(f"{label} still points at port 8765")
+
     node = subprocess.run(
         ["node", "tests/filter.test.mjs"],
         cwd=ROOT,

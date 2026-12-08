@@ -526,7 +526,7 @@ async function boot() {
     const message = document.createElement("div");
     message.className = "banner-error";
     message.textContent =
-      "Open a terminal in this repo and run: python3 -m http.server 8765 — then go to http://localhost:8765/viewer/";
+      "The shelf did not load from this page. On a Mac, run ./open-shelf.sh in this folder. On Windows, double-click open-shelf.cmd. Then open http://localhost:8790/viewer/ — port 8790, not 8765. 8765 belongs to Winston.";
     toolsEl.replaceChildren(message);
   }
 }

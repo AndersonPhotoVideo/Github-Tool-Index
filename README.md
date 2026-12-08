@@ -6,13 +6,21 @@ description, how it's used, keywords, and tracking status.
 
 ## Open the shelf
 
-People browse the index in a browser. From this folder:
+People browse the index in a browser. The shelf uses port **8790**.
+Port 8765 belongs to Winston, so this page does not use it.
+
+On a Mac, from this folder:
 
 ```bash
 ./open-shelf.sh
 ```
 
-Then open http://localhost:8765/viewer/
+On Windows, double-click `open-shelf.cmd` in this folder.
+
+Then open http://localhost:8790/viewer/
+
+If 8790 is already taken, the launcher stops and says so. Close whatever
+is using that port, then start the shelf again. Do not point it at 8765.
 
 Tap a colored box. Everything else hides. **3D**, **Animation**, **Video**,
 **Voice**, **Memory**, **Coding**, and **Connectors** all work that way.

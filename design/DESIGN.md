@@ -4,7 +4,7 @@ The page is a contact sheet on a warm studio wall: paper cards, a dark
 print rule, and one pigment per box. It is for a person who works with
 pictures and wants one obvious tap. It is not a dashboard.
 
-Open it with `./open-shelf.sh`, then go to `http://localhost:8765/viewer/`.
+Open it with `./open-shelf.sh` on a Mac, or double-click `open-shelf.cmd` on Windows, then go to `http://localhost:8790/viewer/`. The shelf uses port 8790. Port 8765 belongs to Winston. If 8790 is already taken, the launcher says so and does not start.
 
 ## Tokens
 
