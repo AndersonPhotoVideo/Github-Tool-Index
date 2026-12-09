@@ -1,6 +1,16 @@
+# Tool Shelf
+
+## [Download ToolShelf.exe for Windows](https://github.com/AndersonPhotoVideo/Github-Tool-Index/releases/latest/download/ToolShelf.exe)
+
+Click the link, then double-click the file. Nothing to install. All downloads, including the optional router, are on the [Releases page](https://github.com/AndersonPhotoVideo/Github-Tool-Index/releases/latest).
+
+Please don't use the green **Code > Download ZIP** button to get the app. That zip is only the source code.
+
+---
+
 Double-click ToolShelf.exe
 
-On Windows, download ToolShelf.exe from this pull request's build and double-click it. No install, and no command window.
+On Windows, download ToolShelf.exe from the link at the top and double-click it. No install, and no command window.
 
 `Tool Shelf.html` in this folder is the same list as a page, if you do not have the exe yet.
 
