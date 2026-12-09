@@ -2,12 +2,15 @@ name: ToolShelf Windows
 
 on:
   push:
-    branches: [cursor/shelf-viewer-6ae9, cursor/mcp-router-6ae9]
+    branches: [main, cursor/shelf-viewer-6ae9, cursor/mcp-router-6ae9]
+    tags: ['v*']
   pull_request:
 
 jobs:
   portable-exe:
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -47,3 +50,20 @@ jobs:
             ToolShelfRouter.exe
             Tool Shelf Router.cmd
           if-no-files-found: error
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $notes = @"
+          Download **ToolShelf.exe** and double-click it. Nothing to install, and no command window.
+
+          - **ToolShelf.exe** - the Tool Shelf app. This is the one most people want.
+          - **ToolShelfRouter.exe** and **Tool Shelf Router.cmd** - the optional MCP router that plans a stack for any goal.
+
+          Windows only. If Windows SmartScreen warns you, choose More info, then Run anyway.
+          "@
+          $notes | Set-Content -Path notes.md -Encoding utf8
+          gh release create $tag ToolShelf.exe ToolShelfRouter.exe "Tool Shelf Router.cmd" --title "Tool Shelf $tag" --notes-file notes.md --verify-tag
