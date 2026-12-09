@@ -270,6 +270,9 @@ body.light .popover h2, body.light .detail h2 { font-family: "Instrument Serif",
   padding: 28px 48px 48px;
 }
 .detail-back {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
   gap: 6px;

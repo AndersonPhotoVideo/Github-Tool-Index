@@ -18,7 +18,7 @@ jobs:
         run: cargo test -p shelf-core --manifest-path apps/toolshelf/Cargo.toml
       - name: Build the portable exe
         run: cargo build --release --manifest-path apps/toolshelf/Cargo.toml -p toolshelf
-      - name: Click a shelf in WebView2
+      - name: Click a shelf and Back in WebView2
         shell: pwsh
         run: |
           $env:TOOLSHELF_SELF_TEST = "1"

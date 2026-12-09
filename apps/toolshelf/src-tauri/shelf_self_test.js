@@ -31,8 +31,30 @@
     const after = document.getElementById("shelf-F");
     const cleared = !location.hash.includes("cat=");
     const shown = !!(after && !after.classList.contains("folded") && finance().classList.contains("here"));
-    const ok = first.near && first.here && first.open && first.moved && cleared && shown;
-    report(ok, JSON.stringify({ first: first, cleared: cleared, shown: shown, hash: location.hash }));
+    const scrollBefore = Math.round(list.scrollTop);
+    const hashBefore = location.hash;
+    const row = document.querySelector("#shelf-F .row");
+    row.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+    await wait(200);
+    const back = document.getElementById("detail-back");
+    const rect = back.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    const hitOk = !!(hit && hit.closest && hit.closest("#detail-back"));
+    if (hitOk) hit.closest("#detail-back").click();
+    else if (back) back.click();
+    await wait(200);
+    const backResult = {
+      hit: hitOk,
+      detailHidden: document.getElementById("detail").hidden,
+      listVisible: document.getElementById("list").getBoundingClientRect().height > 40,
+      scroll: Math.round(list.scrollTop),
+      scrollBefore: scrollBefore,
+      hash: location.hash,
+      hashBefore: hashBefore,
+    };
+    const backOk = backResult.hit && backResult.detailHidden && backResult.listVisible && Math.abs(backResult.scroll - scrollBefore) < 4 && backResult.hash === hashBefore;
+    const ok = first.near && first.here && first.open && first.moved && cleared && shown && backOk;
+    report(ok, JSON.stringify({ first: first, cleared: cleared, shown: shown, hash: location.hash, back: backResult }));
   } catch (err) {
     report(false, String(err && err.stack || err));
   }

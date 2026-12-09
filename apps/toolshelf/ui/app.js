@@ -320,6 +320,9 @@ function group(letter, name, items, total) {
 
 let popTimer = null;
 let returnScroll = 0;
+let returnPlace = null;
+let detailHistory = false;
+let suppressPop = 0;
 
 function row(tool) {
   const repo = tool.repo && tool.repo.includes("/") ? tool.repo : "";
@@ -378,32 +381,66 @@ function openPopover(tool, x, y) {
   });
 }
 
+function sameShelves(left, right) {
+  if (left.size !== right.size) return false;
+  for (const letter of left) if (!right.has(letter)) return false;
+  return true;
+}
+
 function openDetail(tool) {
   const list = document.getElementById("list");
-  returnScroll = list ? list.scrollTop : 0;
+  const view = document.getElementById("detail");
+  if (view.hidden) {
+    returnScroll = list ? list.scrollTop : 0;
+    returnPlace = {
+      cat: state.cat,
+      q: state.q,
+      allShut: state.allShut,
+      shut: new Set(state.shut),
+      active: state.active,
+    };
+    if (!detailHistory) {
+      history.pushState({ toolshelfDetail: 1 }, "");
+      detailHistory = true;
+    }
+  }
   const repo = tool.repo && tool.repo.includes("/") ? tool.repo : "";
   const cards = (items) => (items || []).map((line) => `<article class="mini">${escapeHtml(line)}</article>`).join("");
   const pairs = (tool.pairs_with || []).map((name) => `<button type="button" class="pair" data-tool="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join("");
   const partial = tool.content_status === "partial" ? `<p class="partial">Partial: the repo page could not be read for this pass, so this stays with the description already on file.</p>` : "";
-  const view = document.getElementById("detail");
-  view.innerHTML = `<button type="button" class="detail-back" id="detail-back">Back</button><h2>${escapeHtml(tool.name)}</h2><p class="repo-line">${repo ? escapeHtml(repo) : "No public repo"}</p><div class="tags"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span><span class="tag unv">Not checked yet</span></div><h3>What it is</h3><p>${escapeHtml(tool.details || tool.description || tool.summary || "")}</p><h3>Highlighted use cases</h3><div class="cards">${cards(tool.use_cases)}</div><h3>What you could build with it</h3><div class="cards">${cards(tool.build_ideas)}</div><h3>Works well with</h3><div>${pairs || "<p>No paired tools were listed.</p>"}</div>${partial}`;
+  view.innerHTML = `<button type="button" class="detail-back" id="detail-back" data-tauri-drag-region="false">Back</button><h2>${escapeHtml(tool.name)}</h2><p class="repo-line">${repo ? escapeHtml(repo) : "No public repo"}</p><div class="tags"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span><span class="tag unv">Not checked yet</span></div><h3>What it is</h3><p>${escapeHtml(tool.details || tool.description || tool.summary || "")}</p><h3>Highlighted use cases</h3><div class="cards">${cards(tool.use_cases)}</div><h3>What you could build with it</h3><div class="cards">${cards(tool.build_ideas)}</div><h3>Works well with</h3><div>${pairs || "<p>No paired tools were listed.</p>"}</div>${partial}`;
   view.hidden = false;
   view.scrollTop = 0;
-  document.querySelector(".body").hidden = true;
-  view.querySelector("#detail-back").addEventListener("click", closeDetail);
-  view.querySelectorAll(".pair").forEach((button) => {
-    button.addEventListener("click", () => {
-      const next = state.tools.find((item) => item.name === button.dataset.tool);
-      if (next) openDetail(next);
-    });
-  });
+}
+
+function restoreList() {
+  const place = returnPlace;
+  returnPlace = null;
+  if (place) {
+    const same = state.cat === place.cat && state.q === place.q && state.allShut === place.allShut && state.active === place.active && sameShelves(state.shut, place.shut);
+    state.cat = place.cat;
+    state.q = place.q;
+    state.allShut = place.allShut;
+    state.shut = new Set(place.shut);
+    state.active = place.active;
+    const input = document.getElementById("q");
+    if (input && input.value !== state.q) input.value = state.q;
+    if (!same) render();
+  }
+  const list = document.getElementById("list");
+  if (list) list.scrollTop = returnScroll;
 }
 
 function closeDetail() {
-  document.getElementById("detail").hidden = true;
-  document.querySelector(".body").hidden = false;
-  const list = document.getElementById("list");
-  if (list) list.scrollTop = returnScroll;
+  const view = document.getElementById("detail");
+  if (!view || view.hidden) return;
+  view.hidden = true;
+  restoreList();
+  if (detailHistory) {
+    detailHistory = false;
+    suppressPop += 1;
+    history.back();
+  }
 }
 
 function escapeHtml(value) {
@@ -464,6 +501,37 @@ async function boot() {
       event.preventDefault();
       document.getElementById("q").focus();
     }
+  });
+  document.getElementById("detail").addEventListener("click", (event) => {
+    if (event.target.closest(".detail-back")) {
+      event.preventDefault();
+      closeDetail();
+      return;
+    }
+    const pair = event.target.closest(".pair");
+    if (!pair) return;
+    const next = state.tools.find((item) => item.name === pair.dataset.tool);
+    if (next) openDetail(next);
+  });
+  const mouseBack = (event) => {
+    if (event.button !== 3) return;
+    if (document.getElementById("detail").hidden) return;
+    event.preventDefault();
+    closeDetail();
+  };
+  window.addEventListener("mouseup", mouseBack, true);
+  window.addEventListener("auxclick", mouseBack, true);
+  window.addEventListener("pointerup", mouseBack, true);
+  window.addEventListener("popstate", () => {
+    if (suppressPop > 0) {
+      suppressPop -= 1;
+      return;
+    }
+    const view = document.getElementById("detail");
+    if (!view || view.hidden) return;
+    detailHistory = false;
+    view.hidden = true;
+    restoreList();
   });
   document.getElementById("list").addEventListener("scroll", () => {
     closePopover();
