@@ -1,4 +1,5 @@
 use shelf_core::{filter_entries, group_entries, parse_jsonl, Tool};
+use tauri::webview::PageLoadEvent;
 use tauri::Manager;
 
 const BUNDLED: &str = include_str!("../../../../tools.jsonl");
@@ -88,9 +89,28 @@ fn open_repo(repo: String) -> Result<(), String> {
     cmd.spawn().map(|_| ()).map_err(|err| err.to_string())
 }
 
+#[tauri::command]
+fn shelf_self_test_result(ok: bool, detail: String, app: tauri::AppHandle) {
+    if std::env::var_os("TOOLSHELF_SELF_TEST").is_none() {
+        return;
+    }
+    let path = std::env::temp_dir().join("toolshelf-shelf-self-test.txt");
+    let _ = std::fs::write(&path, format!("ok={ok}\n{detail}\n"));
+    app.exit(if ok { 0 } else { 2 });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .on_page_load(|webview, payload| {
+            if std::env::var_os("TOOLSHELF_SELF_TEST").is_none() {
+                return;
+            }
+            if payload.event() != PageLoadEvent::Finished {
+                return;
+            }
+            let _ = webview.eval(include_str!("../shelf_self_test.js"));
+        })
         .setup(|app| {
             let _ = app.get_webview_window("main");
             Ok(())
@@ -103,7 +123,8 @@ pub fn run() {
             window_minimize,
             window_maximize,
             window_close,
-            open_repo
+            open_repo,
+            shelf_self_test_result
         ])
         .run(tauri::generate_context!())
         .expect("ToolShelf failed to start");

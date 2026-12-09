@@ -36,7 +36,9 @@ const CATS = [
 const KIND_LABEL = { skill: "Skill", tool: "Tool", app: "App", model: "Model", mcp: "Connector", library: "Library" };
 const KIND_FACE = { skill: "Skill", tool: "Tool", app: "App", model: "AI model", mcp: "Add-on (MCP)", library: "Library" };
 
-const state = { tools: [], cat: "", q: "", shut: new Set(), allShut: false };
+const state = { tools: [], cat: "", q: "", shut: new Set(), allShut: false, active: "" };
+let jumpTo = "";
+let ownHash = "";
 
 function kindLabel(kind) { return KIND_LABEL[kind] || ""; }
 function face(kind) { return KIND_FACE[kind] || "Tool"; }
@@ -113,8 +115,10 @@ function writeUrl() {
   if (state.allShut) params.set("folded", "1");
   const next = params.toString();
   const current = (location.hash || "").replace(/^#/, "");
-  if (new URLSearchParams(current).toString() === next) return;
+  if (new URLSearchParams(current).toString() === next) return false;
+  ownHash = next;
   location.hash = next;
+  return true;
 }
 
 function applyMode(mode) {
@@ -125,6 +129,93 @@ function applyMode(mode) {
   button.textContent = light ? "Dark mode" : "Light mode";
   button.setAttribute("aria-pressed", light ? "true" : "false");
   try { localStorage.setItem("toolshelf-mode", light ? "light" : "dark"); } catch (err) { /* private file window */ }
+}
+
+function shelfLettersVisible(cat, q) {
+  const rows = filterEntries(state.tools, cat ? [cat] : [], q);
+  return [...new Set(rows.map((tool) => shelfOf(tool)).filter((letter) => SHELVES.some(([id]) => id === letter)))];
+}
+
+function goShelf(letter) {
+  const plan = shelfNav.planShelfJump({
+    cat: state.cat,
+    q: state.q,
+    allShut: state.allShut,
+    shut: [...state.shut],
+    letter: letter,
+    shelves: SHELVES.map(([id]) => id),
+    visibleLetters: shelfLettersVisible(state.cat, state.q),
+    visibleWithoutCategory: shelfLettersVisible("", state.q),
+  });
+  state.cat = plan.cat;
+  state.q = plan.q;
+  state.allShut = plan.allShut;
+  state.shut = new Set(plan.shut);
+  state.active = plan.active;
+  const input = document.getElementById("q");
+  if (input) input.value = state.q;
+  jumpTo = letter;
+  if (!writeUrl()) render();
+}
+
+function paintActive(letter) {
+  document.querySelectorAll("#shelves li").forEach((item) => {
+    const on = item.dataset.shelf === letter;
+    item.classList.toggle("here", on);
+    if (on) item.setAttribute("aria-current", "true");
+    else item.removeAttribute("aria-current");
+  });
+}
+
+function shelfOffsets() {
+  const list = document.getElementById("list");
+  if (!list) return [];
+  const base = list.getBoundingClientRect().top - list.scrollTop;
+  return [...list.querySelectorAll("section[data-shelf]")].map((section) => ({
+    letter: section.dataset.shelf,
+    top: section.getBoundingClientRect().top - base,
+  }));
+}
+
+function syncActiveFromScroll() {
+  const list = document.getElementById("list");
+  if (!list || jumpTo) return;
+  const letter = shelfNav.activeFromOffsets(shelfOffsets(), list.scrollTop);
+  if (!letter || letter === state.active) return;
+  state.active = letter;
+  paintActive(letter);
+}
+
+function scrollListToShelf(letter) {
+  const list = document.getElementById("list");
+  const node = document.getElementById("shelf-" + letter);
+  if (!list || !node) {
+    jumpTo = "";
+    return;
+  }
+  const top = Math.max(0, node.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - 2);
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce || Math.abs(top - list.scrollTop) < 2) {
+    list.scrollTop = top;
+    jumpTo = "";
+    syncActiveFromScroll();
+    return;
+  }
+  const start = list.scrollTop;
+  const delta = top - start;
+  const began = performance.now();
+  const duration = 340;
+  const step = (now) => {
+    const t = Math.min(1, (now - began) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    list.scrollTop = start + delta * eased;
+    if (t < 1) requestAnimationFrame(step);
+    else {
+      jumpTo = "";
+      syncActiveFromScroll();
+    }
+  };
+  requestAnimationFrame(step);
 }
 
 function render() {
@@ -172,23 +263,24 @@ function render() {
     const letter = shelfOf(tool);
     shelfTotals.set(letter, (shelfTotals.get(letter) || 0) + 1);
   }
+  const present = SHELVES.filter(([letter]) => (byShelf.get(letter) || []).length);
+  if (state.cat) present.sort((a, b) => (byShelf.get(b[0]) || []).length - (byShelf.get(a[0]) || []).length);
+  if (!present.some(([letter]) => letter === state.active)) state.active = present.length ? present[0][0] : "";
+
   const shelves = document.getElementById("shelves");
   shelves.replaceChildren();
   for (const [letter, name] of SHELVES) {
     const count = (byShelf.get(letter) || []).length;
-    const active = count > 0;
-    const item = el(`<li class="${active ? "on" : "dim"}"><span class="sl">${letter}</span><span class="sn">${name}</span><span class="sc num">${active ? count : "–"}</span></li>`);
-    item.addEventListener("click", () => {
-      const node = document.getElementById("shelf-" + letter);
-      if (node) node.scrollIntoView({ block: "start" });
-    });
+    const classes = [count > 0 ? "on" : "dim"];
+    if (state.active === letter) classes.push("here");
+    const item = el(`<li class="${classes.join(" ")}" data-shelf="${letter}" ${state.active === letter ? 'aria-current="true"' : ""}><span class="sl">${letter}</span><span class="sn">${escapeHtml(name)}</span><span class="sc num">${count > 0 ? count : "–"}</span></li>`);
+    item.addEventListener("click", () => goShelf(letter));
     shelves.append(item);
   }
 
   const list = document.getElementById("list");
+  const savedTop = jumpTo ? 0 : list.scrollTop;
   list.replaceChildren();
-  const present = SHELVES.filter(([letter]) => (byShelf.get(letter) || []).length);
-  if (state.cat) present.sort((a, b) => (byShelf.get(b[0]) || []).length - (byShelf.get(a[0]) || []).length);
   for (const [letter, name] of present) {
     const items = byShelf.get(letter) || [];
     list.append(group(letter, name, items, shelfTotals.get(letter) || items.length));
@@ -199,17 +291,28 @@ function render() {
     const label = (CATS.find((item) => item[0] === state.cat) || ["", "this"])[1];
     list.append(el(`<section class="grp folded empty-shelves"><button type="button" class="gt" disabled><span class="gn">${hidden} more shelves</span><span class="gc">no ${label} tools in them</span></button></section>`));
   }
+  if (jumpTo) {
+    const letter = jumpTo;
+    requestAnimationFrame(() => scrollListToShelf(letter));
+  } else {
+    list.scrollTop = savedTop;
+  }
 }
 
 function group(letter, name, items, total) {
   const shut = state.allShut || state.shut.has(letter);
-  const section = el(`<section class="grp ${shut ? "folded" : "open"}" id="shelf-${letter}"><button type="button" class="gt" aria-expanded="${shut ? "false" : "true"}">${icon(shut ? "chevRight" : "chev")}<span class="ltr">${letter}</span><span class="gn">${name}</span><span class="gc num">${items.length} of ${total}</span></button><div class="items"></div></section>`);
+  const section = el(`<section class="grp ${shut ? "folded" : "open"}" id="shelf-${letter}" data-shelf="${letter}"><button type="button" class="gt" aria-expanded="${shut ? "false" : "true"}">${icon(shut ? "chevRight" : "chev")}<span class="ltr">${letter}</span><span class="gn">${escapeHtml(name)}</span><span class="gc num">${items.length} of ${total}</span></button><div class="items"></div></section>`);
   const box = section.querySelector(".items");
   for (const tool of items) box.append(row(tool));
   section.querySelector(".gt").addEventListener("click", () => {
-    if (state.shut.has(letter)) state.shut.delete(letter);
-    else state.shut.add(letter);
-    state.allShut = false;
+    const next = shelfNav.toggleFold({
+      allShut: state.allShut,
+      shut: [...state.shut],
+      letter: letter,
+      shelves: SHELVES.map(([id]) => id),
+    });
+    state.allShut = next.allShut;
+    state.shut = new Set(next.shut);
     render();
   });
   return section;
@@ -362,14 +465,27 @@ async function boot() {
       document.getElementById("q").focus();
     }
   });
-  document.getElementById("list").addEventListener("scroll", () => closePopover(), { capture: true });
+  document.getElementById("list").addEventListener("scroll", () => {
+    closePopover();
+    syncActiveFromScroll();
+  }, { capture: true });
   document.addEventListener("click", (event) => {
     const pop = document.getElementById("popover");
     if (pop.hidden) return;
     if (event.target.closest("#popover") || event.target.closest(".row")) return;
     closePopover();
   });
-  window.addEventListener("hashchange", () => { readUrl(); render(); });
+  window.addEventListener("hashchange", () => {
+    const current = new URLSearchParams((location.hash || "").replace(/^#/, "")).toString();
+    if (current === ownHash) {
+      ownHash = "";
+      render();
+      return;
+    }
+    ownHash = "";
+    readUrl();
+    render();
+  });
 }
 
 function invoke(cmd, args) {

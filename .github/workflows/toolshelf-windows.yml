@@ -18,6 +18,20 @@ jobs:
         run: cargo test -p shelf-core --manifest-path apps/toolshelf/Cargo.toml
       - name: Build the portable exe
         run: cargo build --release --manifest-path apps/toolshelf/Cargo.toml -p toolshelf
+      - name: Click a shelf in WebView2
+        shell: pwsh
+        run: |
+          $env:TOOLSHELF_SELF_TEST = "1"
+          $log = Join-Path $env:TEMP "toolshelf-shelf-self-test.txt"
+          if (Test-Path $log) { Remove-Item $log }
+          $exe = Join-Path (Get-Location) "apps\toolshelf\target\release\ToolShelf.exe"
+          $p = Start-Process -FilePath $exe -PassThru
+          if (-not $p.WaitForExit(90000)) {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            throw "ToolShelf shelf click test timed out"
+          }
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.ExitCode -ne 0) { throw "shelf click test failed with exit $($p.ExitCode)" }
       - name: Name it ToolShelf.exe
         shell: pwsh
         run: Copy-Item apps/toolshelf/target/release/ToolShelf.exe ToolShelf.exe

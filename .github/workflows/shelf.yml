@@ -13,3 +13,5 @@ jobs:
         run: python3 scripts/build_shelf_html.py --check
       - name: Index counts and boxes
         run: python3 tests/check_index.py
+      - name: Shelf click planning
+        run: node tests/shelf-nav.test.mjs
