@@ -1,0 +1,15 @@
+[package]
+name = "shelf-core"
+version = "0.1.0"
+edition = "2021"
+description = "Filter and grouping for the GitHub Tools shelf. Behavior matches viewer/filter.js."
+
+[dependencies]
+model2vec-rs = { version = "0.6", default-features = false, features = ["fancy-regex"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[build-dependencies]
+model2vec-rs = { version = "0.6", default-features = false, features = ["fancy-regex"] }
+serde_json = "1"
+ureq = "2"

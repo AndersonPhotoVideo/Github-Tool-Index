@@ -1,0 +1,88 @@
+# tools.jsonl schema
+
+One JSON object per line. This file is the list. The shelf page reads it.
+Agents grep it. Do not split an entry across lines.
+
+`kind` and `topics` were added so a person can browse. Older fields are
+unchanged. A consumer that only knows the old fields can ignore the new ones.
+
+## Fields that were already here
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `name` | string | yes | The name on the shelf |
+| `repo` | string | yes | `owner/name`, or `""` when there is no public repo |
+| `shelf` | string or null | yes | Letter A–N from the inventory. Null for the four design entries that never got a letter |
+| `category` | string or null | yes | The original shelf title. Not rewritten. Null on those same four |
+| `summary` | string | yes | One line |
+| `description` | string | yes | The researched description |
+| `how_used` | string | yes | How a person uses it |
+| `keywords` | array of strings | yes | Search words |
+| `note` | string | no | Caveat: deleted repo, archive, duplicate, license, identity |
+
+## Fields added for browsing
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `kind` | string | yes | What sort of thing it is. One of `skill`, `tool`, `app`, `model`, `mcp`, `library` |
+| `topics` | array of strings | yes | Plain-language groups. The first id is its home on the unfiltered shelf. Later ids are extra boxes it also belongs in |
+| `details` | string | yes | Plain-English breakdown. Built from the description, the how-it's-used line, and the repo README when that page could be read |
+| `use_cases` | array of strings | yes | Short use cases taken from those same sources |
+| `build_ideas` | array of strings | yes | Project ideas that stay inside the jobs the entry already lists |
+| `pairs_with` | array of strings | yes | Names of other entries in this file that share a topic |
+| `content_status` | string | yes | `full` when the repo README was read for this pass, `partial` when it was not |
+| `on_pc` | boolean | no | `true` when Tyler has said this one is on his PC. The shelf then says "On your PC" |
+| `link` | string | no | A download page when the entry is not a GitHub `owner/name` |
+
+`mcp` is a connector (a Model Context Protocol server). The page says
+"Connector" so the screen stays in plain words. The file keeps `mcp` because
+that is the name agents already search for.
+
+### Topic ids
+
+Defined in `design/topics.json`, in shelf order:
+
+Making things: `3d`, `animation`, `video`, `pictures`, `looks`, `voice`, `design`
+
+AI helpers: `skills`, `agents`, `coding`, `models`, `memory`, `connectors`
+
+Other tools: `web`, `business`, `social`, `money`, `learn`, `computer`,
+`safety`, `testing`, `intel`
+
+3D is one box among these. Animation, Video, Voice, Memory, Coding, and
+Connectors are the same kind of box: tap one and the shelf hides the rest.
+A tool can sit in several. Blender is in 3D, Animation, and Video.
+
+An entry can sit in more than one. Blender's home is `3d`, and it is also
+`pictures`. ComfyUI's home is `pictures`, and it is also `3d`, because its
+own description says it generates 3D models.
+
+The 3D box is every entry whose `topics` include `3d`. Animation, Video,
+Voice, Memory, Coding, and Connectors are locked the same way in
+`tests/check_index.py`.
+
+### How tags were chosen
+
+`scripts/tag_entries.py` is the rule list. Running it again rewrites `kind`
+and `topics` and leaves the other fields alone. After any edit, run:
+
+```bash
+python3 tests/check_index.py
+```
+
+The test hashes the original fields. If a description, name, or keyword
+changes, the hash check fails on purpose until the expected hash is updated
+from a review of that edit. Adding or removing an entry fails the count check
+(263) until the count and the hash are both updated together.
+
+## Example
+
+```json
+{"name": "Blender", "repo": "blender/blender", "shelf": "E", "category": "Video, image & creative", "summary": "Blender is the free and open-source 3D creation suite.", "description": "…", "how_used": "…", "keywords": ["3D creation"], "kind": "app", "topics": ["3d", "pictures"]}
+```
+
+## For agents
+
+Search `keywords`, `description`, and `how_used` first, as `AGENTS.md` says.
+`topics` is a browse aid, not a reason to skip a keyword match. Do not invent
+entries. Do not install anything from this list without Tyler's go.

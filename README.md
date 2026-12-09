@@ -1,12 +1,34 @@
-# Github Tool Index
+Double-click ToolShelf.exe
 
-Tyler's index of AI tools, MCP servers, CLIs, skills, frameworks, and repos —
-257 tools catalogued from his saved GitHub collection, each with a researched
-description, how it's used, keywords, and tracking status.
+On Windows, download ToolShelf.exe from this pull request's build and double-click it. No install, and no command window.
+
+`Tool Shelf.html` in this folder is the same list as a page, if you do not have the exe yet.
+
+On Windows, open this folder and double-click **Tool Shelf.html**.
+It opens in Chrome or Edge. Nothing to install, no command to type,
+and no server to start. A folder name with spaces, such as
+`C:\Users\Tyler Anderson\...`, is fine.
+
+On a Mac or Linux, double-click the same file.
+
+Tap a box to hide everything else. **3D**, **Animation**, **Video**,
+**Voice**, **Memory**, **Coding**, and **Connectors** all work that way.
+Tap a second box to add it. **Open all** and **Fold all** open or shut
+the groups. Search works with the file closed off from the internet.
+The address bar keeps the choice, so you can bookmark a view.
+
+This folder is Tyler's index of AI tools, MCP servers, CLIs, skills,
+frameworks, and repos — 263 tools, each with a researched description,
+how it's used, and keywords.
+
+`tools.jsonl` is still the list the page is built from.
+Colors, type, and the card, chip, and section pieces are in `design/DESIGN.md`.
+The fields are documented in `SCHEMA.md`.
 
 ## What's in here
 
-- `github-tools-inventory.md` — the full index: 257 tools grouped by shelf
+- `Tool Shelf.html` — the page to double-click.
+- `github-tools-inventory.md` — the earlier write-up: tools grouped by shelf
   (A–N), with descriptions, how-used notes, keywords, repo links, and
   installed/active tracking status.
 - `tool-keywords.json` — the same data as structured JSON: repo, description,
@@ -14,9 +36,13 @@ description, how it's used, keywords, and tracking status.
   index.
 - `tools.jsonl` — **the agent-readable index.** One tool per line: name,
   repo, shelf, one-line summary, full description, full how-used, and
-  keywords. Built for grep and for embedding — one line per tool, full
-  text on every line, no entry missing a description, use case, or
-  keywords. `AGENTS.md` tells any agent landing here how to search it.
+  keywords, plus `kind` and `topics` for the shelf page. Built for grep
+  and for embedding — one line per tool, full text on every line, no
+  entry missing a description, use case, or keywords. `AGENTS.md` tells
+  any agent landing here how to search it. `SCHEMA.md` documents the fields.
+- `viewer/` — the same shelf split into files, for people changing the page.
+- `design/` — color, type, spacing, and the card, chip, and section styles.
+- `PROPOSALS.md` — later ideas, and repos that are not in the list yet.
 
 ## For agents
 
@@ -32,10 +58,43 @@ Built from Tyler's saved "github" Instagram collection on @andersonphotovideo,
 verified repo-by-repo against GitHub on Nov 28, 2026, with a description and
 keyword research pass the same day. Descriptions are what the repos and their
 docs say — not endorsements, and install status is "none until used" unless
-a tool is tracked as installed.
+a tool is tracked as installed. Rust Anything was added later from its README
+at https://github.com/erkamyaman/rust-anything and https://rustanything.ai.
 
 ## The dashboard
 
-The interactive version of this index — the GitHub Tools Dashboard with
-search, shelves, and tracking — lives in Muse, not in this repo. This repo
-holds the underlying data.
+`Tool Shelf.html` is the page for this repo. An older interactive dashboard,
+the GitHub Tools Dashboard in Muse, is a separate place. This repo holds the
+underlying data, and the shelf is built from that data.
+
+## For developers
+
+People open `Tool Shelf.html`. This part is only for someone changing the page.
+
+After you edit `tools.jsonl` or the shelf scripts, rebuild the file:
+
+```bash
+python3 scripts/build_shelf_html.py
+```
+
+A check fails when `Tool Shelf.html` is out of date:
+
+```bash
+python3 scripts/build_shelf_html.py --check
+```
+
+There is also an optional local server, if you want the split files in `viewer/`
+instead of the single file. It uses port **8790**. Port 8765 belongs to Winston.
+
+On Windows, double-click `open-shelf.cmd`.
+
+On a Mac or Linux:
+
+```bash
+./open-shelf.sh
+```
+
+Then open http://localhost:8790/viewer/
+
+If 8790 is already taken, the launcher stops and says so. Close whatever
+is using that port, then start it again. Do not point it at 8765.

@@ -1,0 +1,178 @@
+[
+  {
+    "id": "3d",
+    "label": "3D",
+    "hint": "Meshes, depth, and 3D apps",
+    "pigment": "#7A3E12",
+    "icon": "cube",
+    "cluster": "make"
+  },
+  {
+    "id": "animation",
+    "label": "Animation",
+    "hint": "Motion and moving characters",
+    "pigment": "#6E2F4A",
+    "icon": "frames",
+    "cluster": "make"
+  },
+  {
+    "id": "video",
+    "label": "Video",
+    "hint": "Clips, edits, and renders",
+    "pigment": "#1F3D5C",
+    "icon": "film",
+    "cluster": "make"
+  },
+  {
+    "id": "pictures",
+    "label": "Pictures",
+    "hint": "Stills and image tools",
+    "pigment": "#6E2424",
+    "icon": "camera",
+    "cluster": "make"
+  },
+  {
+    "id": "looks",
+    "label": "Photo looks",
+    "hint": "Styles that look like a real camera",
+    "pigment": "#4E3B24",
+    "icon": "sun",
+    "cluster": "make"
+  },
+  {
+    "id": "voice",
+    "label": "Voice",
+    "hint": "Speech, talking, and transcripts",
+    "pigment": "#3D4A2A",
+    "icon": "wave",
+    "cluster": "make"
+  },
+  {
+    "id": "design",
+    "label": "Design",
+    "hint": "Screens, type, and layout",
+    "pigment": "#4C2E36",
+    "icon": "pen",
+    "cluster": "make"
+  },
+  {
+    "id": "skills",
+    "label": "Skills",
+    "hint": "Notes that steer the AI",
+    "pigment": "#1B4336",
+    "icon": "bookmark",
+    "cluster": "ai"
+  },
+  {
+    "id": "agents",
+    "label": "Agents",
+    "hint": "Helpers that do a job",
+    "pigment": "#1C2C48",
+    "icon": "nodes",
+    "cluster": "ai"
+  },
+  {
+    "id": "coding",
+    "label": "Coding",
+    "hint": "Writing code with an AI",
+    "pigment": "#243028",
+    "icon": "code",
+    "cluster": "ai"
+  },
+  {
+    "id": "models",
+    "label": "Models",
+    "hint": "Brains, chat, and routers",
+    "pigment": "#2C414B",
+    "icon": "chip",
+    "cluster": "ai"
+  },
+  {
+    "id": "memory",
+    "label": "Memory",
+    "hint": "What the AI remembers",
+    "pigment": "#3E3A32",
+    "icon": "stack",
+    "cluster": "ai"
+  },
+  {
+    "id": "connectors",
+    "label": "Connectors",
+    "hint": "Plugs that give the AI a new power",
+    "pigment": "#2A3F4A",
+    "icon": "plug",
+    "cluster": "ai"
+  },
+  {
+    "id": "web",
+    "label": "The web",
+    "hint": "Browsers and grabbing pages",
+    "pigment": "#163E36",
+    "icon": "globe",
+    "cluster": "other"
+  },
+  {
+    "id": "business",
+    "label": "Business",
+    "hint": "Work, mail, and marketing",
+    "pigment": "#3A322B",
+    "icon": "case",
+    "cluster": "other"
+  },
+  {
+    "id": "social",
+    "label": "Social",
+    "hint": "Posting and Instagram",
+    "pigment": "#5C2A36",
+    "icon": "bubble",
+    "cluster": "other"
+  },
+  {
+    "id": "money",
+    "label": "Money",
+    "hint": "Markets and trading",
+    "pigment": "#5C4616",
+    "icon": "coin",
+    "cluster": "other"
+  },
+  {
+    "id": "learn",
+    "label": "Learn",
+    "hint": "Study guides and references",
+    "pigment": "#1E3642",
+    "icon": "book",
+    "cluster": "other"
+  },
+  {
+    "id": "computer",
+    "label": "Computer",
+    "hint": "Your machine and devices",
+    "pigment": "#2C2822",
+    "icon": "monitor",
+    "cluster": "other"
+  },
+  {
+    "id": "safety",
+    "label": "Safety",
+    "hint": "Locks and checks",
+    "pigment": "#163828",
+    "icon": "lock",
+    "cluster": "other"
+  },
+  {
+    "id": "testing",
+    "label": "Security testing",
+    "hint": "Find weak spots",
+    "pigment": "#5A2420",
+    "icon": "target",
+    "cluster": "other"
+  },
+  {
+    "id": "intel",
+    "label": "Public info",
+    "hint": "What is already public",
+    "pigment": "#223448",
+    "icon": "search",
+    "cluster": "other"
+  }
+]

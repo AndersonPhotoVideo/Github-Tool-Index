@@ -1,0 +1,42 @@
+name: ToolShelf Windows
+
+on:
+  push:
+    branches: [cursor/shelf-viewer-6ae9]
+  pull_request:
+
+jobs:
+  portable-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/toolshelf
+      - name: Check the recorded filter cases
+        run: cargo test -p shelf-core --manifest-path apps/toolshelf/Cargo.toml
+      - name: Build the portable exe
+        run: cargo build --release --manifest-path apps/toolshelf/Cargo.toml -p toolshelf
+      - name: Click a shelf and Back in WebView2
+        shell: pwsh
+        run: |
+          $env:TOOLSHELF_SELF_TEST = "1"
+          $log = Join-Path $env:TEMP "toolshelf-shelf-self-test.txt"
+          if (Test-Path $log) { Remove-Item $log }
+          $exe = Join-Path (Get-Location) "apps\toolshelf\target\release\ToolShelf.exe"
+          $p = Start-Process -FilePath $exe -PassThru
+          if (-not $p.WaitForExit(90000)) {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            throw "ToolShelf shelf click test timed out"
+          }
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.ExitCode -ne 0) { throw "shelf click test failed with exit $($p.ExitCode)" }
+      - name: Name it ToolShelf.exe
+        shell: pwsh
+        run: Copy-Item apps/toolshelf/target/release/ToolShelf.exe ToolShelf.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ToolShelf-exe
+          path: ToolShelf.exe
+          if-no-files-found: error
