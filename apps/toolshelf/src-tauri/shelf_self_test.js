@@ -53,8 +53,19 @@
       hashBefore: hashBefore,
     };
     const backOk = backResult.hit && backResult.detailHidden && backResult.listVisible && Math.abs(backResult.scroll - scrollBefore) < 4 && backResult.hash === hashBefore;
-    const ok = first.near && first.here && first.open && first.moved && cleared && shown && backOk;
-    report(ok, JSON.stringify({ first: first, cleared: cleared, shown: shown, hash: location.hash, back: backResult }));
+    const copyIds = ["copy-mcp", "copy-setup", "copy-use"];
+    const copyState = {};
+    for (const id of copyIds) {
+      const b = document.getElementById(id);
+      copyState[id] = { present: !!b, shown: !!b && b.getBoundingClientRect().width > 20 };
+    }
+    for (const id of ["copy-setup", "copy-use"]) {
+      const b = document.getElementById(id);
+      if (b) { b.click(); await wait(400); copyState[id].copied = b.dataset.copied || ""; }
+    }
+    const copyOk = copyIds.every((id) => copyState[id].present && copyState[id].shown);
+    const ok = copyOk && first.near && first.here && first.open && first.moved && cleared && shown && backOk;
+    report(ok, JSON.stringify({ copy: copyState, first: first, cleared: cleared, shown: shown, hash: location.hash, back: backResult }));
   } catch (err) {
     report(false, String(err && err.stack || err));
   }

@@ -583,6 +583,48 @@ HTTP, if the router window is already on: http://127.0.0.1:8792/mcp
     routerButton.classList.toggle("is-on", live);
     routerButton.textContent = live ? "Router: on" : "Router: off";
   });
+  const setupPrompt = `Set up the Tool Shelf MCP connection for me.
+
+1. Get ToolShelfRouter.exe from the latest release of AndersonPhotoVideo/Github-Tool-Index: https://github.com/AndersonPhotoVideo/Github-Tool-Index/releases/latest/download/ToolShelfRouter.exe . If I already have it on this PC, use that copy instead of downloading again.
+2. Add it to your MCP config as a stdio server named "tool-shelf" with the command set to the full path of ToolShelfRouter.exe. Example:
+{"mcpServers":{"tool-shelf":{"command":"ToolShelfRouter.exe"}}}
+3. Before you change anything, make a backup copy of the config file, then show me the exact change and wait for my yes before saving it.
+4. Do not touch any other MCP server in the config.
+5. After it is saved and reloaded, list the tool-shelf tools you can see (plan_stack, route_tool, search, get_tool, and the category list) so I know it works.
+`;
+  const usePrompt = `Use my Tool Shelf (the tool-shelf MCP server) as your toolbox.
+
+- For any new build or job, call plan_stack first. It returns a stack from the tools on my shelf, the build order, and the gaps.
+- To pick one tool for one need, call route_tool with a short description of the need. Use search and get_tool for more detail.
+- Only recommend tools that Tool Shelf returns. Never invent a tool, and if the shelf has a gap, say so.
+- Never install anything unless I say yes first. Recommend, then wait for my go.
+`;
+  const copyText = async (text) => {
+    try { await navigator.clipboard.writeText(text); return true; } catch (err) { /* fall back below */ }
+    try {
+      const box = document.createElement("textarea");
+      box.value = text;
+      box.style.position = "fixed";
+      box.style.opacity = "0";
+      document.body.appendChild(box);
+      box.select();
+      const ok = document.execCommand("copy");
+      box.remove();
+      return ok;
+    } catch (err) { return false; }
+  };
+  const wireCopy = (id, text) => {
+    const button = document.getElementById(id);
+    const label = button.textContent;
+    button.addEventListener("click", async () => {
+      const ok = await copyText(text);
+      button.textContent = ok ? "Copied" : "Copy failed";
+      button.dataset.copied = ok ? "yes" : "no";
+      setTimeout(() => { button.textContent = label; }, 1500);
+    });
+  };
+  wireCopy("copy-setup", setupPrompt);
+  wireCopy("copy-use", usePrompt);
   document.getElementById("copy-mcp").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(mcpConfig); } catch (err) { /* the button still shows the config in the title */ }
     document.getElementById("copy-mcp").textContent = "Copied";
