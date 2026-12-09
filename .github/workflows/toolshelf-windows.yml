@@ -20,7 +20,7 @@ jobs:
         run: cargo build --release --manifest-path apps/toolshelf/Cargo.toml -p toolshelf
       - name: Name it ToolShelf.exe
         shell: pwsh
-        run: Copy-Item apps/toolshelf/src-tauri/target/release/ToolShelf.exe ToolShelf.exe
+        run: Copy-Item apps/toolshelf/target/release/ToolShelf.exe ToolShelf.exe
       - uses: actions/upload-artifact@v4
         with:
           name: ToolShelf-exe
