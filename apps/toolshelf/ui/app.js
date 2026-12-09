@@ -1,0 +1,295 @@
+const SHELVES = [
+  ["A", "Claude Code skills & plugins"],
+  ["B", "Model runners & AI platforms"],
+  ["C", "Agents, MCP & context tools"],
+  ["D", "Browser & web data"],
+  ["E", "Video, image & creative"],
+  ["F", "Finance & trading"],
+  ["G", "Security: defensive"],
+  ["H", "Business & productivity"],
+  ["I", "Instagram & social"],
+  ["J", "Learning & research"],
+  ["K", "System & devices"],
+  ["L", "Security: red team"],
+  ["M", "OSINT & intel"],
+  ["N", "LoRAs for ComfyUI"],
+];
+
+const CATS = [
+  ["", "Everything", "#0e1116", "grid"],
+  ["3d", "3D", "#d23a0a", "cube"],
+  ["animation", "Animation", "#d6337a", "layers"],
+  ["video", "Video", "#2f5bea", "film"],
+  ["pictures", "Pictures", "#0f9d77", "image"],
+  ["voice", "Voice", "#7a4dff", "mic"],
+  ["memory", "Memory", "#0b8fb3", "db"],
+  ["coding", "Coding", "#1f2937", "code"],
+  ["connectors", "Connectors", "#c27a00", "plug"],
+  ["design", "Design", "#e0457b", "palette"],
+  ["agents", "Agents", "#3c6e47", "bot"],
+  ["skills", "Skills", "#8a5cf6", "spark"],
+  ["money", "Money", "#2b8a3e", "coin"],
+  ["web", "Web", "#1971c2", "globe"],
+  ["safety", "Safety", "#b42318", "shield"],
+];
+
+const KIND_LABEL = { skill: "Skill", tool: "Tool", app: "App", model: "Model", mcp: "Connector", library: "Library" };
+const KIND_FACE = { skill: "Skill", tool: "Tool", app: "App", model: "AI model", mcp: "Add-on (MCP)", library: "Library" };
+
+const state = { tools: [], cat: "", q: "", shut: new Set(), allShut: false };
+
+function kindLabel(kind) { return KIND_LABEL[kind] || ""; }
+function face(kind) { return KIND_FACE[kind] || "Tool"; }
+function effect(kind) {
+  if (kind === "skill") return "Works right away";
+  if (kind === "mcp") return "Adds a power";
+  return "Idle until used";
+}
+function filterEntries(entries, cats, q) {
+  const selected = cats.filter(Boolean);
+  const query = (q || "").trim().toLowerCase();
+  return entries.filter((entry) => {
+    if (selected.length && !(entry.topics || []).some((topic) => selected.includes(topic))) return false;
+    if (!query) return true;
+    const keywords = Array.isArray(entry.keywords) ? entry.keywords.join(" ") : "";
+    const hay = [entry.name, entry.summary, entry.description, entry.how_used, entry.repo || "", keywords, kindLabel(entry.kind), (entry.topics || []).join(" ")].join("\n").toLowerCase();
+    return hay.includes(query);
+  });
+}
+function countTopic(id) {
+  if (!id) return state.tools.length;
+  return state.tools.filter((tool) => (tool.topics || []).includes(id)).length;
+}
+function shelfOf(tool) { return tool.shelf || ""; }
+function visible() { return filterEntries(state.tools, state.cat ? [state.cat] : [], state.q); }
+
+function icon(name) {
+  const paths = {
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    cube: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96 12 12.01l8.73-5.05"/><path d="M12 22.08V12"/>',
+    layers: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
+    film: '<rect x="2" y="2" width="20" height="20" rx="2.2"/><path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+    mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
+    db: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>',
+    code: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
+    plug: '<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"/>',
+    palette: '<circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1a1.6 1.6 0 0 1 1.6-1.7h2A5.5 5.5 0 0 0 22 11c0-5-4.5-9-10-9z"/>',
+    bot: '<rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 16h.01M16 16h.01"/>',
+    spark: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z"/>',
+    coin: '<circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 18V6"/>',
+    globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/>',
+    shield: '<path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/>',
+    monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    search: '<circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.6-4.6"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    chev: '<path d="m6 9 6 6 6-6"/>',
+    chevRight: '<path d="m9 18 6-6-6-6"/>',
+    out: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  };
+  const stroke = name === "grid" || name === "cube" ? "1.8" : "1.8";
+  return `<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ""}</svg>`;
+}
+
+function el(html) {
+  const box = document.createElement("template");
+  box.innerHTML = html.trim();
+  return box.content.firstChild;
+}
+
+function readUrl() {
+  const params = new URLSearchParams((location.hash || "").replace(/^#/, ""));
+  const cat = params.get("cat") || "";
+  state.cat = CATS.some((item) => item[0] === cat) ? cat : "";
+  state.q = params.get("q") || "";
+  const input = document.getElementById("q");
+  if (input && input.value !== state.q) input.value = state.q;
+}
+
+function writeUrl() {
+  const params = new URLSearchParams();
+  if (state.cat) params.set("cat", state.cat);
+  if (state.q.trim()) params.set("q", state.q.trim());
+  if (state.allShut) params.set("folded", "1");
+  const next = params.toString();
+  const current = (location.hash || "").replace(/^#/, "");
+  if (new URLSearchParams(current).toString() === next) return;
+  location.hash = next;
+}
+
+function applyMode(mode) {
+  const light = mode === "light";
+  document.body.classList.toggle("light", light);
+  document.body.classList.toggle("dark", !light);
+  const button = document.getElementById("mode");
+  button.textContent = light ? "Dark mode" : "Light mode";
+  button.setAttribute("aria-pressed", light ? "true" : "false");
+  try { localStorage.setItem("toolshelf-mode", light ? "light" : "dark"); } catch (err) { /* private file window */ }
+}
+
+function render() {
+  const rows = visible();
+  const catName = (CATS.find((item) => item[0] === state.cat) || CATS[0])[1];
+  const ready = state.tools.filter((tool) => tool.kind === "skill").length;
+  const power = state.tools.filter((tool) => tool.kind === "mcp").length;
+  const idle = state.tools.length - ready - power;
+  document.getElementById("sub").textContent = `${state.tools.length} tools · ${ready} work right away · ${power} add a power · ${idle} idle until used`;
+  document.getElementById("q").placeholder = `Search ${state.tools.length} tools, e.g. “depth map” or “Blender”`;
+
+  const chips = document.getElementById("chips");
+  chips.replaceChildren();
+  for (const [id, label, color, glyph] of CATS) {
+    const on = id ? state.cat === id : !state.cat;
+    const button = el(`<button type="button" class="chip${on ? " is-on" : ""}" style="--c:${color}" aria-pressed="${on ? "true" : "false"}">${icon(glyph)}<span class="cl">${label}</span><span class="cn num">${countTopic(id)}</span></button>`);
+    button.addEventListener("click", () => {
+      state.cat = id && state.cat !== id ? id : "";
+      writeUrl();
+      render();
+    });
+    chips.append(button);
+  }
+
+  const showing = document.getElementById("showing");
+  showing.replaceChildren();
+  if (state.cat) {
+    showing.append(el(`<b class="num">${rows.length}</b>`), document.createTextNode(" of "), el(`<span class="num">${state.tools.length}</span>`), document.createTextNode(" tools in "), el(`<b>${catName}</b>`));
+    const clear = el(`<button type="button" class="clear">${icon("x")} Show everything</button>`);
+    clear.addEventListener("click", () => { state.cat = ""; writeUrl(); render(); });
+    showing.append(clear);
+  } else {
+    showing.append(el(`<b class="num">${rows.length}</b>`), document.createTextNode(" tools"));
+  }
+
+  const byShelf = new Map(SHELVES.map(([letter]) => [letter, []]));
+  const loose = [];
+  for (const tool of rows) {
+    const letter = shelfOf(tool);
+    if (byShelf.has(letter)) byShelf.get(letter).push(tool);
+    else loose.push(tool);
+  }
+  const shelfTotals = new Map();
+  for (const tool of state.tools) {
+    const letter = shelfOf(tool);
+    shelfTotals.set(letter, (shelfTotals.get(letter) || 0) + 1);
+  }
+  const shelves = document.getElementById("shelves");
+  shelves.replaceChildren();
+  for (const [letter, name] of SHELVES) {
+    const count = (byShelf.get(letter) || []).length;
+    const active = count > 0;
+    const item = el(`<li class="${active ? "on" : "dim"}"><span class="sl">${letter}</span><span class="sn">${name}</span><span class="sc num">${active ? count : "–"}</span></li>`);
+    item.addEventListener("click", () => {
+      const node = document.getElementById("shelf-" + letter);
+      if (node) node.scrollIntoView({ block: "start" });
+    });
+    shelves.append(item);
+  }
+
+  const list = document.getElementById("list");
+  list.replaceChildren();
+  const present = SHELVES.filter(([letter]) => (byShelf.get(letter) || []).length);
+  if (state.cat) present.sort((a, b) => (byShelf.get(b[0]) || []).length - (byShelf.get(a[0]) || []).length);
+  for (const [letter, name] of present) {
+    const items = byShelf.get(letter) || [];
+    list.append(group(letter, name, items, shelfTotals.get(letter) || items.length));
+  }
+  if (loose.length) list.append(group("•", "Not on a shelf", loose, loose.length));
+  const hidden = SHELVES.filter(([letter]) => !(byShelf.get(letter) || []).length).length;
+  if (state.cat && hidden) {
+    const label = (CATS.find((item) => item[0] === state.cat) || ["", "this"])[1];
+    list.append(el(`<section class="grp folded empty-shelves"><button type="button" class="gt" disabled><span class="gn">${hidden} more shelves</span><span class="gc">no ${label} tools in them</span></button></section>`));
+  }
+}
+
+function group(letter, name, items, total) {
+  const shut = state.allShut || state.shut.has(letter);
+  const section = el(`<section class="grp ${shut ? "folded" : "open"}" id="shelf-${letter}"><button type="button" class="gt" aria-expanded="${shut ? "false" : "true"}">${icon(shut ? "chevRight" : "chev")}<span class="ltr">${letter}</span><span class="gn">${name}</span><span class="gc num">${items.length} of ${total}</span></button><div class="items"></div></section>`);
+  const box = section.querySelector(".items");
+  for (const tool of items) box.append(row(tool));
+  section.querySelector(".gt").addEventListener("click", () => {
+    if (state.shut.has(letter)) state.shut.delete(letter);
+    else state.shut.add(letter);
+    state.allShut = false;
+    render();
+  });
+  return section;
+}
+
+function row(tool) {
+  const repo = tool.repo && tool.repo.includes("/") ? tool.repo : "";
+  const article = el(`<article class="row"><span class="kt">${icon(tool.kind === "model" || tool.kind === "skill" ? "spark" : tool.kind === "mcp" ? "plug" : tool.kind === "tool" || tool.kind === "library" ? "code" : "monitor")}</span><div class="rb"><h2>${escapeHtml(tool.name)}</h2><p>${escapeHtml(tool.summary || "")}</p></div><div class="rt"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span><span class="tag unv">Not checked yet</span></div>${repo ? `<a class="repo" href="https://github.com/${escapeHtml(repo)}">${escapeHtml(repo)} ${icon("out")}</a>` : `<span class="repo">No public repo</span>`}</article>`);
+  const link = article.querySelector("a.repo");
+  if (link) {
+    link.addEventListener("click", (event) => {
+      if (!window.__TAURI_INTERNALS__) return;
+      event.preventDefault();
+      window.__TAURI_INTERNALS__.invoke("open_repo", { repo });
+    });
+  }
+  return article;
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+}
+
+function setAll(shut) {
+  state.allShut = shut;
+  state.shut = new Set();
+  document.getElementById("fold-all").classList.toggle("on", shut);
+  document.getElementById("open-all").classList.toggle("on", !shut);
+  writeUrl();
+  render();
+}
+
+async function loadTools() {
+  if (window.__TAURI_INTERNALS__) {
+    try {
+      const loaded = await window.__TAURI_INTERNALS__.invoke("load_tools");
+      if (Array.isArray(loaded) && loaded.length) return loaded;
+    } catch (err) {
+      console.error(err);
+    }
+  }
+  if (Array.isArray(window.SHELF_ENTRIES) && window.SHELF_ENTRIES.length) return window.SHELF_ENTRIES;
+  throw new Error("no tools");
+}
+
+async function boot() {
+  let saved = "dark";
+  try { saved = localStorage.getItem("toolshelf-mode") || "dark"; } catch (err) { saved = "dark"; }
+  applyMode(saved === "light" ? "light" : "dark");
+  state.tools = await loadTools();
+  readUrl();
+  render();
+  document.getElementById("mode").addEventListener("click", () => {
+    applyMode(document.body.classList.contains("dark") ? "light" : "dark");
+  });
+  document.getElementById("q").addEventListener("input", (event) => {
+    state.q = event.target.value;
+    writeUrl();
+    render();
+  });
+  document.getElementById("fold-all").addEventListener("click", () => setAll(true));
+  document.getElementById("open-all").addEventListener("click", () => setAll(false));
+  document.getElementById("min").addEventListener("click", () => invoke("window_minimize"));
+  document.getElementById("max").addEventListener("click", () => invoke("window_maximize"));
+  document.getElementById("close").addEventListener("click", () => invoke("window_close"));
+  window.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      document.getElementById("q").focus();
+    }
+  });
+  window.addEventListener("hashchange", () => { readUrl(); render(); });
+}
+
+function invoke(cmd, args) {
+  if (!window.__TAURI_INTERNALS__) return;
+  window.__TAURI_INTERNALS__.invoke(cmd, args || {});
+}
+
+boot().catch((err) => {
+  console.error(err);
+  document.getElementById("sub").textContent = "The tool list did not load.";
+});

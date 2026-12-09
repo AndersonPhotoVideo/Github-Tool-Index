@@ -1,0 +1,28 @@
+name: ToolShelf Windows
+
+on:
+  push:
+    branches: [cursor/shelf-viewer-6ae9]
+  pull_request:
+
+jobs:
+  portable-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/toolshelf
+      - name: Check the recorded filter cases
+        run: cargo test -p shelf-core --manifest-path apps/toolshelf/Cargo.toml
+      - name: Build the portable exe
+        run: cargo build --release --manifest-path apps/toolshelf/Cargo.toml -p toolshelf
+      - name: Name it ToolShelf.exe
+        shell: pwsh
+        run: Copy-Item apps/toolshelf/src-tauri/target/release/ToolShelf.exe ToolShelf.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ToolShelf-exe
+          path: ToolShelf.exe
+          if-no-files-found: error

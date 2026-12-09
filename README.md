@@ -1,4 +1,8 @@
-Double-click Tool Shelf.html
+Double-click ToolShelf.exe
+
+On Windows, download ToolShelf.exe from this pull request's build and double-click it. No install, and no command window.
+
+`Tool Shelf.html` in this folder is the same list as a page, if you do not have the exe yet.
 
 On Windows, open this folder and double-click **Tool Shelf.html**.
 It opens in Chrome or Edge. Nothing to install, no command to type,
