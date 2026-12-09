@@ -2,7 +2,7 @@ name: ToolShelf Windows
 
 on:
   push:
-    branches: [cursor/shelf-viewer-6ae9]
+    branches: [cursor/shelf-viewer-6ae9, cursor/mcp-router-6ae9]
   pull_request:
 
 jobs:
@@ -16,8 +16,10 @@ jobs:
           workspaces: apps/toolshelf
       - name: Check the recorded filter cases
         run: cargo test -p shelf-core --manifest-path apps/toolshelf/Cargo.toml
+      - name: Check the router
+        run: cargo test -p toolshelf-router --manifest-path apps/toolshelf/Cargo.toml --test roundtrip -- --nocapture
       - name: Build the portable exe
-        run: cargo build --release --manifest-path apps/toolshelf/Cargo.toml -p toolshelf
+        run: cargo build --release --manifest-path apps/toolshelf/Cargo.toml -p toolshelf -p toolshelf-router
       - name: Click a shelf and Back in WebView2
         shell: pwsh
         run: |
@@ -34,9 +36,15 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "shelf click test failed with exit $($p.ExitCode)" }
       - name: Name it ToolShelf.exe
         shell: pwsh
-        run: Copy-Item apps/toolshelf/target/release/ToolShelf.exe ToolShelf.exe
+        run: |
+          Copy-Item apps/toolshelf/target/release/ToolShelf.exe ToolShelf.exe
+          Copy-Item apps/toolshelf/target/release/ToolShelfRouter.exe ToolShelfRouter.exe
+          Copy-Item "Tool Shelf Router.cmd" "Tool Shelf Router.cmd"
       - uses: actions/upload-artifact@v4
         with:
           name: ToolShelf-exe
-          path: ToolShelf.exe
+          path: |
+            ToolShelf.exe
+            ToolShelfRouter.exe
+            Tool Shelf Router.cmd
           if-no-files-found: error

@@ -1,0 +1,327 @@
+use crate::catalog::load_index;
+use rmcp::{
+    ErrorData as McpError, RoleServer, ServerHandler,
+    handler::server::{
+        router::{prompt::PromptRouter, tool::ToolRouter},
+        wrapper::Parameters,
+    },
+    model::*,
+    prompt, prompt_handler, prompt_router, schemars,
+    service::RequestContext,
+    tool, tool_handler, tool_router,
+};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use shelf_core::{fused_ranked, plan_stack, Tool};
+use std::sync::Arc;
+
+const INSTRUCTIONS: &str = "Tool Shelf is Tyler's private index of tools, skills, models, and MCP servers. \
+Call plan_stack FIRST whenever a person starts a new build or a job (a website, a desktop app, a red team, a scraper, a video, a trading bot, anything). \
+Call route_tool when they need one tool for one query. \
+Do not invent tools that are not in the results. \
+A security plan is only for apps and targets the person owns or is allowed to test.";
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct RouteArgs {
+    /// What the person wants to do, in plain words.
+    pub query: String,
+    /// How many picks to return. Defaults to 5.
+    #[serde(default)]
+    pub top_k: Option<u32>,
+    /// Extra limits, such as "local only" or "Windows".
+    #[serde(default)]
+    pub constraints: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct SearchArgs {
+    pub query: String,
+    /// Optional topic id, such as 3d, money, safety, or models.
+    #[serde(default)]
+    pub topic: Option<String>,
+    #[serde(default)]
+    pub top_k: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct NameArgs {
+    pub name: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct PlanArgs {
+    /// The whole job, such as "build a website" or "red team my web app".
+    pub goal: String,
+    #[serde(default)]
+    pub constraints: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct CallArgs {
+    pub name: String,
+    /// What to ask that tool to do. Refused when the proxy is off, which is the default.
+    pub request: String,
+}
+
+#[derive(Clone)]
+pub struct Shelf {
+    tools: Arc<Vec<Tool>>,
+    tool_router: ToolRouter<Shelf>,
+    prompt_router: PromptRouter<Shelf>,
+}
+
+fn find<'a>(tools: &'a [Tool], name: &str) -> Option<&'a Tool> {
+    let needle = name.trim().to_lowercase();
+    tools.iter().find(|tool| tool.name.to_lowercase() == needle)
+}
+
+fn how_to_use(tool: &Tool) -> String {
+    let mut parts = vec![tool.how_used.clone()];
+    if !tool.link.is_empty() {
+        parts.push(format!("Page: {}", tool.link));
+    } else if tool.repo.contains('/') {
+        parts.push(format!("Repo: https://github.com/{}", tool.repo));
+    }
+    if tool.kind == "mcp" {
+        parts.push("MCP server. Connect it with the steps in the how-to line.".into());
+    }
+    if tool.on_pc {
+        parts.push("On this PC. The index does not store a folder path.".into());
+    }
+    parts.retain(|part| !part.trim().is_empty());
+    parts.join(" ")
+}
+
+fn why_line(tool: &Tool) -> String {
+    let source = if !tool.description.is_empty() {
+        tool.description.as_str()
+    } else {
+        tool.summary.as_str()
+    };
+    let sentence = source.split(". ").next().unwrap_or(source).trim();
+    if sentence.chars().count() > 220 {
+        format!("{}…", sentence.chars().take(217).collect::<String>())
+    } else {
+        sentence.to_string()
+    }
+}
+
+fn pick_json(tools: &[Tool], index: usize, score: f32, best: f32, alts: &[usize]) -> Value {
+    let tool = &tools[index];
+    let confidence = if best <= 0.0 { 0.0 } else { (score / best).clamp(0.0, 1.0) };
+    json!({
+        "name": tool.name,
+        "why": why_line(tool),
+        "confidence": (confidence * 100.0).round() / 100.0,
+        "how_to_use": how_to_use(tool),
+        "kind": tool.kind,
+        "category": tool.category,
+        "topics": tool.topics,
+        "on_pc": tool.on_pc,
+        "local_path": Value::Null,
+        "repo": tool.repo,
+        "link": tool.link,
+        "mcp": tool.kind == "mcp",
+        "alternatives": alts.iter().filter_map(|i| tools.get(*i).map(|tool| tool.name.clone())).collect::<Vec<_>>(),
+    })
+}
+
+fn text_result(value: Value) -> Result<CallToolResult, McpError> {
+    Ok(CallToolResult::success(vec![ContentBlock::text(serde_json::to_string_pretty(&value).unwrap_or_else(|_| "{}".into()))]))
+}
+
+#[tool_router]
+impl Shelf {
+    pub fn new() -> Self {
+        Self {
+            tools: load_index(),
+            tool_router: Self::tool_router(),
+            prompt_router: Self::prompt_router(),
+        }
+    }
+
+    #[tool(description = "Start here for any new build or job: a website, a desktop app, a red team, a scraper, a video, a trading bot, a skill, or anything else. Breaks the goal into roles and returns a stack made only from tools already on the shelf. Call this before route_tool when the person is starting work, not asking for one tool.")]
+    fn plan_stack(&self, Parameters(args): Parameters<PlanArgs>) -> Result<CallToolResult, McpError> {
+        let plan = plan_stack(&self.tools, &args.goal, args.constraints.as_deref());
+        let roles: Vec<Value> = plan.roles.iter().map(|role| json!({
+            "role": role.role,
+            "pick": role.pick,
+            "why": role.why,
+            "how_to_use": role.how_to_use,
+            "on_pc": role.on_pc,
+            "local_path": Value::Null,
+            "backup": role.backup,
+            "confidence": (role.confidence * 100.0).round() / 100.0,
+            "gap": role.gap,
+        })).collect();
+        text_result(json!({
+            "goal": plan.goal,
+            "scope_note": plan.scope_note,
+            "build_order": plan.build_order,
+            "roles": roles,
+            "gaps": plan.gaps,
+            "suggested_additions": plan.suggested_additions,
+        }))
+    }
+
+    #[tool(description = "Pick the best single tool on the shelf for one query. Uses the same meaning search as the Tool Shelf app. Returns ranked picks with why, confidence, how to use it, whether it is on this PC, and alternatives. If the pick is an MCP server, the result includes how to connect it. Call plan_stack instead when the person is starting a whole project or job.")]
+    fn route_tool(&self, Parameters(args): Parameters<RouteArgs>) -> Result<CallToolResult, McpError> {
+        let mut query = args.query.clone();
+        if let Some(extra) = args.constraints.as_deref().map(str::trim).filter(|text| !text.is_empty()) {
+            query.push(' ');
+            query.push_str(extra);
+        }
+        let ranked = fused_ranked(&self.tools, &query);
+        let top_k = args.top_k.unwrap_or(5).clamp(1, 12) as usize;
+        let best = ranked.first().map(|row| row.score).unwrap_or(0.0);
+        let picks: Vec<Value> = ranked.iter().take(top_k).enumerate().map(|(place, row)| {
+            let alts: Vec<usize> = ranked.iter().skip(place + 1).take(2).map(|other| other.index).collect();
+            pick_json(&self.tools, row.index, row.score, best, &alts)
+        }).collect();
+        text_result(json!({ "query": args.query, "picks": picks }))
+    }
+
+    #[tool(description = "Search the shelf by words and meaning. Optional topic id filters the list, for example 3d, money, safety, testing, or models.")]
+    fn search_tools(&self, Parameters(args): Parameters<SearchArgs>) -> Result<CallToolResult, McpError> {
+        let ranked = fused_ranked(&self.tools, &args.query);
+        let top_k = args.top_k.unwrap_or(8).clamp(1, 20) as usize;
+        let topic = args.topic.unwrap_or_default();
+        let names: Vec<Value> = ranked.iter().filter(|row| {
+            topic.is_empty() || self.tools[row.index].topics.iter().any(|item| item == &topic)
+        }).take(top_k).map(|row| json!({
+            "name": self.tools[row.index].name,
+            "summary": self.tools[row.index].summary,
+            "kind": self.tools[row.index].kind,
+            "category": self.tools[row.index].category,
+        })).collect();
+        text_result(json!({ "query": args.query, "tools": names }))
+    }
+
+    #[tool(description = "Read one shelf entry by its exact name.")]
+    fn get_tool(&self, Parameters(args): Parameters<NameArgs>) -> Result<CallToolResult, McpError> {
+        let Some(tool) = find(&self.tools, &args.name) else {
+            return text_result(json!({ "error": "That name is not on the shelf.", "name": args.name }));
+        };
+        text_result(json!({
+            "name": tool.name,
+            "summary": tool.summary,
+            "description": tool.description,
+            "how_to_use": how_to_use(tool),
+            "kind": tool.kind,
+            "category": tool.category,
+            "topics": tool.topics,
+            "on_pc": tool.on_pc,
+            "local_path": Value::Null,
+            "repo": tool.repo,
+            "link": tool.link,
+            "use_cases": tool.use_cases,
+            "pairs_with": tool.pairs_with,
+            "mcp": tool.kind == "mcp",
+        }))
+    }
+
+    #[tool(description = "List the shelf categories and how many tools sit in each.")]
+    fn list_categories(&self) -> Result<CallToolResult, McpError> {
+        let mut counts: Vec<(String, usize)> = Vec::new();
+        for tool in self.tools.iter() {
+            let name = tool.category.clone().unwrap_or_else(|| "Other".into());
+            if let Some(slot) = counts.iter_mut().find(|(label, _)| label == &name) {
+                slot.1 += 1;
+            } else {
+                counts.push((name, 1));
+            }
+        }
+        counts.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        text_result(json!({ "categories": counts.into_iter().map(|(name, count)| json!({"name": name, "count": count})).collect::<Vec<_>>() }))
+    }
+
+    #[tool(description = "Optional passthrough for an MCP server that is already on the shelf. Off unless TOOLSHELF_ROUTER_PROXY=1. Writes and deletes stay off unless TOOLSHELF_ROUTER_PROXY_WRITE=1. When it runs, it returns connection details. It does not launch a child process.")]
+    fn call_tool(&self, Parameters(args): Parameters<CallArgs>) -> Result<CallToolResult, McpError> {
+        if std::env::var("TOOLSHELF_ROUTER_PROXY").ok().as_deref() != Some("1") {
+            return text_result(json!({
+                "ok": false,
+                "error": "call_tool is off. Set TOOLSHELF_ROUTER_PROXY=1 to allow a read-only handoff.",
+            }));
+        }
+        let Some(tool) = find(&self.tools, &args.name) else {
+            return text_result(json!({ "ok": false, "error": "That name is not on the shelf." }));
+        };
+        if tool.kind != "mcp" {
+            return text_result(json!({ "ok": false, "error": "call_tool only hands off entries whose kind is mcp.", "how_to_use": how_to_use(tool) }));
+        }
+        let risky = args.request.to_lowercase();
+        let writes = ["delete", "drop", "wipe", "destroy", "overwrite", "rm ", "format "].iter().any(|word| risky.contains(word));
+        if writes && std::env::var("TOOLSHELF_ROUTER_PROXY_WRITE").ok().as_deref() != Some("1") {
+            return text_result(json!({ "ok": false, "error": "That request looks like a write or a delete. The proxy leaves those off." }));
+        }
+        text_result(json!({
+            "ok": true,
+            "handed_off": false,
+            "name": tool.name,
+            "request": args.request,
+            "how_to_use": how_to_use(tool),
+            "note": "Connection details only. This router does not start the other server.",
+        }))
+    }
+}
+
+#[prompt_router]
+impl Shelf {
+    #[prompt(name = "pick-a-tool")]
+    async fn pick_a_tool(&self, _ctx: RequestContext<RoleServer>) -> Result<Vec<PromptMessage>, McpError> {
+        Ok(vec![PromptMessage::new_text(
+            Role::User,
+            "The person is about to start work. If it is a whole build or a job, call plan_stack with their goal first. If it is one need, call route_tool. Use only tools the shelf returns. For a security job, test only systems they own or are allowed to test.",
+        )])
+    }
+}
+
+#[tool_handler]
+#[prompt_handler]
+impl ServerHandler for Shelf {
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(
+            ServerCapabilities::builder()
+                .enable_tools()
+                .enable_prompts()
+                .enable_resources()
+                .build(),
+        )
+        .with_instructions(INSTRUCTIONS)
+    }
+
+    async fn list_resources(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourcesResult, McpError> {
+        Ok(ListResourcesResult::with_all_items(vec![Resource::new(
+            "shelf://index",
+            "Tool Shelf index",
+        )]))
+    }
+
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ReadResourceResponse, McpError> {
+        if request.uri != "shelf://index" {
+            return Err(McpError::resource_not_found(
+                "unknown resource",
+                Some(json!({"uri": request.uri})),
+            ));
+        }
+        let brief: Vec<Value> = self.tools.iter().map(|tool| json!({
+            "name": tool.name,
+            "summary": tool.summary,
+            "kind": tool.kind,
+            "category": tool.category,
+        })).collect();
+        Ok(ReadResourceResult::new(vec![ResourceContents::text(
+            serde_json::to_string(&brief).unwrap_or_else(|_| "[]".into()),
+            "shelf://index",
+        )])
+        .into())
+    }
+}

@@ -1,2 +1,3 @@
 open-shelf.cmd text eol=crlf
+"Tool Shelf Router.cmd" text eol=crlf
 Tool\ Shelf.html text eol=lf

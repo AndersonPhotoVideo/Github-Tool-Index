@@ -76,6 +76,8 @@ body { background: var(--bg); color: var(--ink); }
 }
 .mark { color: var(--amb); display: grid; }
 .mark img { width: 18px; height: 18px; border-radius: 5px; display: block; }
+#router.is-on { background: var(--amb); color: #1a1200; }
+body.light #router.is-on { color: #fff; }
 .mode {
   margin-left: 8px;
   height: 26px;

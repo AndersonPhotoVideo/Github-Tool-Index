@@ -8,7 +8,10 @@ mod meaning;
 
 use serde::{Deserialize, Deserializer, Serialize};
 
-pub use meaning::fused_search;
+pub use meaning::{fused_ranked, fused_search, Ranked};
+
+pub mod plan;
+pub use plan::plan_stack;
 
 fn string_or_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())

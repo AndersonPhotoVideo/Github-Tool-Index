@@ -111,12 +111,21 @@ fn keyword_score(tool: &Tool, query: &str) -> i32 {
     score
 }
 
+#[derive(Clone, Debug)]
+pub struct Ranked {
+    pub index: usize,
+    pub score: f32,
+    pub keyword: i32,
+}
+
 /// Keyword rank fused with the potion retrieval rank.
 /// An exact tool name is pushed to the front.
-pub fn fused_search(tools: &[Tool], query: &str) -> Vec<usize> {
+pub fn fused_ranked(tools: &[Tool], query: &str) -> Vec<Ranked> {
     let query = query.trim().to_lowercase();
     if query.is_empty() {
-        return (0..tools.len()).collect();
+        return (0..tools.len())
+            .map(|index| Ranked { index, score: 0.0, keyword: 0 })
+            .collect();
     }
     let packed = vectors();
     assert_eq!(packed.count, tools.len(), "vector count");
@@ -162,9 +171,19 @@ pub fn fused_search(tools: &[Tool], query: &str) -> Vec<usize> {
         }
         fused[index] += domain_boost(tool, &query);
     }
-    let mut order: Vec<usize> = (0..tools.len()).collect();
-    order.sort_by(|&a, &b| fused[b].partial_cmp(&fused[a]).unwrap_or(std::cmp::Ordering::Equal).then(a.cmp(&b)));
+    let mut order: Vec<Ranked> = (0..tools.len())
+        .map(|index| Ranked {
+            index,
+            score: fused[index],
+            keyword: keyword_score(&tools[index], &query),
+        })
+        .collect();
+    order.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal).then(a.index.cmp(&b.index)));
     order
+}
+
+pub fn fused_search(tools: &[Tool], query: &str) -> Vec<usize> {
+    fused_ranked(tools, query).into_iter().map(|row| row.index).collect()
 }
 
 #[cfg(test)]
