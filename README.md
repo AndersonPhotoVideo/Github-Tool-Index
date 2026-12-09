@@ -67,6 +67,59 @@ at https://github.com/erkamyaman/rust-anything and https://rustanything.ai.
 the GitHub Tools Dashboard in Muse, is a separate place. This repo holds the
 underlying data, and the shelf is built from that data.
 
+## Router for other agents
+
+Double-click **Tool Shelf Router.cmd** on Windows. That turns the router on. You do not type a port. It listens at `http://127.0.0.1:8792/mcp`. The same `ToolShelfRouter.exe` with no arguments is the stdio server desktop apps launch themselves.
+
+Inside Tool Shelf, **Router: off** starts that program when `ToolShelfRouter.exe` is in the same folder. **Copy MCP config** copies the snippet below.
+
+An agent should call `plan_stack` first for any new build or job, then `route_tool` for one tool. The router reads the same index that is built into the app. A `tools.jsonl` next to the exe, or `TOOLSHELF_JSONL`, replaces it. Otherwise it tries `main` on GitHub and falls back to the built-in list. The repo is private, so that fetch usually fails unless the file is beside the exe.
+
+`call_tool` stays off. Set `TOOLSHELF_ROUTER_PROXY=1` for a read-only handoff of an MCP entry's connection details. Writes and deletes stay off unless `TOOLSHELF_ROUTER_PROXY_WRITE=1`.
+
+### Claude Desktop
+
+```json
+{
+  "mcpServers": {
+    "tool-shelf": {
+      "command": "C:\\Path\\To\\ToolShelfRouter.exe"
+    }
+  }
+}
+```
+
+### Claude Code
+
+```json
+{
+  "mcpServers": {
+    "tool-shelf": {
+      "type": "stdio",
+      "command": "C:\\Path\\To\\ToolShelfRouter.exe"
+    }
+  }
+}
+```
+
+### Cursor
+
+```json
+{
+  "mcpServers": {
+    "tool-shelf": {
+      "command": "C:\\Path\\To\\ToolShelfRouter.exe"
+    }
+  }
+}
+```
+
+### Open WebUI
+
+Use the Streamable HTTP URL after the router is on:
+
+`http://127.0.0.1:8792/mcp`
+
 ## For developers
 
 People open `Tool Shelf.html`. This part is only for someone changing the page.

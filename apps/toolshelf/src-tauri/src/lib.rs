@@ -50,6 +50,45 @@ fn refresh_tools() -> Result<Vec<Tool>, String> {
     Ok(tools)
 }
 
+fn router_binary() -> Result<std::path::PathBuf, String> {
+    let exe = std::env::current_exe().map_err(|err| err.to_string())?;
+    let dir = exe.parent().ok_or("The app folder could not be found.")?;
+    for name in ["ToolShelfRouter.exe", "ToolShelfRouter"] {
+        let path = dir.join(name);
+        if path.exists() {
+            return Ok(path);
+        }
+    }
+    Err("ToolShelfRouter is not next to ToolShelf.exe.".into())
+}
+
+static ROUTER: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
+
+#[tauri::command]
+fn router_start() -> Result<String, String> {
+    let mut slot = ROUTER.lock().map_err(|err| err.to_string())?;
+    if let Some(child) = slot.as_mut() {
+        if child.try_wait().map_err(|err| err.to_string())?.is_none() {
+            return Ok("on".into());
+        }
+    }
+    let child = std::process::Command::new(router_binary()?)
+        .arg("--http")
+        .spawn()
+        .map_err(|err| format!("The router did not start: {err}"))?;
+    *slot = Some(child);
+    Ok("on".into())
+}
+
+#[tauri::command]
+fn router_stop() -> Result<String, String> {
+    let mut slot = ROUTER.lock().map_err(|err| err.to_string())?;
+    if let Some(mut child) = slot.take() {
+        let _ = child.kill();
+    }
+    Ok("off".into())
+}
+
 #[tauri::command]
 fn window_minimize(window: tauri::WebviewWindow) -> Result<(), String> {
     window.minimize().map_err(|err| err.to_string())
@@ -138,6 +177,8 @@ pub fn run() {
             search_tools,
             group_tools,
             refresh_tools,
+            router_start,
+            router_stop,
             window_minimize,
             window_maximize,
             window_close,

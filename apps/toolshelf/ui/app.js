@@ -549,9 +549,44 @@ async function boot() {
   let saved = "dark";
   try { saved = localStorage.getItem("toolshelf-mode") || "dark"; } catch (err) { saved = "dark"; }
   applyMode(saved === "light" ? "light" : "dark");
-  state.tools = await loadTools();
+  try {
+    state.tools = await loadTools();
+  } catch (err) {
+    console.error(err);
+    state.tools = [];
+  }
   readUrl();
   render();
+  const mcpConfig = `{
+  "mcpServers": {
+    "tool-shelf": {
+      "command": "ToolShelfRouter.exe"
+    }
+  }
+}
+
+HTTP, if the router window is already on: http://127.0.0.1:8792/mcp
+`;
+  const routerButton = document.getElementById("router");
+  routerButton.addEventListener("click", async () => {
+    const on = routerButton.getAttribute("aria-pressed") === "true";
+    if (window.__TAURI_INTERNALS__) {
+      const next = await window.__TAURI_INTERNALS__.invoke(on ? "router_stop" : "router_start");
+      const live = next === "on";
+      routerButton.setAttribute("aria-pressed", live ? "true" : "false");
+      routerButton.classList.toggle("is-on", live);
+      routerButton.textContent = live ? "Router: on" : "Router: off";
+      return;
+    }
+    const live = !on;
+    routerButton.setAttribute("aria-pressed", live ? "true" : "false");
+    routerButton.classList.toggle("is-on", live);
+    routerButton.textContent = live ? "Router: on" : "Router: off";
+  });
+  document.getElementById("copy-mcp").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(mcpConfig); } catch (err) { /* the button still shows the config in the title */ }
+    document.getElementById("copy-mcp").textContent = "Copied";
+  });
   document.getElementById("mode").addEventListener("click", () => {
     applyMode(document.body.classList.contains("dark") ? "light" : "dark");
   });
