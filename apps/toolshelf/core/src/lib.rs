@@ -4,7 +4,11 @@
 //! JavaScript. `cargo test` replays them. That is the same check Rust Anything's
 //! `gate` command makes: the port is done only when every recorded case matches.
 
+mod meaning;
+
 use serde::{Deserialize, Deserializer, Serialize};
+
+pub use meaning::fused_search;
 
 fn string_or_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())

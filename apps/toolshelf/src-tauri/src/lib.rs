@@ -22,6 +22,13 @@ fn filter_tools(cats: Vec<String>, q: String) -> Result<Vec<Tool>, String> {
 }
 
 #[tauri::command]
+fn search_tools(q: String) -> Result<Vec<String>, String> {
+    let tools = tools_from(BUNDLED)?;
+    let order = shelf_core::fused_search(&tools, &q);
+    Ok(order.into_iter().map(|index| tools[index].name.clone()).collect())
+}
+
+#[tauri::command]
 fn group_tools(cats: Vec<String>) -> Result<Vec<shelf_core::Group>, String> {
     let tools = tools_from(BUNDLED)?;
     Ok(group_entries(&tools, &cats, &[]))
@@ -112,12 +119,17 @@ pub fn run() {
             let _ = webview.eval(include_str!("../shelf_self_test.js"));
         })
         .setup(|app| {
-            let _ = app.get_webview_window("main");
+            if let Some(window) = app.get_webview_window("main") {
+                if let Ok(icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png")) {
+                    let _ = window.set_icon(icon);
+                }
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             load_tools,
             filter_tools,
+            search_tools,
             group_tools,
             refresh_tools,
             window_minimize,

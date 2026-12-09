@@ -36,7 +36,7 @@ const CATS = [
 const KIND_LABEL = { skill: "Skill", tool: "Tool", app: "App", model: "Model", mcp: "Connector", library: "Library" };
 const KIND_FACE = { skill: "Skill", tool: "Tool", app: "App", model: "AI model", mcp: "Add-on (MCP)", library: "Library" };
 
-const state = { tools: [], cat: "", q: "", shut: new Set(), allShut: false, active: "" };
+const state = { tools: [], cat: "", q: "", shut: new Set(), allShut: false, active: "", meaning: null };
 let jumpTo = "";
 let ownHash = "";
 
@@ -63,7 +63,46 @@ function countTopic(id) {
   return state.tools.filter((tool) => (tool.topics || []).includes(id)).length;
 }
 function shelfOf(tool) { return tool.shelf || ""; }
-function visible() { return filterEntries(state.tools, state.cat ? [state.cat] : [], state.q); }
+function visible() {
+  const query = state.q.trim();
+  if (query && Array.isArray(state.meaning)) {
+    const byName = new Map(state.tools.map((tool) => [tool.name, tool]));
+    let rows = state.meaning.map((name) => byName.get(name)).filter(Boolean);
+    if (state.cat) rows = rows.filter((tool) => (tool.topics || []).includes(state.cat));
+    return rows.slice(0, 12);
+  }
+  return filterEntries(state.tools, state.cat ? [state.cat] : [], state.q);
+}
+
+function isDescription(query) {
+  const text = query.trim().toLowerCase();
+  if (!text) return false;
+  return !state.tools.some((tool) => tool.name.toLowerCase() === text);
+}
+
+function whyLine(tool) {
+  const source = (tool.description || "").trim() || (tool.use_cases && tool.use_cases[0]) || tool.summary || "";
+  const sentence = source.split(/(?<=\.)\s/)[0] || source;
+  return sentence.length > 180 ? `${sentence.slice(0, 177)}…` : sentence;
+}
+
+function recommendation(rows) {
+  if (!isDescription(state.q) || !rows.length) return null;
+  const best = rows[0];
+  const known = new Map(state.tools.map((tool) => [tool.name, tool]));
+  const picks = [];
+  for (const name of best.pairs_with || []) {
+    const tool = known.get(name);
+    if (tool && tool.name !== best.name && !picks.some((item) => item.name === tool.name)) picks.push(tool);
+    if (picks.length === 3) break;
+  }
+  for (const tool of rows.slice(1)) {
+    if (picks.length >= 3) break;
+    const other = (tool.category || "") !== (best.category || "");
+    if (other && !picks.some((item) => item.name === tool.name)) picks.push(tool);
+  }
+  return { best, why: whyLine(best), picks: picks.slice(0, 3) };
+}
 
 function icon(name) {
   const paths = {
@@ -149,6 +188,7 @@ function goShelf(letter) {
   });
   state.cat = plan.cat;
   state.q = plan.q;
+  if (!plan.q) state.meaning = null;
   state.allShut = plan.allShut;
   state.shut = new Set(plan.shut);
   state.active = plan.active;
@@ -225,7 +265,7 @@ function render() {
   const power = state.tools.filter((tool) => tool.kind === "mcp").length;
   const idle = state.tools.length - ready - power;
   document.getElementById("sub").textContent = `${state.tools.length} tools · ${ready} work right away · ${power} add a power · ${idle} idle until used`;
-  document.getElementById("q").placeholder = `Search ${state.tools.length} tools, e.g. “depth map” or “Blender”`;
+  document.getElementById("q").placeholder = "Search or describe what you want to make";
 
   const chips = document.getElementById("chips");
   chips.replaceChildren();
@@ -281,6 +321,14 @@ function render() {
   const list = document.getElementById("list");
   const savedTop = jumpTo ? 0 : list.scrollTop;
   list.replaceChildren();
+  const card = recommendation(rows);
+  if (card) list.append(recommendCard(card));
+  if (state.q.trim() && Array.isArray(state.meaning)) {
+    for (const tool of rows) list.append(row(tool));
+    if (!rows.length) list.append(el(`<p class="showing">No tools match that description.</p>`));
+    list.scrollTop = 0;
+    return;
+  }
   for (const [letter, name] of present) {
     const items = byShelf.get(letter) || [];
     list.append(group(letter, name, items, shelfTotals.get(letter) || items.length));
@@ -297,6 +345,26 @@ function render() {
   } else {
     list.scrollTop = savedTop;
   }
+}
+
+function recommendCard(card) {
+  const chips = card.picks.map((tool) => `<button type="button" class="rec-chip" data-tool="${escapeHtml(tool.name)}">${escapeHtml(tool.name)}</button>`).join("");
+  const node = el(`<section class="rec"><span class="tag best">Best pick</span><h2>${escapeHtml(card.best.name)}</h2><p>${escapeHtml(card.why)}</p>${chips ? `<div class="rec-pairs">Pairs well with ${chips}</div>` : ""}</section>`);
+  node.querySelectorAll(".rec-chip").forEach((button) => {
+    const tool = state.tools.find((item) => item.name === button.dataset.tool);
+    if (!tool) return;
+    button.addEventListener("click", (event) => {
+      const point = { x: event.clientX, y: event.clientY };
+      clearTimeout(popTimer);
+      popTimer = setTimeout(() => openPopover(tool, point.x, point.y), 280);
+    });
+    button.addEventListener("dblclick", () => {
+      clearTimeout(popTimer);
+      closePopover();
+      openDetail(tool);
+    });
+  });
+  return node;
 }
 
 function group(letter, name, items, total) {
@@ -479,10 +547,34 @@ async function boot() {
   document.getElementById("mode").addEventListener("click", () => {
     applyMode(document.body.classList.contains("dark") ? "light" : "dark");
   });
+  let searchTimer = null;
+  let searchGen = 0;
   document.getElementById("q").addEventListener("input", (event) => {
     state.q = event.target.value;
     writeUrl();
-    render();
+    clearTimeout(searchTimer);
+    const q = state.q;
+    searchTimer = setTimeout(async () => {
+      const gen = ++searchGen;
+      if (!q.trim()) {
+        state.meaning = null;
+        render();
+        return;
+      }
+      if (window.__TAURI_INTERNALS__) {
+        try {
+          const names = await window.__TAURI_INTERNALS__.invoke("search_tools", { q });
+          if (gen !== searchGen) return;
+          state.meaning = Array.isArray(names) ? names : null;
+        } catch (err) {
+          if (gen !== searchGen) return;
+          state.meaning = null;
+        }
+      } else {
+        state.meaning = null;
+      }
+      if (gen === searchGen) render();
+    }, 120);
   });
   document.getElementById("fold-all").addEventListener("click", () => setAll(true));
   document.getElementById("open-all").addEventListener("click", () => setAll(false));
