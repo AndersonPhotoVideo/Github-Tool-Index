@@ -31,6 +31,16 @@ pub struct Tool {
     pub kind: String,
     #[serde(default)]
     pub topics: Vec<String>,
+    #[serde(default)]
+    pub details: String,
+    #[serde(default)]
+    pub use_cases: Vec<String>,
+    #[serde(default)]
+    pub build_ideas: Vec<String>,
+    #[serde(default)]
+    pub pairs_with: Vec<String>,
+    #[serde(default)]
+    pub content_status: String,
 }
 
 #[derive(Debug, Clone, Serialize)]

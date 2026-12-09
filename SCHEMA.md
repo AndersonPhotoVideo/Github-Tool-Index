@@ -26,6 +26,11 @@ unchanged. A consumer that only knows the old fields can ignore the new ones.
 | --- | --- | --- | --- |
 | `kind` | string | yes | What sort of thing it is. One of `skill`, `tool`, `app`, `model`, `mcp`, `library` |
 | `topics` | array of strings | yes | Plain-language groups. The first id is its home on the unfiltered shelf. Later ids are extra boxes it also belongs in |
+| `details` | string | yes | Plain-English breakdown. Built from the description, the how-it's-used line, and the repo README when that page could be read |
+| `use_cases` | array of strings | yes | Short use cases taken from those same sources |
+| `build_ideas` | array of strings | yes | Project ideas that stay inside the jobs the entry already lists |
+| `pairs_with` | array of strings | yes | Names of other entries in this file that share a topic |
+| `content_status` | string | yes | `full` when the repo README was read for this pass, `partial` when it was not |
 
 `mcp` is a connector (a Model Context Protocol server). The page says
 "Connector" so the screen stays in plain words. The file keeps `mcp` because

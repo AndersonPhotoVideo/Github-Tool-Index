@@ -215,18 +215,92 @@ function group(letter, name, items, total) {
   return section;
 }
 
+let popTimer = null;
+let returnScroll = 0;
+
 function row(tool) {
   const repo = tool.repo && tool.repo.includes("/") ? tool.repo : "";
   const article = el(`<article class="row"><span class="kt">${icon(tool.kind === "model" || tool.kind === "skill" ? "spark" : tool.kind === "mcp" ? "plug" : tool.kind === "tool" || tool.kind === "library" ? "code" : "monitor")}</span><div class="rb"><h2>${escapeHtml(tool.name)}</h2><p>${escapeHtml(tool.summary || "")}</p></div><div class="rt"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span><span class="tag unv">Not checked yet</span></div>${repo ? `<a class="repo" href="https://github.com/${escapeHtml(repo)}">${escapeHtml(repo)} ${icon("out")}</a>` : `<span class="repo">No public repo</span>`}</article>`);
   const link = article.querySelector("a.repo");
   if (link) {
     link.addEventListener("click", (event) => {
+      event.stopPropagation();
       if (!window.__TAURI_INTERNALS__) return;
       event.preventDefault();
       window.__TAURI_INTERNALS__.invoke("open_repo", { repo });
     });
   }
+  article.addEventListener("click", (event) => {
+    if (event.target.closest("a")) return;
+    const point = { x: event.clientX, y: event.clientY };
+    clearTimeout(popTimer);
+    popTimer = setTimeout(() => openPopover(tool, point.x, point.y), 280);
+  });
+  article.addEventListener("dblclick", (event) => {
+    if (event.target.closest("a")) return;
+    clearTimeout(popTimer);
+    closePopover();
+    openDetail(tool);
+  });
   return article;
+}
+
+function closePopover() {
+  const pop = document.getElementById("popover");
+  pop.hidden = true;
+  pop.classList.remove("is-in");
+}
+
+function openPopover(tool, x, y) {
+  const pop = document.getElementById("popover");
+  const repo = tool.repo && tool.repo.includes("/") ? tool.repo : "";
+  pop.innerHTML = `<h2>${escapeHtml(tool.name)}</h2><div class="tags"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span><span class="tag unv">Not checked yet</span></div><p class="pop-how"><strong>How it's used.</strong> ${escapeHtml(tool.how_used || "")}</p><p class="pop-links">${repo ? `<a href="https://github.com/${escapeHtml(repo)}">${escapeHtml(repo)}</a> · ` : ""}<a href="#" id="open-full">Open full page</a></p><p class="pop-body">${escapeHtml(tool.description || tool.summary || "")}</p>`;
+  pop.hidden = false;
+  pop.classList.add("is-in");
+  const pad = 12;
+  const width = pop.offsetWidth;
+  const height = pop.offsetHeight;
+  let left = x + 14;
+  let top = y + 14;
+  if (left + width > window.innerWidth - pad) left = window.innerWidth - width - pad;
+  if (top + height > window.innerHeight - pad) top = y - height - 14;
+  if (left < pad) left = pad;
+  if (top < pad) top = pad;
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
+  pop.querySelector("#open-full").addEventListener("click", (event) => {
+    event.preventDefault();
+    closePopover();
+    openDetail(tool);
+  });
+}
+
+function openDetail(tool) {
+  const list = document.getElementById("list");
+  returnScroll = list ? list.scrollTop : 0;
+  const repo = tool.repo && tool.repo.includes("/") ? tool.repo : "";
+  const cards = (items) => (items || []).map((line) => `<article class="mini">${escapeHtml(line)}</article>`).join("");
+  const pairs = (tool.pairs_with || []).map((name) => `<button type="button" class="pair" data-tool="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join("");
+  const partial = tool.content_status === "partial" ? `<p class="partial">Partial: the repo page could not be read for this pass, so this stays with the description already on file.</p>` : "";
+  const view = document.getElementById("detail");
+  view.innerHTML = `<button type="button" class="detail-back" id="detail-back">Back</button><h2>${escapeHtml(tool.name)}</h2><p class="repo-line">${repo ? escapeHtml(repo) : "No public repo"}</p><div class="tags"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span><span class="tag unv">Not checked yet</span></div><h3>What it is</h3><p>${escapeHtml(tool.details || tool.description || tool.summary || "")}</p><h3>Highlighted use cases</h3><div class="cards">${cards(tool.use_cases)}</div><h3>What you could build with it</h3><div class="cards">${cards(tool.build_ideas)}</div><h3>Works well with</h3><div>${pairs || "<p>No paired tools were listed.</p>"}</div>${partial}`;
+  view.hidden = false;
+  view.scrollTop = 0;
+  document.querySelector(".body").hidden = true;
+  view.querySelector("#detail-back").addEventListener("click", closeDetail);
+  view.querySelectorAll(".pair").forEach((button) => {
+    button.addEventListener("click", () => {
+      const next = state.tools.find((item) => item.name === button.dataset.tool);
+      if (next) openDetail(next);
+    });
+  });
+}
+
+function closeDetail() {
+  document.getElementById("detail").hidden = true;
+  document.querySelector(".body").hidden = false;
+  const list = document.getElementById("list");
+  if (list) list.scrollTop = returnScroll;
 }
 
 function escapeHtml(value) {
@@ -276,10 +350,24 @@ async function boot() {
   document.getElementById("max").addEventListener("click", () => invoke("window_maximize"));
   document.getElementById("close").addEventListener("click", () => invoke("window_close"));
   window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      if (!document.getElementById("detail").hidden) {
+        closeDetail();
+        return;
+      }
+      closePopover();
+    }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
       document.getElementById("q").focus();
     }
+  });
+  document.getElementById("list").addEventListener("scroll", () => closePopover(), { capture: true });
+  document.addEventListener("click", (event) => {
+    const pop = document.getElementById("popover");
+    if (pop.hidden) return;
+    if (event.target.closest("#popover") || event.target.closest(".row")) return;
+    closePopover();
   });
   window.addEventListener("hashchange", () => { readUrl(); render(); });
 }
