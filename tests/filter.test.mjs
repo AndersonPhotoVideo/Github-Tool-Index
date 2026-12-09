@@ -12,11 +12,11 @@ const topics = JSON.parse(readFileSync(new URL("../design/topics.json", import.m
 const order = topics.map((topic) => topic.id);
 
 const all = filterEntries(entries, { cats: [], q: "" });
-assert.equal(all.length, 258, "empty filter keeps every entry");
+assert.equal(all.length, 263, "empty filter keeps every entry");
 
 const grouped = groupEntries(all, [], order);
 const groupedNames = new Set(grouped.flatMap((group) => group.items.map((entry) => entry.name)));
-assert.equal(groupedNames.size, 258, "every entry appears in the everything view");
+assert.equal(groupedNames.size, 263, "every entry appears in the everything view");
 const animationGroup = grouped.find((group) => group.id === "animation");
 assert.equal(
   animationGroup.items.length,

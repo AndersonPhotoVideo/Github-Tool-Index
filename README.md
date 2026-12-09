@@ -18,7 +18,7 @@ the groups. Search works with the file closed off from the internet.
 The address bar keeps the choice, so you can bookmark a view.
 
 This folder is Tyler's index of AI tools, MCP servers, CLIs, skills,
-frameworks, and repos — 258 tools, each with a researched description,
+frameworks, and repos — 263 tools, each with a researched description,
 how it's used, and keywords.
 
 `tools.jsonl` is still the list the page is built from.

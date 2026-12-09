@@ -1,7 +1,7 @@
 # AGENTS.md — How to use this index
 
 This repo is Tyler's index of AI tools, MCP servers, CLIs, skills,
-frameworks, and repos — 258 entries, each with a researched description,
+frameworks, and repos — 263 entries, each with a researched description,
 how it's used, and keywords. It exists so any of Tyler's agents can find
 the right tool for a job instead of building one from scratch.
 

@@ -42,6 +42,14 @@ let ownHash = "";
 
 function kindLabel(kind) { return KIND_LABEL[kind] || ""; }
 function face(kind) { return KIND_FACE[kind] || "Tool"; }
+function statusTag(tool) {
+  return tool.on_pc ? `<span class="tag pc">On your PC</span>` : `<span class="tag unv">Not checked yet</span>`;
+}
+function toolLink(tool) {
+  if (tool.link) return { href: tool.link, label: String(tool.link).replace(/^https?:\/\//, "") };
+  if (tool.repo && String(tool.repo).includes("/")) return { href: `https://github.com/${tool.repo}`, label: tool.repo };
+  return null;
+}
 function effect(kind) {
   if (kind === "skill") return "Works right away";
   if (kind === "mcp") return "Adds a power";
@@ -394,14 +402,14 @@ let suppressPop = 0;
 
 function row(tool) {
   const repo = tool.repo && tool.repo.includes("/") ? tool.repo : "";
-  const article = el(`<article class="row"><span class="kt">${icon(tool.kind === "model" || tool.kind === "skill" ? "spark" : tool.kind === "mcp" ? "plug" : tool.kind === "tool" || tool.kind === "library" ? "code" : "monitor")}</span><div class="rb"><h2>${escapeHtml(tool.name)}</h2><p>${escapeHtml(tool.summary || "")}</p></div><div class="rt"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span><span class="tag unv">Not checked yet</span></div>${repo ? `<a class="repo" href="https://github.com/${escapeHtml(repo)}">${escapeHtml(repo)} ${icon("out")}</a>` : `<span class="repo">No public repo</span>`}</article>`);
+  const article = el(`<article class="row"><span class="kt">${icon(tool.kind === "model" || tool.kind === "skill" ? "spark" : tool.kind === "mcp" ? "plug" : tool.kind === "tool" || tool.kind === "library" ? "code" : "monitor")}</span><div class="rb"><h2>${escapeHtml(tool.name)}</h2><p>${escapeHtml(tool.summary || "")}</p></div><div class="rt"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div>${(() => { const link = toolLink(tool); return link ? `<a class="repo" href="${escapeHtml(link.href)}">${escapeHtml(link.label)} ${icon("out")}</a>` : `<span class="repo">No public repo</span>`; })()}</article>`);
   const link = article.querySelector("a.repo");
   if (link) {
     link.addEventListener("click", (event) => {
       event.stopPropagation();
       if (!window.__TAURI_INTERNALS__) return;
       event.preventDefault();
-      window.__TAURI_INTERNALS__.invoke("open_repo", { repo });
+      window.__TAURI_INTERNALS__.invoke("open_repo", { repo: (toolLink(tool) || {}).href || repo });
     });
   }
   article.addEventListener("click", (event) => {
@@ -427,8 +435,8 @@ function closePopover() {
 
 function openPopover(tool, x, y) {
   const pop = document.getElementById("popover");
-  const repo = tool.repo && tool.repo.includes("/") ? tool.repo : "";
-  pop.innerHTML = `<h2>${escapeHtml(tool.name)}</h2><div class="tags"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span><span class="tag unv">Not checked yet</span></div><p class="pop-how"><strong>How it's used.</strong> ${escapeHtml(tool.how_used || "")}</p><p class="pop-links">${repo ? `<a href="https://github.com/${escapeHtml(repo)}">${escapeHtml(repo)}</a> · ` : ""}<a href="#" id="open-full">Open full page</a></p><p class="pop-body">${escapeHtml(tool.description || tool.summary || "")}</p>`;
+  const link = toolLink(tool);
+  pop.innerHTML = `<h2>${escapeHtml(tool.name)}</h2><div class="tags"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div><p class="pop-how"><strong>How it's used.</strong> ${escapeHtml(tool.how_used || "")}</p><p class="pop-links">${link ? `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a> · ` : ""}<a href="#" id="open-full">Open full page</a></p><p class="pop-body">${escapeHtml(tool.description || tool.summary || "")}</p>`;
   pop.hidden = false;
   pop.classList.add("is-in");
   const pad = 12;
@@ -472,11 +480,11 @@ function openDetail(tool) {
       detailHistory = true;
     }
   }
-  const repo = tool.repo && tool.repo.includes("/") ? tool.repo : "";
+  const link = toolLink(tool);
   const cards = (items) => (items || []).map((line) => `<article class="mini">${escapeHtml(line)}</article>`).join("");
   const pairs = (tool.pairs_with || []).map((name) => `<button type="button" class="pair" data-tool="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join("");
   const partial = tool.content_status === "partial" ? `<p class="partial">Partial: the repo page could not be read for this pass, so this stays with the description already on file.</p>` : "";
-  view.innerHTML = `<button type="button" class="detail-back" id="detail-back" data-tauri-drag-region="false">Back</button><h2>${escapeHtml(tool.name)}</h2><p class="repo-line">${repo ? escapeHtml(repo) : "No public repo"}</p><div class="tags"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span><span class="tag unv">Not checked yet</span></div><h3>What it is</h3><p>${escapeHtml(tool.details || tool.description || tool.summary || "")}</p><h3>Highlighted use cases</h3><div class="cards">${cards(tool.use_cases)}</div><h3>What you could build with it</h3><div class="cards">${cards(tool.build_ideas)}</div><h3>Works well with</h3><div>${pairs || "<p>No paired tools were listed.</p>"}</div>${partial}`;
+  view.innerHTML = `<button type="button" class="detail-back" id="detail-back" data-tauri-drag-region="false">Back</button><h2>${escapeHtml(tool.name)}</h2><p class="repo-line">${link ? `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>` : "No public repo"}</p><div class="tags"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div><h3>What it is</h3><p>${escapeHtml(tool.details || tool.description || tool.summary || "")}</p><h3>Highlighted use cases</h3><div class="cards">${cards(tool.use_cases)}</div><h3>What you could build with it</h3><div class="cards">${cards(tool.build_ideas)}</div><h3>Works well with</h3><div>${pairs || "<p>No paired tools were listed.</p>"}</div>${partial}`;
   view.hidden = false;
   view.scrollTop = 0;
 }

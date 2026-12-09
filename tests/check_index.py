@@ -18,8 +18,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_COUNT = 258
-EXPECTED_SHA = "56922e615410a61a213a4842db8ba76c19d63173ffc38a0f16142cafe97d8ec2"
+EXPECTED_COUNT = 263
+EXPECTED_SHA = "b79d45cb168f871603f9d29c7404a6d8a0272a1e640923135b6fc4f3141d9bd3"
 ORIGINAL_KEYS = (
     "name",
     "repo",

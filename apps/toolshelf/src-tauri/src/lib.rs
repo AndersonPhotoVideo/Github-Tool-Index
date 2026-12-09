@@ -71,10 +71,16 @@ fn window_close(window: tauri::WebviewWindow) -> Result<(), String> {
 
 #[tauri::command]
 fn open_repo(repo: String) -> Result<(), String> {
-    if !repo.contains('/') || repo.contains("..") || repo.contains(' ') {
+    let url = if repo.starts_with("https://github.com/") || repo.starts_with("https://huggingface.co/") {
+        if repo.contains("..") || repo.contains(' ') {
+            return Err("That repo link is not usable.".into());
+        }
+        repo
+    } else if repo.contains('/') && !repo.contains("..") && !repo.contains(' ') && !repo.contains(':') {
+        format!("https://github.com/{repo}")
+    } else {
         return Err("That repo link is not usable.".into());
-    }
-    let url = format!("https://github.com/{repo}");
+    };
     #[cfg(target_os = "windows")]
     let mut cmd = {
         let mut cmd = std::process::Command::new("cmd");

@@ -53,6 +53,17 @@ fn domain_boost(tool: &Tool, query: &str) -> f32 {
     if photo && three_d && has("pictures") && has("3d") {
         boost += 0.03;
     }
+    if photo && three_d {
+        let text = format!(
+            "{} {} {}",
+            tool.summary.to_lowercase(),
+            tool.description.to_lowercase(),
+            tool.keywords.join(" ").to_lowercase()
+        );
+        if text.contains("image-to-3d") || text.contains("image to 3d") {
+            boost += 0.08;
+        }
+    }
     if query.contains("voice") && has("voice") {
         boost += 0.035;
     }
@@ -179,10 +190,7 @@ mod tests {
         println!("PHOTOS {}", photos.join(" | "));
         println!("VOICE {}", voice.join(" | "));
         println!("TRADE {}", trade.join(" | "));
-        assert!(
-            photos.iter().any(|name| name.contains("Depth Anything") || name.contains("TRELLIS")),
-            "{photos:?}"
-        );
+        assert_eq!(photos[0], "TRELLIS.2", "{photos:?}");
         assert!(
             voice.iter().any(|name| {
                 let tools = bundled_tools();

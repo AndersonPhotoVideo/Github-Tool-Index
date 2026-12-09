@@ -45,6 +45,10 @@ pub struct Tool {
     pub pairs_with: Vec<String>,
     #[serde(default)]
     pub content_status: String,
+    #[serde(default)]
+    pub on_pc: bool,
+    #[serde(default)]
+    pub link: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -193,7 +197,7 @@ mod tests {
     #[test]
     fn recorded_filter_cases_match_javascript() {
         let tools = bundled_tools();
-        assert_eq!(tools.len(), 258, "the shelf still has every tool, including Rust Anything");
+        assert_eq!(tools.len(), 263, "the shelf still has every tool, including Rust Anything");
         let cases: Vec<Case> = serde_json::from_str(include_str!("../../fixtures/filter_cases.json"))
             .expect("fixtures");
         assert!(cases.len() >= 4);

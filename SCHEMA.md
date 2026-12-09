@@ -31,6 +31,8 @@ unchanged. A consumer that only knows the old fields can ignore the new ones.
 | `build_ideas` | array of strings | yes | Project ideas that stay inside the jobs the entry already lists |
 | `pairs_with` | array of strings | yes | Names of other entries in this file that share a topic |
 | `content_status` | string | yes | `full` when the repo README was read for this pass, `partial` when it was not |
+| `on_pc` | boolean | no | `true` when Tyler has said this one is on his PC. The shelf then says "On your PC" |
+| `link` | string | no | A download page when the entry is not a GitHub `owner/name` |
 
 `mcp` is a connector (a Model Context Protocol server). The page says
 "Connector" so the screen stays in plain words. The file keeps `mcp` because
@@ -71,7 +73,7 @@ python3 tests/check_index.py
 The test hashes the original fields. If a description, name, or keyword
 changes, the hash check fails on purpose until the expected hash is updated
 from a review of that edit. Adding or removing an entry fails the count check
-(258) until the count and the hash are both updated together.
+(263) until the count and the hash are both updated together.
 
 ## Example
 
