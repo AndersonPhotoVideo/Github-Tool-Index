@@ -39,7 +39,6 @@ jobs:
         run: |
           Copy-Item apps/toolshelf/target/release/ToolShelf.exe ToolShelf.exe
           Copy-Item apps/toolshelf/target/release/ToolShelfRouter.exe ToolShelfRouter.exe
-          Copy-Item "Tool Shelf Router.cmd" "Tool Shelf Router.cmd"
       - uses: actions/upload-artifact@v4
         with:
           name: ToolShelf-exe
