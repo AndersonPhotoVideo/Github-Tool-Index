@@ -346,6 +346,23 @@ mod tests {
     }
 
     #[test]
+    fn every_tool_is_found_by_its_name() {
+        let tools = bundled_tools();
+        for tool in &tools {
+            let found = fused_search(&tools, &tool.name);
+            assert_eq!(
+                tools[found[0]].name, tool.name,
+                "search_tools missed {}",
+                tool.name
+            );
+            let matched = tools
+                .iter()
+                .any(|item| item.name.eq_ignore_ascii_case(&tool.name));
+            assert!(matched, "get_tool missed {}", tool.name);
+        }
+    }
+
+    #[test]
     fn a_different_list_size_still_ranks() {
         let tools = bundled_tools();
         let fewer = tools.iter().take(4).cloned().collect::<Vec<_>>();

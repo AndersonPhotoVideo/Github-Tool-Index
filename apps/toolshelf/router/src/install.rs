@@ -130,6 +130,7 @@ fn heading_rank(title: &str) -> i32 {
         return 5;
     }
     if title.contains("getting started")
+        || title.contains("get started")
         || title.contains("quick start")
         || title.contains("quickstart")
     {
@@ -416,12 +417,18 @@ mod tests {
         assert!(command_lines(&excerpt)
             .iter()
             .any(|line| line.contains("cmake --build")));
+        let started = "# Remotion\n\n## Get started\n\n```console\nnpx create-video@latest\n```\n\n## License\n\nMIT\n";
+        let excerpt = readme_excerpt(started);
+        assert!(excerpt.contains("npx create-video@latest"), "{excerpt}");
+        assert!(command_lines(&excerpt)
+            .iter()
+            .any(|line| line.contains("npx create-video@latest")));
     }
 
     #[test]
     fn jolt_and_supabase_guides_are_usable() {
         let tools = shelf_core::bundled_tools();
-        for name in ["Jolt Physics", "Supabase", "Godot"] {
+        for name in ["Jolt Physics", "Supabase", "Godot", "Remotion"] {
             let tool = tools.iter().find(|item| item.name == name).unwrap();
             let value = install_guide(tool);
             let excerpt = value["install_excerpt"].as_str().unwrap_or("");
@@ -468,6 +475,13 @@ mod tests {
             assert!(!value["how_to_use"].as_str().unwrap_or("").is_empty());
             if name == "Godot" {
                 assert!(excerpt.to_lowercase().contains("download"), "{excerpt}");
+            }
+            if name == "Remotion" {
+                assert!(
+                    commands.iter().any(|line| line.contains("create-video"))
+                        || excerpt.to_lowercase().contains("create-video"),
+                    "{name} commands={commands:?}\n{excerpt}"
+                );
             }
             if name == "Supabase" {
                 assert!(

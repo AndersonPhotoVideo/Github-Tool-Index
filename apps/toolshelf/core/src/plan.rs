@@ -215,7 +215,7 @@ const HINTS: &[Hint] = &[
         label: "Website design",
         accept: &[],
         also_focus: &[],
-        reject: &[],
+        reject: &["phishing", "face swap", "deepfake"],
         unless: &[],
         security_only: false,
     },
@@ -226,7 +226,7 @@ const HINTS: &[Hint] = &[
         label: "Website hosting",
         accept: &[],
         also_focus: &[],
-        reject: &[],
+        reject: &["phishing"],
         unless: &[],
         security_only: false,
     },
@@ -281,7 +281,7 @@ const HINTS: &[Hint] = &[
         security_only: false,
     },
     Hint {
-        any: &["video", "photo"],
+        any: &["video", "photo", "picture"],
         also: &[],
         search: "video and photo editing",
         label: "Picture and video",
@@ -339,7 +339,7 @@ const HINTS: &[Hint] = &[
         label: "MCP server",
         accept: &[],
         also_focus: &[],
-        reject: &[],
+        reject: &["context compression", "token optimization"],
         unless: &[],
         security_only: false,
     },
@@ -355,14 +355,35 @@ const HINTS: &[Hint] = &[
         security_only: false,
     },
     Hint {
-        any: &["chat"],
+        any: &["chatbot", "chat bot", "customer chat"],
+        also: &[],
+        search: "chatbot builder",
+        label: "Chatbot",
+        accept: &[
+            "chatbot",
+            "chatbot builder",
+            "chat widget",
+            "embeddable chat",
+        ],
+        also_focus: &[],
+        reject: &[
+            "uncensored",
+            "face swap",
+            "image generation",
+            "offline chat",
+        ],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["local chat", "ai chat", "chat app"],
         also: &[],
         search: "local ai chat",
         label: "Local chat",
         accept: &[],
         also_focus: &[],
         reject: &[],
-        unless: &[],
+        unless: &["chatbot", "website", "web site", "landing page"],
         security_only: false,
     },
     Hint {
@@ -431,7 +452,7 @@ const HINTS: &[Hint] = &[
         security_only: false,
     },
     Hint {
-        any: &["game", "racing", "gameplay", "physics"],
+        any: &["physics", "racing", "rigid body", "vehicle"],
         also: &[],
         search: "game physics",
         label: "Game physics",
@@ -523,10 +544,6 @@ const HINTS: &[Hint] = &[
         security_only: false,
     },
 ];
-
-fn category_of(tool: &Tool) -> String {
-    tool.category.clone().unwrap_or_else(|| "Other".to_string())
-}
 
 fn why_line(tool: &Tool) -> String {
     let source = if !tool.description.is_empty() {
@@ -651,15 +668,6 @@ fn word_hits(tool: &Tool, words: &[String]) -> usize {
         .count()
 }
 
-fn phrase_hits(tool: &Tool, goal: &str) -> usize {
-    let hay = haystack(tool);
-    if goal.contains("red team") && (hay.contains("red team") || contains_word(&hay, "redteam")) {
-        2
-    } else {
-        0
-    }
-}
-
 fn strong_words(words: &[String]) -> Vec<String> {
     let strong: Vec<String> = words
         .iter()
@@ -707,98 +715,6 @@ fn security_topic(tool: &Tool) -> bool {
     tool.topics
         .iter()
         .any(|topic| topic == "safety" || topic == "testing")
-}
-
-fn goal_wants_website(goal: &str) -> bool {
-    goal_has(
-        goal,
-        &["website", "web site", "landing page", "web app", "homepage"],
-    )
-}
-
-fn goal_wants_game(goal: &str) -> bool {
-    goal_has(goal, &["game", "racing", "gameplay", "platformer"])
-}
-
-fn goal_is_app_security(goal: &str) -> bool {
-    let security = goal_has(
-        goal,
-        &[
-            "red team",
-            "pentest",
-            "pen test",
-            "security audit",
-            "vuln",
-            "security hole",
-        ],
-    );
-    let device = goal_has(
-        goal,
-        &["spyware", "phone", "iphone", "android", "device", "stalker"],
-    );
-    security && !device
-}
-
-/// Extra credit, or a penalty, from the kind of job the goal is. A penalty
-/// large enough to wipe out a passing mention keeps that tool out of the stack.
-fn domain_bonus(tool: &Tool, goal: &str) -> i32 {
-    let focus = focus_blob(tool);
-    let mut bonus = 0;
-    if goal_is_app_security(goal) {
-        if contains_phrase(&focus, "spyware")
-            || contains_phrase(&focus, "password manager")
-            || contains_phrase(&focus, "credential vault")
-        {
-            bonus -= 8;
-        }
-        if contains_phrase(&focus, "vulnerability")
-            || contains_phrase(&focus, "pentest")
-            || contains_phrase(&focus, "penetration")
-            || contains_phrase(&focus, "port scan")
-            || contains_phrase(&focus, "red team")
-        {
-            bonus += 4;
-        }
-    }
-    if goal_wants_game(goal) {
-        if contains_phrase(&focus, "physics engine")
-            || contains_phrase(&focus, "game physics")
-            || contains_phrase(&focus, "unreal engine")
-            || contains_phrase(&focus, "game engine")
-            || contains_phrase(&focus, "navmesh")
-        {
-            bonus += 4;
-        }
-        if contains_phrase(&focus, "local ai") && !contains_phrase(&focus, "game engine") {
-            bonus -= 8;
-        }
-    }
-    if goal_wants_website(goal) {
-        if contains_phrase(&focus, "website")
-            || contains_phrase(&focus, "web app")
-            || contains_phrase(&focus, "landing")
-            || contains_phrase(&focus, "app builder")
-            || contains_phrase(&focus, "website builder")
-        {
-            bonus += 3;
-        }
-        if contains_phrase(&focus, "image to 3d") || contains_phrase(&focus, "image-to-3d") {
-            bonus -= 3;
-        }
-        if contains_phrase(&focus, "password manager")
-            || contains_phrase(&focus, "credential vault")
-        {
-            bonus -= 8;
-        }
-        if !goal_wants_game(goal)
-            && (contains_phrase(&focus, "physics engine")
-                || contains_phrase(&focus, "game physics")
-                || contains_phrase(&focus, "unreal engine"))
-        {
-            bonus -= 4;
-        }
-    }
-    bonus
 }
 
 fn hint_triggered(hint: &Hint, goal: &str) -> bool {
@@ -1115,6 +1031,120 @@ fn suggested_additions(tools: &[Tool], securityish: bool) -> Vec<String> {
     suggested
 }
 
+/// Words that name the product being asked for, not the verb and not a
+/// filler. "mobile" is one. "build" and "application" are not.
+fn outcome_nouns(goal: &str) -> Vec<String> {
+    const VERBS: &[&str] = &[
+        "build", "create", "develop", "make", "edit", "write", "scaffold", "design", "retouch",
+        "automate", "check", "turn", "organize",
+    ];
+    const BROAD: &[&str] = &[
+        "application",
+        "system",
+        "platform",
+        "software",
+        "project",
+        "thing",
+        "stuff",
+        "setup",
+    ];
+    distinctive_words(goal)
+        .into_iter()
+        .filter(|word| {
+            word.len() >= 5
+                && !VERBS.iter().any(|skip| skip == word)
+                && !BROAD.iter().any(|skip| skip == word)
+                && !NOT_SUBJECT.iter().any(|skip| skip == word)
+        })
+        .collect()
+}
+
+fn outcome_label(goal: &str) -> String {
+    const LEAD: &[&str] = &[
+        "build", "create", "develop", "make", "edit", "write", "scaffold", "design", "retouch",
+        "a", "an", "the", "my", "our",
+    ];
+    let words: Vec<&str> = goal.split_whitespace().collect();
+    let mut start = 0;
+    while start < words.len() && LEAD.contains(&words[start]) {
+        start += 1;
+    }
+    if start >= words.len() {
+        return "This job".to_string();
+    }
+    let mut label = words[start..].join(" ");
+    if let Some(first) = label.chars().next() {
+        label.replace_range(..first.len_utf8(), &first.to_uppercase().to_string());
+    }
+    label
+}
+
+fn wants_a_builder(goal: &str) -> bool {
+    let verb = goal_has(goal, &["build", "create", "develop", "scaffold", "write"])
+        || (goal_has(goal, &["make"])
+            && goal_has(goal, &["app", "server", "page", "website", "game", "bot"]));
+    let product = goal.split_whitespace().any(|word| {
+        let word = word.trim_matches(|c: char| !c.is_alphanumeric());
+        word == "app"
+            || word == "application"
+            || word == "server"
+            || word == "page"
+            || word == "website"
+            || word == "game"
+            || word == "bot"
+            || word == "chatbot"
+    });
+    verb && product
+}
+
+fn is_builder(tool: &Tool, focus: &str) -> bool {
+    tool.kind == "library"
+        || contains_phrase(focus, "framework")
+        || contains_phrase(focus, "sdk")
+        || contains_phrase(focus, "builder")
+        || contains_phrase(focus, "builds ")
+        || contains_phrase(focus, "for building")
+}
+
+/// Drop hits that cannot deliver this part of the job. Returns the gap name
+/// to use when nothing is left.
+fn refine_hits(focus: &[String], hint: &Hint, goal: &str, hits: &mut Vec<ScoredHit>) -> String {
+    if hint.label == "Picture and video"
+        && goal_has(goal, &["photo", "picture"])
+        && !goal_has(goal, &["video", "face", "3d", "deepfake"])
+    {
+        hits.retain(|hit| {
+            let text = &focus[hit.index];
+            !contains_phrase(text, "face swap")
+                && !contains_phrase(text, "deepfake")
+                && !contains_phrase(text, "face manipulation")
+                && (word_in_focus(text, "photo")
+                    || contains_phrase(text, "image edit")
+                    || contains_phrase(text, "image editor")
+                    || contains_phrase(text, "photo editor"))
+        });
+        if hits.is_empty() {
+            return "Photo editing".to_string();
+        }
+    }
+    if hint.label == "MCP server"
+        && goal_has(goal, &["build", "create", "develop", "write", "scaffold"])
+    {
+        hits.retain(|hit| {
+            let text = &focus[hit.index];
+            contains_phrase(text, "mcp sdk")
+                || contains_phrase(text, "mcp framework")
+                || contains_phrase(text, "mcp server framework")
+                || contains_phrase(text, "build mcp")
+                || contains_phrase(text, "building an mcp")
+        });
+        if hits.is_empty() {
+            return "MCP server framework".to_string();
+        }
+    }
+    hint.label.to_string()
+}
+
 /// Break any goal into roles. Specific parts of the job (a website's backend,
 /// a game's physics) are filled first, from tools whose own text says they do
 /// that part. A category search is used only when no part of the job matched.
@@ -1145,15 +1175,18 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
 
     let mut roles: Vec<StackRole> = Vec::new();
     let mut gaps: Vec<String> = Vec::new();
+    let mut hinted = false;
     for hint in HINTS {
         if !hint_triggered(hint, &goal_l) {
             continue;
         }
+        hinted = true;
         let mut hits = rank_hint(tools, &focus, &body, hint, &goal_l, securityish);
         if hits.iter().any(|hit| !set_aside(&tools[hit.index])) {
             hits.retain(|hit| !set_aside(&tools[hit.index]));
         }
         hits = prefer_subject(tools, &focus, hits, hint, &goal_l);
+        let gap_label = refine_hits(&focus, hint, &goal_l, &mut hits);
         let Some(top) = hits.first() else {
             let satisfied = roles.iter().any(|role| {
                 tools.iter().enumerate().any(|(index, tool)| {
@@ -1161,8 +1194,8 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
                         && hint_score(&focus[index], &body[index], hint, &goal_l) > 0
                 })
             });
-            if !satisfied && !gaps.iter().any(|gap| gap == hint.label) {
-                gaps.push(hint.label.to_string());
+            if !satisfied && !gaps.iter().any(|gap| gap == &gap_label) {
+                gaps.push(gap_label);
             }
             continue;
         };
@@ -1214,83 +1247,69 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
         };
     }
 
-    let mut candidates: Vec<(i32, usize)> = ranked
-        .iter()
-        .take(40)
-        .enumerate()
-        .filter_map(|(order, row)| {
-            let tool = &tools[row.index];
-            if !usable(tool) {
-                return None;
-            }
-            let hits = word_hits(tool, &words) as i32
-                + phrase_hits(tool, &goal_l) as i32
-                + domain_bonus(tool, &goal_l);
-            let security_tool = security_topic(tool);
-            if security_tool && !securityish {
-                let asked = goal_has(
-                    &goal_l,
-                    &["password", "credential", "vault", "spyware", "stalker"],
-                ) || words.iter().any(|word| {
-                    word.len() >= 4 && tool.name.to_lowercase().contains(word.as_str())
-                });
-                if !asked || hits <= 0 {
-                    return None;
-                }
-            }
-            if !words.is_empty() && hits <= 0 {
-                return None;
-            }
-            Some((hits, order))
-        })
-        .collect();
-    candidates.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    if hinted {
+        let build_order = roles.iter().map(|role| role.role.clone()).collect();
+        return StackPlan {
+            goal: goal.trim().to_string(),
+            scope_note: "Use only the tools named here. They are already on the shelf. A gap means the shelf had nothing that matched that part of the job.".into(),
+            roles,
+            gaps,
+            suggested_additions: suggested_additions(tools, securityish),
+            build_order,
+        };
+    }
 
-    let mut seen_cat = roles
-        .iter()
-        .filter_map(|role| {
-            tools
-                .iter()
-                .find(|tool| tool.name == role.pick)
-                .map(category_of)
-        })
-        .collect::<Vec<_>>();
-    for (_, order) in candidates.iter().take(16) {
-        if roles.len() >= 3 {
-            break;
-        }
-        let row = &ranked[*order];
+    let nouns = outcome_nouns(&goal_l);
+    let building = wants_a_builder(&goal_l);
+    let label = outcome_label(&goal_l);
+    let mut chosen: Option<usize> = None;
+    for row in &ranked {
         let tool = &tools[row.index];
-        if roles.iter().any(|role| role.pick == tool.name) {
+        if !usable(tool) || set_aside(tool) {
             continue;
         }
-        let cat = category_of(tool);
-        if seen_cat.iter().any(|seen| seen == &cat) {
+        if security_topic(tool)
+            && !securityish
+            && !goal_has(
+                &goal_l,
+                &["password", "credential", "vault", "spyware", "stalker"],
+            )
+        {
             continue;
         }
-        seen_cat.push(cat.clone());
-        let backup = candidates.iter().find_map(|(_, other_order)| {
-            let other = &ranked[*other_order];
-            let other_tool = &tools[other.index];
-            (other.index != row.index
-                && category_of(other_tool) == cat
-                && domain_bonus(other_tool, &goal_l) >= 0)
-                .then(|| other_tool.name.clone())
-        });
+        let focus = focus_blob(tool);
+        if !nouns.is_empty() && !nouns.iter().any(|word| word_in_focus(&focus, word)) {
+            continue;
+        }
+        if building && !is_builder(tool, &focus) {
+            continue;
+        }
+        if nouns.is_empty() && word_hits(tool, &words) == 0 {
+            continue;
+        }
+        chosen = Some(row.index);
+        break;
+    }
+    if let Some(index) = chosen {
         push_role(
             &mut roles,
-            &cat,
-            tool,
-            backup,
-            confidence(row.score, best_score),
+            &label,
+            &tools[index],
+            None,
+            confidence(
+                ranked
+                    .iter()
+                    .find(|row| row.index == index)
+                    .map(|row| row.score)
+                    .unwrap_or(0.0),
+                best_score,
+            ),
         );
+    } else {
+        gaps.push(label);
     }
 
     let suggested = suggested_additions(tools, securityish);
-
-    if roles.is_empty() {
-        gaps.push("No shelf category scored as a real match for this goal.".into());
-    }
 
     let build_order = roles.iter().map(|role| role.role.clone()).collect();
     let scope_note = if securityish {
@@ -1315,6 +1334,13 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
 pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
     let ranked = fused_ranked(tools, query);
     let mut order: Vec<usize> = ranked.iter().map(|row| row.index).collect();
+    let needle = query.trim();
+    if tools
+        .iter()
+        .any(|tool| tool.name.eq_ignore_ascii_case(needle))
+    {
+        return order;
+    }
     let goal = normalize_goal(query);
     if distinctive_words(&goal).len() < 2 {
         return order;
@@ -1753,6 +1779,137 @@ mod tests {
         assert!(
             !caption_names.iter().any(|name| name == "Blender"),
             "{caption_names:?}"
+        );
+
+        let mobile = plan_stack(&tools, "build a mobile app", None);
+        assert_real(&mobile);
+        let mobile_names = names_of(&mobile);
+        assert!(
+            mobile.roles.iter().any(|role| role.pick == "Tauri"),
+            "{mobile_names:?} gaps={:?}",
+            mobile.gaps
+        );
+        assert!(
+            !mobile_names
+                .iter()
+                .any(|name| { name == "AppFlowy" || name == "Supabase" || name == "instagrapi" }),
+            "{mobile_names:?}"
+        );
+        let android = plan_stack(&tools, "create an Android app", None);
+        assert!(
+            android.roles.iter().any(|role| role.pick == "Tauri"),
+            "{:?} gaps={:?}",
+            names_of(&android),
+            android.gaps
+        );
+
+        let photos = plan_stack(&tools, "edit photos in batch", None);
+        assert_real(&photos);
+        let photo_names = names_of(&photos);
+        assert!(
+            !photo_names.iter().any(|name| name == "FaceFusion"),
+            "{photo_names:?}"
+        );
+        if photo_names.is_empty() {
+            assert!(
+                photos.gaps.iter().any(|gap| gap == "Photo editing"),
+                "{:?}",
+                photos.gaps
+            );
+        }
+        let retouch = plan_stack(&tools, "retouch a batch of pictures", None);
+        assert!(
+            !names_of(&retouch).iter().any(|name| name == "FaceFusion"),
+            "{:?}",
+            names_of(&retouch)
+        );
+
+        let mcp = plan_stack(&tools, "build an MCP server", None);
+        assert_real(&mcp);
+        let mcp_names = names_of(&mcp);
+        assert!(
+            mcp.gaps.iter().any(|gap| gap == "MCP server framework"),
+            "{mcp_names:?} gaps={:?}",
+            mcp.gaps
+        );
+        assert!(
+            !mcp_names
+                .iter()
+                .any(|name| name == "Claude Code Setup" || name == "Headroom"),
+            "{mcp_names:?}"
+        );
+        let custom = plan_stack(&tools, "write a custom MCP server in TypeScript", None);
+        assert!(
+            !names_of(&custom)
+                .iter()
+                .any(|name| name == "Claude Code Setup" || name == "Headroom"),
+            "{:?}",
+            names_of(&custom)
+        );
+
+        let bot = plan_stack(&tools, "AI chatbot for a small business website", None);
+        assert_real(&bot);
+        let bot_names = names_of(&bot);
+        assert!(
+            bot.roles.iter().any(|role| role.pick == "Dify"),
+            "{bot_names:?}"
+        );
+        assert!(
+            bot_names
+                .iter()
+                .any(|name| name == "Figma" || name == "Coolify" || name == "Supabase"),
+            "{bot_names:?}"
+        );
+        assert!(
+            !bot_names.iter().any(|name| name == "Locally Uncensored"),
+            "{bot_names:?}"
+        );
+
+        let pixels = plan_stack(&tools, "pixel art game", None);
+        assert_real(&pixels);
+        let pixel_names = names_of(&pixels);
+        assert!(
+            pixels.roles.iter().any(|role| role.pick == "Godot"),
+            "{pixel_names:?}"
+        );
+        assert!(
+            !pixel_names.iter().any(|name| name == "Jolt Physics"),
+            "{pixel_names:?}"
+        );
+        let platformer = plan_stack(&tools, "2D platformer for Windows", None);
+        assert!(
+            platformer.roles.iter().any(|role| role.pick == "Godot"),
+            "{:?}",
+            names_of(&platformer)
+        );
+        assert!(
+            !names_of(&platformer)
+                .iter()
+                .any(|name| name == "Jolt Physics"),
+            "{:?}",
+            names_of(&platformer)
+        );
+
+        let landing = plan_stack(&tools, "make a landing page", None);
+        assert_real(&landing);
+        let landing_names = names_of(&landing);
+        assert!(
+            landing.roles.iter().any(|role| {
+                role.role == "Website design"
+                    && (role.pick == "Hallmark"
+                        || role.pick == "Figma"
+                        || role.pick == "taste-skill"
+                        || role.pick == "21st.dev")
+            }),
+            "{landing_names:?}"
+        );
+        assert!(
+            landing_names.iter().any(|name| name == "Coolify"),
+            "{landing_names:?}"
+        );
+        assert!(
+            !landing_names.iter().any(|name| name == "Gophish"),
+            "{landing_names:?}"
         );
     }
 }
