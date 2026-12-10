@@ -1,4 +1,4 @@
-use crate::{fused_ranked, mentions_query, Tool};
+use crate::{fits_query, fused_ranked, mentions_query, shares_any_term, Tool};
 
 /// A role in a stack or toolkit. Every pick is a tool already on the shelf.
 #[derive(Clone, Debug)]
@@ -1802,10 +1802,9 @@ pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
     {
         return order;
     }
-    let goal = normalize_goal(query);
     let mut plan_picks: Vec<usize> = Vec::new();
-    if distinctive_words(&goal).len() >= 2 {
-        let plan = plan_stack(tools, query, None);
+    let plan = plan_stack(tools, query, None);
+    if !plan.roles.is_empty() {
         let mut front: Vec<(i32, usize)> = Vec::new();
         for role in &plan.roles {
             if let Some(index) = tools.iter().position(|tool| tool.name == role.pick) {
@@ -1827,7 +1826,12 @@ pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
 
 /// Plan picks stay. Everything else has to share a real query word.
 /// When nothing on the list shares a word, the meaning order is kept.
-fn keep_relevant(tools: &[Tool], query: &str, order: Vec<usize>, plan_picks: &[usize]) -> Vec<usize> {
+fn keep_relevant(
+    tools: &[Tool],
+    query: &str,
+    order: Vec<usize>,
+    plan_picks: &[usize],
+) -> Vec<usize> {
     let any_mention = tools.iter().any(|tool| mentions_query(tool, query));
     if !any_mention {
         return order;
@@ -1846,15 +1850,59 @@ fn keep_relevant(tools: &[Tool], query: &str, order: Vec<usize>, plan_picks: &[u
             kept.push(*index);
         }
     }
-    if kept.is_empty() { order } else { kept }
+    if kept.is_empty() {
+        order
+    } else {
+        kept
+    }
 }
 
 fn query_fit(focus: &str, query: &str) -> i32 {
     distinctive_words(&normalize_goal(query))
         .into_iter()
         .filter(|word| word_in_focus(focus, word))
-        .map(|word| if word.len() >= 6 { 3 } else { 1 })
+        .map(|word| {
+            let mut score = if word.len() >= 6 { 3 } else { 1 };
+            if !matches!(
+                word.as_str(),
+                "website" | "app" | "application" | "video" | "tool" | "tools"
+            ) {
+                score += 6;
+            }
+            score
+        })
         .sum()
+}
+
+/// A pick stays when it shares every real query word. A plan role stays when
+/// it shares at least one, so "turn a photo into a 3D model" still finds the
+/// image-to-3D tool even though the verb "turn" is not in its text. A plan
+/// role that shares none of the words is dropped, and so is every other tool.
+/// When nothing qualifies, the list is empty.
+pub fn relevant_order(tools: &[Tool], query: &str) -> Vec<usize> {
+    let order = route_order(tools, query);
+    let plan = plan_stack(tools, query, None);
+    let mut role_names: Vec<String> = Vec::new();
+    for role in &plan.roles {
+        if !role_names.iter().any(|name| name == &role.pick) {
+            role_names.push(role.pick.clone());
+        }
+        if let Some(backup) = &role.backup {
+            if !role_names.iter().any(|name| name == backup) {
+                role_names.push(backup.clone());
+            }
+        }
+    }
+    order
+        .into_iter()
+        .filter(|index| {
+            let tool = &tools[*index];
+            if fits_query(tool, query) {
+                return true;
+            }
+            role_names.iter().any(|name| name == &tool.name) && shares_any_term(tool, query)
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -2664,7 +2712,11 @@ mod tests {
                 &["Tremor"][..],
                 &["OpenTerminal"][..],
             ),
-            ("add payments to a website", &["Stripe"][..], &["LlamaIndex"][..]),
+            (
+                "add payments to a website",
+                &["Stripe"][..],
+                &["LlamaIndex"][..],
+            ),
             ("take credit cards on my site", &["Stripe"][..], &[][..]),
             (
                 "track website analytics",
@@ -2686,8 +2738,16 @@ mod tests {
                 &["Marketing Skills for Claude Code"][..],
                 &["Book to Skill"][..],
             ),
-            ("build a Discord bot", &["discord.js"][..], &["Craft Anything"][..]),
-            ("automate file backups", &["restic"][..], &["ppt-master", "Presenton"][..]),
+            (
+                "build a Discord bot",
+                &["discord.js"][..],
+                &["Craft Anything"][..],
+            ),
+            (
+                "automate file backups",
+                &["restic"][..],
+                &["ppt-master", "Presenton"][..],
+            ),
             (
                 "generate AI images",
                 &[
@@ -2783,7 +2843,11 @@ mod tests {
             "{:?}",
             pay.roles
         );
-        assert!(!pay.gaps.iter().any(|gap| gap == "Payments"), "{:?}", pay.gaps);
+        assert!(
+            !pay.gaps.iter().any(|gap| gap == "Payments"),
+            "{:?}",
+            pay.gaps
+        );
         let files = plan_stack(&tools, "back up my files", None);
         assert!(
             files.roles.iter().any(|role| role.pick == "restic"),
@@ -2911,20 +2975,20 @@ mod tests {
             let plan = plan_stack(&usable, goal, None);
             let names = names_of(&plan);
             assert!(
-                !names.iter().any(|name| name == "AppFlowy" || name == "sqlmap"),
+                !names
+                    .iter()
+                    .any(|name| name == "AppFlowy" || name == "sqlmap"),
                 "{goal}: {names:?} gaps={:?}",
                 plan.gaps
             );
         }
         let site = plan_stack(&usable, "build a website with 3D", None);
         let site_names = names_of(&site);
+        eprintln!("PLAN website 3D cost=free: {site_names:?}");
         assert!(site_names.iter().any(|name| name == "Coolify"), "{site:?}");
         assert!(site_names.iter().any(|name| name == "Supabase"), "{site:?}");
         let bot = plan_stack(&usable, "AI chatbot for a small business website", None);
-        assert!(
-            names_of(&bot).iter().any(|name| name == "Dify"),
-            "{bot:?}"
-        );
+        assert!(names_of(&bot).iter().any(|name| name == "Dify"), "{bot:?}");
         let strict: Vec<_> = tools
             .iter()
             .filter(|tool| crate::cost_match(tool, "free_only"))
@@ -2938,6 +3002,88 @@ mod tests {
                 .any(|name| name == "AppFlowy" || name == "sqlmap"),
             "{strict_site:?}"
         );
+        let routes = [
+            (
+                "payment processing",
+                Some("Stripe"),
+                &["LlamaIndex", "SatDump", "FaceFusion", "ImageMagick"][..],
+            ),
+            ("back up my files", Some("restic"), &["ppt-master"][..]),
+            (
+                "detect faces in photos",
+                Some("OpenCV"),
+                &["ImageMagick", "Figma"][..],
+            ),
+            ("discord bot", Some("discord.js"), &["Dify"][..]),
+        ];
+        for (query, want, ban) in routes {
+            let order = relevant_order(&tools, query);
+            let names: Vec<_> = order
+                .iter()
+                .take(5)
+                .map(|i| tools[*i].name.as_str())
+                .collect();
+            eprintln!("ROUTE {query}: {names:?}");
+            if let Some(want) = want {
+                assert!(names.contains(&want), "{query}: {names:?}");
+            }
+            for banned in ban {
+                assert!(
+                    !names.contains(banned),
+                    "{query} listed {banned}: {names:?}"
+                );
+            }
+        }
+        for (query, cost) in [
+            ("payment processing", "free"),
+            ("accept payments", "free"),
+            ("back up my files", "freemium"),
+            ("detect faces in photos", "freemium"),
+            ("discord bot", "freemium"),
+            ("file backup", "freemium"),
+        ] {
+            let subset: Vec<_> = tools
+                .iter()
+                .filter(|tool| crate::cost_match(tool, cost))
+                .cloned()
+                .collect();
+            let order = relevant_order(&subset, query);
+            let names: Vec<_> = order.iter().map(|i| subset[*i].name.as_str()).collect();
+            eprintln!("ROUTE {query} cost={cost}: {names:?}");
+            assert!(names.is_empty(), "{query} cost={cost}: {names:?}");
+        }
+        for (label, goal) in [
+            ("game", "3D racing game for Windows"),
+            ("payments", "add payments to a website"),
+            ("backups", "automate file backups"),
+            ("discord", "build a Discord bot"),
+            ("faces", "detect faces in photos"),
+        ] {
+            let plan = plan_stack(&tools, goal, None);
+            eprintln!("PLAN {label}: {:?}", names_of(&plan));
+        }
+        let searches = [
+            ("color grade footage", &["Blender"][..]),
+            ("make a desktop app", &["Tauri"][..]),
+            ("compress images", &["ImageMagick"][..]),
+            ("add a database to my app", &["Supabase"][..]),
+            ("build a chatbot for my website", &["Dify"][..]),
+            ("make a game", &["Godot"][..]),
+            ("edit a wedding video", &["Blender"][..]),
+        ];
+        for (query, wants) in searches {
+            let order = route_order(&tools, query);
+            let names: Vec<_> = order
+                .iter()
+                .take(3)
+                .map(|i| tools[*i].name.as_str())
+                .collect();
+            eprintln!("SEARCH {query}: {names:?}");
+            assert!(
+                wants.iter().any(|want| names.contains(want)),
+                "{query}: {names:?}"
+            );
+        }
         let order = route_order(&tools, "design tool");
         let top: Vec<_> = order
             .iter()

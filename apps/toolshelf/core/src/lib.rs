@@ -9,14 +9,16 @@ mod meaning;
 
 use serde::{Deserialize, Deserializer, Serialize};
 
-pub use meaning::{fused_ranked, fused_search, mentions_query, Ranked};
+pub use meaning::{
+    fits_query, fused_ranked, fused_search, mentions_query, shares_any_term, Ranked,
+};
 
 pub mod catalog;
 pub mod mcpconfig;
 pub mod plan;
 pub use catalog::{cache_dir, choose_tools, REFRESH_URL};
 pub use mcpconfig::{mcp_launch, render_mcp_config, McpLaunch};
-pub use plan::{plan_stack, route_order};
+pub use plan::{plan_stack, relevant_order, route_order};
 
 fn string_or_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
@@ -397,7 +399,9 @@ mod tests {
             "a free-only plan picked a tool that is not free: {plan:?}"
         );
         assert!(
-            plan.roles.iter().any(|role| role.pick == "Open Generative AI"),
+            plan.roles
+                .iter()
+                .any(|role| role.pick == "Open Generative AI"),
             "generate AI images should still lead with Open Generative AI: {plan:?}"
         );
     }

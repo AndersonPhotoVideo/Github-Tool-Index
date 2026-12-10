@@ -28,6 +28,9 @@ async fn both_transports_route_and_plan() {
     let mut child = http.spawn().expect("start http router");
     let mut ready = false;
     for _ in 0..40 {
+        if child.try_wait().ok().flatten().is_some() {
+            break;
+        }
         if tokio::net::TcpStream::connect(("127.0.0.1", port))
             .await
             .is_ok()

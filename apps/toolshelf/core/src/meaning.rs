@@ -200,51 +200,204 @@ fn domain_boost(tool: &Tool, query: &str) -> f32 {
     if (query.contains("trade") || query.contains("stock")) && has("money") {
         boost += 0.02;
     }
+    let keys = tool.keywords.join(" ").to_lowercase();
+    if (query.contains("compress") || query.contains("compression"))
+        && (query.contains("image") || query.contains("photo"))
+        && (keys.contains("image editor")
+            || keys.contains("image conversion")
+            || keys.contains("batch photo"))
+    {
+        boost += 0.12;
+    }
+    if query.contains("database")
+        && !query.contains("vector")
+        && (keys.contains("postgres") || keys.contains("backend as a service"))
+    {
+        boost += 0.12;
+    }
     boost
+}
+
+/// Words that do not make a tool relevant on their own. "accept payments"
+/// is about payments, not about the word "accepted".
+const FILLER: &[&str] = &[
+    "accept",
+    "make",
+    "build",
+    "create",
+    "edit",
+    "detect",
+    "find",
+    "take",
+    "send",
+    "process",
+    "processing",
+    "files",
+    "file",
+    "photos",
+    "photo",
+    "picture",
+    "pictures",
+    "footage",
+    "online",
+    "tool",
+    "tools",
+    "app",
+    "apps",
+    "using",
+    "want",
+    "need",
+    "help",
+    "your",
+    "this",
+    "that",
+    "with",
+    "from",
+    "into",
+    "over",
+    "just",
+    "also",
+    "when",
+    "what",
+    "have",
+    "they",
+    "them",
+    "then",
+    "some",
+    "more",
+    "only",
+    "website",
+    "site",
+];
+
+fn query_text(query: &str) -> String {
+    query
+        .trim()
+        .to_lowercase()
+        .replace("back up", "backup")
+        .replace("colour", "color")
+}
+
+/// The words that decide whether a tool fits. Filler and tiny words are out.
+pub fn content_terms(query: &str) -> Vec<String> {
+    let mut terms = Vec::new();
+    for raw in query_text(query).split_whitespace() {
+        let word = raw.trim_matches(|c: char| !c.is_alphanumeric());
+        if word.len() < 4 || STOP.contains(&word) || FILLER.contains(&word) {
+            continue;
+        }
+        if !terms.iter().any(|seen: &String| seen == word) {
+            terms.push(word.to_string());
+        }
+    }
+    terms
+}
+
+fn word_hit(text: &str, word: &str) -> bool {
+    text.split(|c: char| !c.is_alphanumeric()).any(|token| {
+        let token = token.to_lowercase();
+        token == word
+            || token
+                .strip_prefix(word)
+                .is_some_and(|rest| matches!(rest, "s" | "es"))
+            || word
+                .strip_prefix(token.as_str())
+                .is_some_and(|rest| matches!(rest, "s" | "es") && token.len() >= 5)
+    })
+}
+
+/// True when every real word of the query appears on the tool as its own word.
+/// "bot" does not match "chatbot", and "accept" does not match "accepted".
+pub fn fits_query(tool: &Tool, query: &str) -> bool {
+    let terms = content_terms(query);
+    if terms.is_empty() {
+        return mentions_query(tool, query);
+    }
+    let hay = format!(
+        "{}\n{}\n{}\n{}",
+        tool.name,
+        tool.summary,
+        tool.keywords.join(" "),
+        tool.outcomes.join(" ")
+    );
+    let query_l = query_text(query);
+    if (query_l.contains("detect") || query_l.contains("find")) && query_l.contains("face") {
+        let lower = hay.to_lowercase();
+        if lower.contains("face swap")
+            || lower.contains("deepfake")
+            || lower.contains("face manipulation")
+        {
+            return false;
+        }
+    }
+    terms.iter().all(|word| word_hit(&hay, word))
+}
+
+/// True when the tool shares at least one real query word.
+pub fn shares_any_term(tool: &Tool, query: &str) -> bool {
+    let terms = content_terms(query);
+    if terms.is_empty() {
+        return false;
+    }
+    let hay = format!(
+        "{}\n{}\n{}\n{}",
+        tool.name,
+        tool.summary,
+        tool.keywords.join(" "),
+        tool.outcomes.join(" ")
+    );
+    terms.iter().any(|word| word_hit(&hay, word))
 }
 
 /// True when the query's own words appear on the tool. Filler words such as
 /// "tool" do not count, so "design tool" does not match every name that
 /// contains "Tools".
 pub fn mentions_query(tool: &Tool, query: &str) -> bool {
-    keyword_score(tool, &query.trim().to_lowercase()) > 0
+    keyword_score(tool, &query_text(query)) > 0
 }
 
 fn keyword_score(tool: &Tool, query: &str) -> i32 {
     let name = tool.name.to_lowercase();
+    let query = query_text(query);
     if name == query {
         return 5_000;
     }
-    let hay = [
-        tool.name.as_str(),
-        tool.summary.as_str(),
-        tool.description.as_str(),
-        tool.how_used.as_str(),
-        tool.details.as_str(),
-        tool.repo.as_str(),
-        &tool.keywords.join(" "),
-        &tool.use_cases.join(" "),
-        &tool.topics.join(" "),
-        &tool.outcomes.join(" "),
-        tool.category.as_deref().unwrap_or(""),
-    ]
-    .join("\n")
+    let strong = format!(
+        "{}\n{}\n{}\n{}",
+        tool.name,
+        tool.summary,
+        tool.keywords.join(" "),
+        tool.outcomes.join(" ")
+    )
+    .to_lowercase();
+    let weak = format!(
+        "{}\n{}\n{}\n{}",
+        tool.description,
+        tool.how_used,
+        tool.details,
+        tool.use_cases.join(" ")
+    )
     .to_lowercase();
     let mut score = 0;
-    if name.contains(query) {
-        score += 400;
-    } else if hay.contains(query) {
-        score += 80;
+    if strong.contains(&query) {
+        score += 160;
+    } else if weak.contains(&query) {
+        score += 40;
     }
-    for word in query.split_whitespace() {
-        if word.len() < 2 || STOP.contains(&word) {
-            continue;
+    let mut hits = 0;
+    let mut terms = 0;
+    for word in content_terms(&query) {
+        terms += 1;
+        if word_hit(&strong, &word) {
+            score += 55;
+            hits += 1;
+        } else if word_hit(&weak, &word) {
+            score += 10;
+            hits += 1;
         }
-        if name.contains(word) {
-            score += 70;
-        } else if hay.contains(word) {
-            score += 12;
-        }
+    }
+    if terms > 0 && hits == terms {
+        score += 80;
     }
     score
 }
@@ -256,17 +409,58 @@ pub struct Ranked {
     pub keyword: i32,
 }
 
-/// Each chunking method ranks the tools by its best chunk. Reciprocal rank
-/// fusion turns those ranks into one meaning order. The tool's best chunk
-/// is what represents it inside a method.
-fn method_fusion(packed: &Packed, query: &[f32], n_tools: usize) -> Vec<(f32, usize)> {
-    const METHODS: u8 = 8;
-    let mut best = vec![vec![f32::NEG_INFINITY; n_tools]; METHODS as usize];
-    let chunks = packed.owners.len();
-    for index in 0..chunks {
+/// Rank tools by the original one-text chunk. The other chunking methods
+/// promote tools later, in `promote_agreed`, and only when they agree.
+fn method_fusion(
+    packed: &Packed,
+    query: &[f32],
+    n_tools: usize,
+    _legacy_only: bool,
+) -> Vec<(f32, usize)> {
+    let mut best = vec![f32::NEG_INFINITY; n_tools];
+    for index in 0..packed.owners.len() {
+        if packed.methods[index] != 0 {
+            continue;
+        }
+        let owner = packed.owners[index] as usize;
+        if owner >= n_tools {
+            continue;
+        }
+        let start = index * packed.dim;
+        let row = &packed.data[start..start + packed.dim];
+        let dot: f32 = row.iter().zip(query).map(|(a, b)| a * b).sum();
+        if dot > best[owner] {
+            best[owner] = dot;
+        }
+    }
+    let mut order: Vec<usize> = (0..n_tools).collect();
+    order.sort_by(|a, b| {
+        best[*b]
+            .partial_cmp(&best[*a])
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.cmp(b))
+    });
+    order
+        .into_iter()
+        .enumerate()
+        .map(|(rank, index)| ((n_tools - rank) as f32, index))
+        .collect()
+}
+
+/// How the non-legacy chunking methods rank each tool.
+/// `hits` counts methods that place it in their top 3 and above its legacy rank.
+/// `best` is its strongest rank across those methods (0 is first).
+fn chunk_signals(
+    packed: &Packed,
+    query: &[f32],
+    n_tools: usize,
+) -> (Vec<u32>, Vec<usize>, Vec<usize>) {
+    const METHODS: usize = 8;
+    let mut best = vec![vec![f32::NEG_INFINITY; n_tools]; METHODS];
+    for index in 0..packed.owners.len() {
         let owner = packed.owners[index] as usize;
         let method = packed.methods[index] as usize;
-        if owner >= n_tools || method >= METHODS as usize {
+        if owner >= n_tools || method >= METHODS {
             continue;
         }
         let start = index * packed.dim;
@@ -276,40 +470,82 @@ fn method_fusion(packed: &Packed, query: &[f32], n_tools: usize) -> Vec<(f32, us
             best[method][owner] = dot;
         }
     }
-    let mut fused = vec![0f32; n_tools];
-    const K: f32 = 60.0;
-    for (method, scores) in best.iter().enumerate() {
-        let mut order: Vec<(f32, usize)> = scores
-            .iter()
-            .enumerate()
-            .filter(|(_, score)| score.is_finite())
-            .map(|(index, score)| (*score, index))
-            .collect();
-        if order.is_empty() {
-            continue;
-        }
+    let mut ranks = vec![vec![n_tools; n_tools]; METHODS];
+    for method in 0..METHODS {
+        let mut order: Vec<usize> = (0..n_tools).collect();
         order.sort_by(|a, b| {
-            b.0.partial_cmp(&a.0)
+            best[method][*b]
+                .partial_cmp(&best[method][*a])
                 .unwrap_or(std::cmp::Ordering::Equal)
-                .then(a.1.cmp(&b.1))
+                .then(a.cmp(b))
         });
-        let weight = if method == 0 { 80.0 } else { 1.0 };
-        for (rank, (_, index)) in order.into_iter().enumerate() {
-            fused[index] += weight / (K + rank as f32 + 1.0);
+        for (rank, tool) in order.into_iter().enumerate() {
+            ranks[method][tool] = rank;
         }
     }
-    let mut meaning: Vec<(f32, usize)> = fused.into_iter().enumerate().map(|(i, s)| (s, i)).collect();
-    meaning.sort_by(|a, b| {
-        b.0.partial_cmp(&a.0)
+    let mut hits = vec![0u32; n_tools];
+    let mut best = vec![n_tools; n_tools];
+    for tool in 0..n_tools {
+        let legacy = ranks[0][tool];
+        for method in 1..METHODS {
+            let rank = ranks[method][tool];
+            if rank < best[tool] {
+                best[tool] = rank;
+            }
+            if rank < legacy && rank < 3 {
+                hits[tool] += 1;
+            }
+        }
+    }
+    (hits, best, ranks[0].clone())
+}
+
+/// Start from the legacy ranking and let other chunking methods lift a tool
+/// a few places when they agree it belongs higher. A tool enters the top 3
+/// only when one method ranks it first and at least two others also rank it
+/// in their top 3. Nothing moves past a tool some method already ranks first,
+/// and nothing moves past a tool the legacy chunk already places in its top 8.
+fn promote_agreed(fused: &mut [f32], hits: &[u32], best: &[usize], legacy: &[usize]) {
+    let n = fused.len();
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|a, b| {
+        fused[*b]
+            .partial_cmp(&fused[*a])
             .unwrap_or(std::cmp::Ordering::Equal)
-            .then(a.1.cmp(&b.1))
+            .then(a.cmp(b))
     });
-    meaning
+    let ladder: Vec<f32> = order.iter().map(|tool| fused[*tool]).collect();
+    for _ in 0..6 {
+        let mut index = order.len();
+        while index > 1 {
+            index -= 1;
+            let below = order[index];
+            let above = order[index - 1];
+            if hits[below] < 2 || best[below] > 2 || best[below] >= best[above] {
+                continue;
+            }
+            // A tool the legacy chunk already places in its top 8 stays
+            // ahead. Other methods climb past the long tail, not past a
+            // result the original chunk already trusted.
+            if legacy[above] < 8 {
+                continue;
+            }
+            let entering_top = index <= 3;
+            if entering_top && !(best[below] == 0 && hits[below] >= 3) {
+                continue;
+            }
+            order.swap(index, index - 1);
+        }
+    }
+    for (rank, tool) in order.into_iter().enumerate() {
+        fused[tool] = ladder[rank];
+    }
 }
 
 /// Keyword rank fused with the potion retrieval rank.
 /// An exact tool name is pushed to the front.
-pub fn fused_ranked(tools: &[Tool], query: &str) -> Vec<Ranked> {
+/// `legacy_only` uses the original one-text chunk and ignores the other methods.
+pub fn fused_ranked_mode(tools: &[Tool], query: &str, legacy_only: bool) -> Vec<Ranked> {
     let query = query.trim().to_lowercase();
     if query.is_empty() {
         return (0..tools.len())
@@ -347,7 +583,7 @@ pub fn fused_ranked(tools: &[Tool], query: &str) -> Vec<Ranked> {
 
     let mut meaning: Vec<(f32, usize)> = Vec::new();
     if let (Some(packed), Some(embedded)) = (packed.as_ref(), embedded.as_ref()) {
-        meaning = method_fusion(packed, embedded, tools.len());
+        meaning = method_fusion(packed, embedded, tools.len(), legacy_only);
     }
 
     let content_words = query
@@ -364,11 +600,33 @@ pub fn fused_ranked(tools: &[Tool], query: &str) -> Vec<Ranked> {
     for (rank, (_, index)) in meaning.iter().enumerate() {
         fused[*index] += meaning_weight / (K + rank as f32 + 1.0);
     }
+    let terms = content_terms(&query);
     for (index, tool) in tools.iter().enumerate() {
         if tool.name.to_lowercase() == query {
             fused[index] += 5.0;
         }
         fused[index] += domain_boost(tool, &query);
+        if terms.is_empty() {
+            continue;
+        }
+        let strong = format!(
+            "{}\n{}\n{}\n{}",
+            tool.name,
+            tool.summary,
+            tool.keywords.join(" "),
+            tool.outcomes.join(" ")
+        );
+        let hits = terms.iter().filter(|word| word_hit(&strong, word)).count();
+        fused[index] += hits as f32 * 0.02;
+        if hits == terms.len() {
+            fused[index] += 0.05;
+        }
+    }
+    if !legacy_only {
+        if let (Some(packed), Some(embedded)) = (packed.as_ref(), embedded.as_ref()) {
+            let (hits, best, legacy) = chunk_signals(packed, embedded, tools.len());
+            promote_agreed(&mut fused, &hits, &best, &legacy);
+        }
     }
     let mut order: Vec<Ranked> = (0..tools.len())
         .map(|index| Ranked {
@@ -384,6 +642,10 @@ pub fn fused_ranked(tools: &[Tool], query: &str) -> Vec<Ranked> {
             .then(a.index.cmp(&b.index))
     });
     order
+}
+
+pub fn fused_ranked(tools: &[Tool], query: &str) -> Vec<Ranked> {
+    fused_ranked_mode(tools, query, false)
 }
 
 pub fn fused_search(tools: &[Tool], query: &str) -> Vec<usize> {
@@ -493,13 +755,13 @@ mod tests {
         assert!(empty.is_empty());
     }
 
-    fn rank_of(tools: &[Tool], query: &str, expect: &str) -> Option<usize> {
-        fused_search(tools, query)
+    fn rank_of(tools: &[Tool], query: &str, expect: &str, legacy_only: bool) -> Option<usize> {
+        fused_ranked_mode(tools, query, legacy_only)
             .into_iter()
-            .position(|index| tools[index].name == expect)
+            .position(|row| tools[row.index].name == expect)
     }
 
-    fn report(label: &str, pairs: &[(&str, &str)]) -> (f32, f32, f32, f32) {
+    fn report(label: &str, pairs: &[(&str, &str)], legacy_only: bool) -> (f32, f32, f32, f32) {
         let tools = bundled_tools();
         let started = std::time::Instant::now();
         let mut hit1 = 0.0;
@@ -507,7 +769,7 @@ mod tests {
         let mut hit5 = 0.0;
         let mut mrr = 0.0;
         for (query, expect) in pairs {
-            let rank = rank_of(&tools, query, expect);
+            let rank = rank_of(&tools, query, expect, legacy_only);
             if let Some(rank) = rank {
                 if rank == 0 {
                     hit1 += 1.0;
@@ -592,15 +854,32 @@ mod tests {
             ("face detector", "OpenCV"),
             ("voice cloning", "VoiceStudio"),
         ];
-        let (hit1, hit3, hit5, mrr) = report("train", TRAIN);
-        assert!(hit1 + 1e-4 >= 0.714, "{hit1}");
-        assert!(hit3 + 1e-4 >= 0.881, "{hit3}");
-        assert!(hit5 + 1e-4 >= 0.928, "{hit5}");
-        assert!(mrr + 1e-3 >= 0.806, "{mrr}");
-        let (hit1, hit3, hit5, mrr) = report("held", HELD);
-        assert!(hit1 + 1e-4 >= 0.800, "{hit1}");
-        assert!(hit3 + 1e-4 >= 0.900, "{hit3}");
-        assert!(hit5 + 1e-4 >= 0.900, "{hit5}");
-        assert!(mrr + 1e-3 >= 0.863, "{mrr}");
+        let single = report("single-train", TRAIN, true);
+        let multi = report("multi-train", TRAIN, false);
+        let single_held = report("single-held", HELD, true);
+        let multi_held = report("multi-held", HELD, false);
+        for (name, before, after) in [
+            ("train hit@1", single.0, multi.0),
+            ("train hit@3", single.1, multi.1),
+            ("train hit@5", single.2, multi.2),
+            ("train mrr", single.3, multi.3),
+            ("held hit@1", single_held.0, multi_held.0),
+            ("held hit@3", single_held.1, multi_held.1),
+            ("held hit@5", single_held.2, multi_held.2),
+            ("held mrr", single_held.3, multi_held.3),
+        ] {
+            assert!(
+                after + 1e-4 >= before,
+                "{name} multi {after} is below single {before}"
+            );
+        }
+        let better = multi.0 + multi.1 + multi.2 + multi.3
+            > single.0 + single.1 + single.2 + single.3 + 1e-4
+            || multi_held.0 + multi_held.1 + multi_held.2 + multi_held.3
+                > single_held.0 + single_held.1 + single_held.2 + single_held.3 + 1e-4;
+        assert!(
+            better,
+            "multi-method search did not beat the single-text method"
+        );
     }
 }

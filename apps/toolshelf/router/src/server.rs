@@ -14,7 +14,8 @@ use rmcp::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 use shelf_core::{
-    cost_filter_active, cost_match, fused_ranked, mentions_query, plan_stack, route_order, Tool,
+    cost_filter_active, cost_match, fits_query, fused_ranked, mentions_query, plan_stack,
+    relevant_order, route_order, Tool,
 };
 use std::sync::Arc;
 
@@ -167,9 +168,7 @@ fn unknown_cost(tools: &[Tool], query: &str, cost: Option<&str>) -> Vec<Value> {
     }
     tools
         .iter()
-        .filter(|tool| {
-            tool.cost.eq_ignore_ascii_case("unknown") && mentions_query(tool, query)
-        })
+        .filter(|tool| tool.cost.eq_ignore_ascii_case("unknown") && mentions_query(tool, query))
         .take(8)
         .map(|tool| {
             json!({
@@ -271,17 +270,19 @@ impl Shelf {
             query.push_str(extra);
         }
         let ranked = fused_ranked(&tools, &query);
-        let mut order = route_order(&tools, &query);
+        let order = relevant_order(&tools, &query);
         let filter = args.cost.as_deref().unwrap_or("").trim();
-        if cost_filter_active(filter) {
-            order.retain(|index| mentions_query(&tools[*index], &query));
-        }
         let unknown = unknown_cost(&self.tools, &query, args.cost.as_deref());
         if order.is_empty() {
+            let note = if cost_filter_active(filter) {
+                "No tool with that cost matches this query."
+            } else {
+                "No tool on the shelf matches this query."
+            };
             return text_result(json!({
                 "query": args.query,
                 "picks": [],
-                "note": "No tool with that cost matches this query.",
+                "note": note,
                 "unknown_cost": unknown,
             }));
         }
@@ -322,29 +323,25 @@ impl Shelf {
         Parameters(args): Parameters<SearchArgs>,
     ) -> Result<CallToolResult, McpError> {
         let tools = scoped(&self.tools, args.cost.as_deref());
-        let ranked = fused_ranked(&tools, &args.query);
+        let order = route_order(&tools, &args.query);
         let top_k = args.top_k.unwrap_or(8).clamp(1, 20) as usize;
         let topic = args.topic.unwrap_or_default();
         let filter = args.cost.as_deref().unwrap_or("").trim();
-        let names: Vec<Value> = ranked
+        let names: Vec<Value> = order
             .iter()
-            .filter(|row| {
-                topic.is_empty()
-                    || tools[row.index]
-                        .topics
-                        .iter()
-                        .any(|item| item == &topic)
+            .filter(|index| {
+                topic.is_empty() || tools[**index].topics.iter().any(|item| item == &topic)
             })
-            .filter(|row| !cost_filter_active(filter) || mentions_query(&tools[row.index], &args.query))
+            .filter(|index| !cost_filter_active(filter) || fits_query(&tools[**index], &args.query))
             .take(top_k)
-            .map(|row| {
+            .map(|index| {
                 json!({
-                    "name": tools[row.index].name,
-                    "summary": tools[row.index].summary,
-                    "kind": tools[row.index].kind,
-                    "category": tools[row.index].category,
-                    "cost": tools[row.index].cost,
-                    "cost_note": tools[row.index].cost_note,
+                    "name": tools[*index].name,
+                    "summary": tools[*index].summary,
+                    "kind": tools[*index].kind,
+                    "category": tools[*index].category,
+                    "cost": tools[*index].cost,
+                    "cost_note": tools[*index].cost_note,
                 })
             })
             .collect();
@@ -580,7 +577,9 @@ mod tests {
         assert_eq!(ignored.len(), tools.len());
         let free = scoped(&tools, Some("free"));
         assert!(free.len() < tools.len());
-        assert!(free.iter().all(|tool| tool.cost == "free" || tool.cost == "freemium"));
+        assert!(free
+            .iter()
+            .all(|tool| tool.cost == "free" || tool.cost == "freemium"));
         assert!(free.iter().any(|tool| tool.cost == "freemium"));
         let strict = scoped(&tools, Some("free_only"));
         assert!(strict.iter().all(|tool| tool.cost == "free"));
@@ -590,6 +589,8 @@ mod tests {
         assert!(paid.iter().any(|tool| tool.name == "Keepa MCP"));
         assert!(!free.iter().any(|tool| tool.name == "Keepa MCP"));
         let ranked = fused_ranked(&free, "Keepa");
-        assert!(ranked.iter().all(|row| cost_match(&free[row.index], "free")));
+        assert!(ranked
+            .iter()
+            .all(|row| cost_match(&free[row.index], "free")));
     }
 }

@@ -50,6 +50,7 @@ function statusTag(tool) {
 function costLabel(cost) {
   const key = String(cost || "").toLowerCase();
   if (key === "free") return "Free";
+  if (key === "free_only") return "Free only";
   if (key === "freemium") return "Freemium";
   if (key === "paid") return "Paid";
   if (key === "unknown") return "Unknown";
