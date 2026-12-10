@@ -710,7 +710,7 @@ fn hint_score(focus: &str, body: &str, hint: &Hint, goal: &str) -> i32 {
         let mut score = 0;
         for phrase in hint.accept {
             if contains_phrase(focus, phrase) {
-                score += if phrase.len() >= 12 { 3 } else { 1 };
+                score += if phrase.len() >= 10 { 3 } else { 1 };
             }
         }
         if score <= 0 {
@@ -792,6 +792,27 @@ fn rank_hint(
     hits
 }
 
+fn focus_hits_for_hint(focus: &str, hint: &Hint) -> i32 {
+    if !hint.accept.is_empty() {
+        return hint
+            .accept
+            .iter()
+            .filter(|phrase| contains_phrase(focus, phrase))
+            .count() as i32;
+    }
+    let owned = distinctive_words(hint.search);
+    owned
+        .iter()
+        .filter(|word| {
+            contains_word(focus, word)
+                || (word.len() >= 4
+                    && focus
+                        .split(|c: char| !c.is_alphanumeric())
+                        .any(|token| token.starts_with(word.as_str()) && token.len() > word.len()))
+        })
+        .count() as i32
+}
+
 fn push_role(
     roles: &mut Vec<StackRole>,
     role: &str,
@@ -817,9 +838,26 @@ fn push_role(
     });
 }
 
+fn suggested_additions(tools: &[Tool], securityish: bool) -> Vec<String> {
+    let mut suggested = Vec::new();
+    if !securityish {
+        return suggested;
+    }
+    for (name, _) in KNOWN_MISSING {
+        let present = tools.iter().any(|tool| {
+            tool.name.eq_ignore_ascii_case(name)
+                || tool.name.to_lowercase().contains(&name.to_lowercase())
+        });
+        if !present {
+            suggested.push((*name).to_string());
+        }
+    }
+    suggested
+}
+
 /// Break any goal into roles. Specific parts of the job (a website's backend,
 /// a game's physics) are filled first, from tools whose own text says they do
-/// that part. Broader category matches fill what is left.
+/// that part. A category search is used only when no part of the job matched.
 pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> StackPlan {
     let mut query = goal.trim().to_string();
     if let Some(extra) = constraints.map(str::trim).filter(|text| !text.is_empty()) {
@@ -864,27 +902,52 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
             }
             continue;
         };
-        if roles.len() >= 8 {
+        if roles.len() >= 6 {
             continue;
         }
-        let backup = hits
-            .iter()
-            .skip(1)
-            .find(|hit| tools[hit.index].name != tools[top.index].name);
+        let pick_focus = focus_hits_for_hint(&focus[top.index], hint);
+        let backup = hits.iter().skip(1).find(|hit| {
+            if tools[hit.index].name == tools[top.index].name {
+                return false;
+            }
+            let hits_on_role = focus_hits_for_hint(&focus[hit.index], hint);
+            if hint.accept.is_empty() {
+                hits_on_role > 0 && (pick_focus < 2 || hits_on_role >= pick_focus)
+            } else {
+                hits_on_role > 0
+            }
+        });
+        let role_confidence = if hint.accept.is_empty() {
+            let denom = strong_words(&distinctive_words(hint.search)).len().max(1) as f32;
+            (pick_focus as f32 / denom).clamp(0.0, 1.0)
+        } else {
+            (pick_focus as f32 / 2.0).clamp(0.0, 1.0)
+        };
         push_role(
             &mut roles,
             hint.label,
             &tools[top.index],
             backup.map(|hit| tools[hit.index].name.clone()),
-            confidence(
-                ranked
-                    .iter()
-                    .find(|row| row.index == top.index)
-                    .map(|row| row.score)
-                    .unwrap_or(best_score),
-                best_score.max(0.01),
-            ),
+            role_confidence,
         );
+    }
+
+    if !roles.is_empty() {
+        let build_order = roles.iter().map(|role| role.role.clone()).collect();
+        let scope_note = if securityish {
+            "Test only apps and targets you own or are authorized to test. Do not point these tools at anyone else's system."
+        } else {
+            "Use only the tools named here. They are already on the shelf. A gap means the shelf had nothing that matched that part of the job."
+        };
+        let suggested = suggested_additions(tools, securityish);
+        return StackPlan {
+            goal: goal.trim().to_string(),
+            scope_note: scope_note.to_string(),
+            roles,
+            gaps,
+            suggested_additions: suggested,
+            build_order,
+        };
     }
 
     let mut candidates: Vec<(i32, usize)> = ranked
@@ -929,7 +992,7 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
         })
         .collect::<Vec<_>>();
     for (_, order) in candidates.iter().take(16) {
-        if roles.len() >= 8 {
+        if roles.len() >= 3 {
             break;
         }
         let row = &ranked[*order];
@@ -959,18 +1022,7 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
         );
     }
 
-    let mut suggested = Vec::new();
-    if securityish {
-        for (name, _) in KNOWN_MISSING {
-            let present = tools.iter().any(|tool| {
-                tool.name.eq_ignore_ascii_case(name)
-                    || tool.name.to_lowercase().contains(&name.to_lowercase())
-            });
-            if !present {
-                suggested.push((*name).to_string());
-            }
-        }
-    }
+    let suggested = suggested_additions(tools, securityish);
 
     if roles.is_empty() {
         gaps.push("No shelf category scored as a real match for this goal.".into());
@@ -991,6 +1043,33 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
         suggested_additions: suggested,
         build_order,
     }
+}
+
+/// Order for a one-tool search. A job with more than one real word leads
+/// with the same picks `plan_stack` would use, then the rest of the meaning
+/// search. A single name, such as "Blender", stays a name search.
+pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
+    let ranked = fused_ranked(tools, query);
+    let mut order: Vec<usize> = ranked.iter().map(|row| row.index).collect();
+    let goal = normalize_goal(query);
+    if distinctive_words(&goal).len() < 2 {
+        return order;
+    }
+    let plan = plan_stack(tools, query, None);
+    let mut front = Vec::new();
+    for role in &plan.roles {
+        if let Some(index) = tools.iter().position(|tool| tool.name == role.pick) {
+            if !front.contains(&index) {
+                front.push(index);
+            }
+        }
+    }
+    if front.is_empty() {
+        return order;
+    }
+    order.retain(|index| !front.contains(index));
+    front.append(&mut order);
+    front
 }
 
 #[cfg(test)]
@@ -1145,10 +1224,39 @@ mod tests {
             "{site_names:?}"
         );
         assert!(
-            site.gaps.iter().any(|gap| gap == "3D on the web"),
-            "no in-browser 3D library should stay a gap: {:?}",
+            site.roles
+                .iter()
+                .any(|role| role.role == "3D on the web" && role.pick == "three.js"),
+            "{site_names:?} gaps={:?}",
             site.gaps
         );
+        assert!(
+            !site.gaps.iter().any(|gap| gap == "3D on the web"),
+            "{:?}",
+            site.gaps
+        );
+        for name in [
+            "Maxun",
+            "Apify",
+            "Craft Anything",
+            "Google Stitch",
+            "lemo-opuscar",
+        ] {
+            assert!(
+                !site_names.iter().any(|got| got == name),
+                "{name} is not part of building a website: {site_names:?}"
+            );
+        }
+        let hosting = site
+            .roles
+            .iter()
+            .find(|role| role.role == "Website hosting");
+        assert!(hosting.is_some_and(|role| role.backup.as_deref() != Some("AppFlowy")));
+        let backend = site
+            .roles
+            .iter()
+            .find(|role| role.role == "Website backend");
+        assert!(backend.is_some_and(|role| role.backup.as_deref() != Some("Pinecone")));
         assert!(
             site.roles
                 .iter()
@@ -1166,15 +1274,35 @@ mod tests {
             "{game_names:?}"
         );
         assert!(
-            game.roles
-                .iter()
-                .any(|role| role.role == "Game engine" && role.pick == "Unreal MCP"),
+            game.roles.iter().any(|role| {
+                role.role == "Game engine" && (role.pick == "Godot" || role.pick == "Unreal MCP")
+            }),
             "{game_names:?}"
         );
         assert!(
-            !game_names.iter().any(|name| name == "Locally Uncensored"),
-            "a local image studio is not the Windows game: {game_names:?}"
+            game_names.iter().any(|name| name == "Godot"),
+            "{game_names:?}"
         );
+        assert!(
+            !game_names
+                .iter()
+                .any(|name| name == "Locally Uncensored" || name == "lemo-opuscar"),
+            "film styles and a local image studio are not the racing game: {game_names:?}"
+        );
+        let route = route_order(&tools, "3D racing game for Windows");
+        let top: Vec<_> = route
+            .iter()
+            .take(4)
+            .map(|index| tools[*index].name.as_str())
+            .collect();
+        assert!(top.contains(&"Jolt Physics"), "{top:?}");
+        assert!(
+            top.iter()
+                .any(|name| *name == "Godot" || *name == "Unreal MCP"),
+            "{top:?}"
+        );
+        let exact = route_order(&tools, "Blender");
+        assert_eq!(tools[exact[0]].name, "Blender");
 
         let red = plan_stack(&tools, "red-team an app for security holes", None);
         assert_real(&red);

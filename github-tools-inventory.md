@@ -1232,6 +1232,8 @@ Nothing was removed; every moved tool kept its kind, effect and existing notes.
   - Researched description (Nov 28, 2026): Whisper is OpenAI's speech recognition system, described in the repo as robust speech recognition via large-scale weak supervision. It transcribes spoken audio into text and is implemented in Python.
   - How it's used: A person runs Whisper on an audio or video file, or calls it from Python, to get a text transcript.
   - Keywords: speech recognition, speech to text, transcription, audio, OpenAI, Python, machine learning, voice, ASR
+- Godot — Game engine — free multi-platform 2D and 3D editor and runtime, including Windows — godotengine/godot — ACTIVE
+- three.js — Library — JavaScript 3D library for WebGL scenes on a website — mrdoob/three.js — ACTIVE
 - Unreal MCP — MCP server — enables AI clients like Cursor and Claude to control Unreal Engine in natural language — chongdashu/unreal-mcp — ACTIVE (~2.1k stars)
   - Researched description (Nov 28, 2026): Unreal MCP enables AI assistant clients such as Cursor, Windsurf, and Claude Desktop to control Unreal Engine through natural language using the Model Context Protocol. It consists of a C++ Unreal Editor plugin with a TCP server and a Python MCP server, and supports actor management, Blueprint creation, and editor control.
   - How it's used: A developer installs the plugin in an Unreal Engine 5 project, configures their MCP client, and prompts the AI to create actors and Blueprints.

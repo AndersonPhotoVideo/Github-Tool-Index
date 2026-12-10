@@ -121,7 +121,7 @@ fn filter_tools(cats: Vec<String>, q: String) -> Result<Vec<Tool>, String> {
 #[tauri::command]
 fn search_tools(q: String) -> Result<Vec<String>, String> {
     let tools = current_tools()?;
-    let order = shelf_core::fused_search(&tools, &q);
+    let order = shelf_core::route_order(&tools, &q);
     Ok(order
         .into_iter()
         .map(|index| tools[index].name.clone())

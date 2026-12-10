@@ -16,7 +16,7 @@ pub mod mcpconfig;
 pub mod plan;
 pub use catalog::{cache_dir, choose_tools, REFRESH_URL};
 pub use mcpconfig::{mcp_launch, render_mcp_config, McpLaunch};
-pub use plan::plan_stack;
+pub use plan::{plan_stack, route_order};
 
 fn string_or_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())

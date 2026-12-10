@@ -13,7 +13,7 @@ use rmcp::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use shelf_core::{fused_ranked, plan_stack, Tool};
+use shelf_core::{fused_ranked, plan_stack, route_order, Tool};
 use std::sync::Arc;
 
 const INSTRUCTIONS: &str = "Tool Shelf is Tyler's index of tools, skills, models, and MCP servers. \
@@ -202,20 +202,27 @@ impl Shelf {
             query.push_str(extra);
         }
         let ranked = fused_ranked(&self.tools, &query);
+        let order = route_order(&self.tools, &query);
         let top_k = args.top_k.unwrap_or(5).clamp(1, 12) as usize;
-        let best = ranked.first().map(|row| row.score).unwrap_or(0.0);
-        let picks: Vec<Value> = ranked
+        let best = ranked.first().map(|row| row.score).unwrap_or(1.0);
+        let picks: Vec<Value> = order
             .iter()
             .take(top_k)
             .enumerate()
-            .map(|(place, row)| {
-                let alts: Vec<usize> = ranked
+            .map(|(place, index)| {
+                let score = ranked
                     .iter()
-                    .skip(place + 1)
-                    .take(2)
-                    .map(|other| other.index)
-                    .collect();
-                pick_json(&self.tools, row.index, row.score, best, &alts)
+                    .find(|row| row.index == *index)
+                    .map(|row| row.score)
+                    .unwrap_or(0.0);
+                let alts: Vec<usize> = order.iter().skip(place + 1).take(2).copied().collect();
+                pick_json(
+                    &self.tools,
+                    *index,
+                    score.max(best * 0.01),
+                    best.max(score),
+                    &alts,
+                )
             })
             .collect();
         text_result(json!({ "query": args.query, "picks": picks }))
