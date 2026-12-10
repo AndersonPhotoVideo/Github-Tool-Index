@@ -67,6 +67,14 @@ fn push_command(found: &mut Vec<String>, raw: &str) {
     if line.is_empty() || found.iter().any(|seen| seen == line) || !looks_like_command(line) {
         return;
     }
+    let lower = line.to_lowercase();
+    if lower.contains("unittest")
+        || lower.contains("sample")
+        || lower.starts_with("pacman -suy")
+        || lower.starts_with("pacman -syu")
+    {
+        return;
+    }
     found.push(line.to_string());
 }
 
@@ -454,6 +462,16 @@ mod tests {
                     assert!(
                         commands.iter().any(|line| line.contains("cmake")),
                         "{name} commands: {commands:?}\n{excerpt}"
+                    );
+                    assert!(
+                        !commands.iter().any(|line| {
+                            let lower = line.to_lowercase();
+                        lower.contains("unittest")
+                            || lower.contains("sample")
+                            || lower.starts_with("pacman -suy")
+                            || lower.starts_with("pacman -syu")
+                        }),
+                        "{name} sample or upgrade commands: {commands:?}"
                     );
                 }
                 if commands.is_empty() {

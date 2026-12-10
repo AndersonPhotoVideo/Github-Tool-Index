@@ -216,7 +216,16 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &["phishing", "face swap", "deepfake"],
-        unless: &["scrape", "scraper", "crawler", "database", "host", "deploy"],
+        unless: &[
+            "scrape",
+            "scraper",
+            "crawler",
+            "database",
+            "host",
+            "deploy",
+            "analytics",
+            "dashboard",
+        ],
         security_only: false,
     },
     Hint {
@@ -227,7 +236,14 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &["phishing"],
-        unless: &["scrape", "scraper", "crawler", "database"],
+        unless: &[
+            "scrape",
+            "scraper",
+            "crawler",
+            "database",
+            "analytics",
+            "dashboard",
+        ],
         security_only: false,
     },
     Hint {
@@ -238,7 +254,15 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &["password manager", "credential vault", "spyware"],
-        unless: &["scrape", "scraper", "crawler", "host", "deploy"],
+        unless: &[
+            "scrape",
+            "scraper",
+            "crawler",
+            "host",
+            "deploy",
+            "analytics",
+            "dashboard",
+        ],
         security_only: false,
     },
     Hint {
@@ -281,13 +305,13 @@ const HINTS: &[Hint] = &[
         security_only: false,
     },
     Hint {
-        any: &["video", "photo", "picture"],
+        any: &["video", "photo", "picture", "footage", "film"],
         also: &[],
         search: "video and photo editing",
         label: "Picture and video",
         accept: &[],
         also_focus: &["video", "photo", "image"],
-        reject: &[],
+        reject: &["face swap", "deepfake", "face manipulation", "particle"],
         unless: &[
             "marketing video",
             "promo",
@@ -296,11 +320,157 @@ const HINTS: &[Hint] = &[
             "transcription",
             "website",
             "web site",
+            "voice",
+            "clone",
+            "upscale",
+            "upscaling",
+            "background",
+            "color grade",
+            "color grading",
+            "grade the color",
+            "old photo",
+            "3d",
         ],
         security_only: false,
     },
     Hint {
-        any: &["character", "blender", "3d model", "3d character"],
+        any: &[
+            "voice clone",
+            "clone a voice",
+            "voice cloning",
+            "clone voice",
+        ],
+        also: &[],
+        search: "voice cloning",
+        label: "Voice clone",
+        accept: &["voice cloning", "voice clone"],
+        also_focus: &[],
+        reject: &["image editor", "photo editing"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &[
+            "color grade",
+            "color grading",
+            "grade footage",
+            "grade the color",
+        ],
+        also: &[],
+        search: "color grading compositor",
+        label: "Color grading",
+        accept: &["compositing", "color grading", "color correction"],
+        also_focus: &[],
+        reject: &["lora", "influencer", "image editor"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["upscale", "upscaling", "super resolution", "old photo"],
+        also: &[],
+        search: "image upscaler",
+        label: "Photo upscaling",
+        accept: &["image upscaler", "super resolution", "real-esrgan"],
+        also_focus: &[],
+        reject: &["image generation", "text to image"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &[
+            "remove background",
+            "background removal",
+            "cut out the background",
+        ],
+        also: &[],
+        search: "background removal",
+        label: "Background removal",
+        accept: &["background removal", "remove background", "rembg"],
+        also_focus: &[],
+        reject: &["image editor"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["animate", "animation"],
+        also: &[],
+        search: "character animation",
+        label: "Animation",
+        accept: &["rigging", "character animation", "skeletal"],
+        also_focus: &[],
+        reject: &[
+            "vtuber",
+            "live2d",
+            "talking head",
+            "portrait animation",
+            "tool calling",
+        ],
+        unless: &["marketing video", "transcribe"],
+        security_only: false,
+    },
+    Hint {
+        any: &["book", "booking", "appointment"],
+        also: &[],
+        search: "appointment booking",
+        label: "Booking",
+        accept: &["booking", "scheduling", "appointment", "calendar"],
+        also_focus: &[],
+        reject: &["technical book", "book conversion", "pdf to skill"],
+        unless: &["blog"],
+        security_only: false,
+    },
+    Hint {
+        any: &["dashboard", "sales data", "charts"],
+        also: &[],
+        search: "dashboard charts",
+        label: "Dashboard",
+        accept: &["dashboard", "charts"],
+        also_focus: &[],
+        reject: &["trading dashboard", "stock screener", "options chain"],
+        unless: &["trading", "stock", "crypto"],
+        security_only: false,
+    },
+    Hint {
+        any: &["payment", "payments", "checkout", "stripe", "credit card"],
+        also: &[],
+        search: "website payments",
+        label: "Payments",
+        accept: &["payment", "checkout", "stripe", "billing"],
+        also_focus: &[],
+        reject: &[],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &[
+            "analytics",
+            "pageview",
+            "website traffic",
+            "visit my site",
+            "visitors",
+        ],
+        also: &[],
+        search: "website analytics",
+        label: "Analytics",
+        accept: &["web analytics", "analytics", "pageview"],
+        also_focus: &[],
+        reject: &["trading dashboard"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["blog", "blog post", "copywriting"],
+        also: &[],
+        search: "marketing copywriting",
+        label: "Writing",
+        accept: &["copywriting", "blog"],
+        also_focus: &[],
+        reject: &["book conversion", "pdf to skill"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["3d character", "character model", "rig a character"],
         also: &[],
         search: "3d character model",
         label: "3D character",
@@ -372,7 +542,7 @@ const HINTS: &[Hint] = &[
             "image generation",
             "offline chat",
         ],
-        unless: &[],
+        unless: &["vector", "embedding"],
         security_only: false,
     },
     Hint {
@@ -430,6 +600,50 @@ const HINTS: &[Hint] = &[
         security_only: false,
     },
     Hint {
+        any: &["vector", "embedding", "embeddings"],
+        also: &[],
+        search: "vector database",
+        label: "Vector store",
+        accept: &["vector database", "vector store", "embeddings"],
+        also_focus: &[],
+        reject: &["framework"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["search the web", "web search"],
+        also: &[],
+        search: "web search",
+        label: "Web search",
+        accept: &["web search", "search api"],
+        also_focus: &[],
+        reject: &["trading"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["slideshow", "presentation", "slide deck"],
+        also: &[],
+        search: "presentation slides",
+        label: "Slides",
+        accept: &["presentation", "powerpoint", "slides"],
+        also_focus: &[],
+        reject: &["trading"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["flowchart", "diagram"],
+        also: &[],
+        search: "diagram",
+        label: "Diagram",
+        accept: &["diagram"],
+        also_focus: &[],
+        reject: &["system design interview"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
         any: &["agent"],
         also: &[],
         search: "tool calling agent",
@@ -437,7 +651,7 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &[],
-        unless: &[],
+        unless: &["search the web", "web search"],
         security_only: false,
     },
     Hint {
@@ -689,6 +903,20 @@ fn normalize_goal(goal: &str) -> String {
         .join(" ")
 }
 
+/// Text that says what the tool does. The shelf category is left out so a
+/// broad filing such as "session extensions" cannot answer "Chrome extension".
+fn deliver_blob(tool: &Tool) -> String {
+    [
+        tool.name.as_str(),
+        tool.summary.as_str(),
+        tool.keywords.join(" ").as_str(),
+        tool.topics.join(" ").as_str(),
+        tool.outcomes.join(" ").as_str(),
+    ]
+    .join("\n")
+    .to_lowercase()
+}
+
 fn focus_blob(tool: &Tool) -> String {
     [
         tool.name.as_str(),
@@ -782,9 +1010,16 @@ fn subject_words(goal: &str) -> Vec<String> {
 
 fn set_aside(tool: &Tool) -> bool {
     let note = tool.note.as_deref().unwrap_or("").to_lowercase();
-    ["defunct", "unmaintained", "inactive", "archived", "deleted"]
-        .iter()
-        .any(|word| note.contains(word))
+    [
+        "defunct",
+        "unmaintained",
+        "inactive",
+        "archived",
+        "deleted",
+        "dormant",
+    ]
+    .iter()
+    .any(|word| note.contains(word))
 }
 
 fn word_in_focus(focus: &str, word: &str) -> bool {
@@ -1046,7 +1281,7 @@ fn suggested_additions(tools: &[Tool], securityish: bool) -> Vec<String> {
 fn outcome_nouns(goal: &str) -> Vec<String> {
     const VERBS: &[&str] = &[
         "build", "create", "develop", "make", "edit", "write", "scaffold", "design", "retouch",
-        "automate", "check", "turn", "organize",
+        "automate", "check", "turn", "organize", "generate",
     ];
     const BROAD: &[&str] = &[
         "application",
@@ -1063,7 +1298,7 @@ fn outcome_nouns(goal: &str) -> Vec<String> {
         "have", "they", "them", "then", "than", "some", "more", "only", "even", "each", "both",
         "same", "very", "well", "much", "many", "like", "want", "need", "help", "file", "tool",
     ];
-    const SHORT_KEEP: &[&str] = &["pdf", "png", "jpg", "jpeg", "gif", "svg", "llm"];
+    const SHORT_KEEP: &[&str] = &["pdf", "png", "jpg", "jpeg", "gif", "svg", "llm", "qr"];
     let mut words = distinctive_words(goal);
     for raw in goal.split_whitespace() {
         let word = raw
@@ -1148,6 +1383,20 @@ fn is_builder(tool: &Tool, focus: &str) -> bool {
 /// Drop hits that cannot deliver this part of the job. Returns the gap name
 /// to use when nothing is left.
 fn refine_hits(focus: &[String], hint: &Hint, goal: &str, hits: &mut Vec<ScoredHit>) -> String {
+    if hint.label == "Picture and video"
+        && goal_has(goal, &["video", "footage", "film"])
+        && !goal_has(goal, &["photo", "picture"])
+    {
+        hits.retain(|hit| {
+            let text = &focus[hit.index];
+            contains_phrase(text, "video")
+                && !contains_phrase(text, "image editor")
+                && !contains_phrase(text, "photo editing")
+        });
+        if hits.is_empty() {
+            return "Video editing".to_string();
+        }
+    }
     if hint.label == "Picture and video"
         && goal_has(goal, &["photo", "picture"])
         && !goal_has(goal, &["video", "face", "3d", "deepfake"])
@@ -1268,7 +1517,16 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
                 hits_on_role > 0 && hits_on_role * 2 >= pick_focus
             }
         });
-        let role_confidence = if hint.accept.is_empty() {
+        let subjects = subject_words(&goal_l);
+        let subject_hits = subjects
+            .iter()
+            .filter(|word| word_in_focus(&focus[top.index], word))
+            .count();
+        let role_confidence = if !subjects.is_empty() && subject_hits > 0 {
+            (subject_hits as f32 / subjects.len() as f32)
+                .max(0.6)
+                .min(1.0)
+        } else if hint.accept.is_empty() {
             let denom = strong_words(&distinctive_words(hint.search)).len().max(1) as f32;
             (pick_focus as f32 / denom).clamp(0.0, 1.0)
         } else {
@@ -1331,16 +1589,25 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
         {
             continue;
         }
-        let focus = focus_blob(tool);
+        let focus = deliver_blob(tool);
         if building && !is_builder(tool, &focus) {
             continue;
         }
+        let specific: Vec<&String> = nouns.iter().filter(|word| word.len() >= 6).collect();
+        let needed: Vec<&String> = if specific.is_empty() {
+            nouns.iter().collect()
+        } else {
+            specific
+        };
         let hits = if nouns.is_empty() {
             if word_hits(tool, &words) == 0 {
                 continue;
             }
             1
         } else {
+            if needed.iter().any(|word| !outcome_hit(&focus, word)) {
+                continue;
+            }
             let count = nouns
                 .iter()
                 .filter(|word| outcome_hit(&focus, word))
@@ -1743,8 +2010,16 @@ mod tests {
         assert_real(&instagram);
         let instagram_names = names_of(&instagram);
         assert!(
-            instagram.roles.iter().any(|role| role.pick == "instagrapi"),
-            "{instagram_names:?}"
+            instagram
+                .roles
+                .iter()
+                .any(|role| role.pick == "instagrapi" && role.confidence >= 0.6),
+            "{instagram_names:?} {:?}",
+            instagram
+                .roles
+                .iter()
+                .map(|role| (role.pick.as_str(), role.confidence))
+                .collect::<Vec<_>>()
         );
         assert!(
             !instagram_names
@@ -2126,6 +2401,283 @@ mod tests {
                     }),
                     "{:?} gaps={:?}",
                     names_of(&plan),
+                    plan.gaps
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn media_and_business_jobs_match_the_outcome() {
+        let tools = bundled_tools();
+        let cases = [
+            (
+                "edit a wedding video",
+                &["Blender", "FFmpeg", "Remotion"][..],
+                &["ImageMagick"][..],
+            ),
+            (
+                "cut together a wedding film",
+                &["Blender", "FFmpeg", "Remotion"][..],
+                &["ImageMagick"][..],
+            ),
+            (
+                "clone a voice for a video",
+                &["VoiceStudio"][..],
+                &["ImageMagick"][..],
+            ),
+            (
+                "make a voice clone for a youtube video",
+                &["VoiceStudio"][..],
+                &["ImageMagick"][..],
+            ),
+            (
+                "remove background from product photos",
+                &[][..],
+                &["ImageMagick"][..],
+            ),
+            (
+                "cut out the background of a product shot",
+                &[][..],
+                &["ImageMagick"][..],
+            ),
+            (
+                "upscale old photos",
+                &[][..],
+                &["ImageMagick", "Fooocus"][..],
+            ),
+            (
+                "enlarge and enhance an old photograph",
+                &[][..],
+                &["ImageMagick", "Fooocus"][..],
+            ),
+            (
+                "build a Chrome extension",
+                &[][..],
+                &["Craft Anything", "Cline", "harper"][..],
+            ),
+            (
+                "make a browser extension for chrome",
+                &[][..],
+                &["Craft Anything", "Cline", "harper"][..],
+            ),
+            (
+                "book clients online",
+                &["Cal.com"][..],
+                &["Book to Skill"][..],
+            ),
+            (
+                "let customers book a meeting online",
+                &["Cal.com"][..],
+                &["Book to Skill"][..],
+            ),
+            (
+                "color grade footage",
+                &["Blender"][..],
+                &["Instagirl WAN 2.2", "ImageMagick"][..],
+            ),
+            (
+                "grade the color of a film",
+                &["Blender"][..],
+                &["Instagirl WAN 2.2", "ImageMagick"][..],
+            ),
+            (
+                "animate a character",
+                &["Blender"][..],
+                &["Open LLM VTuber", "Cactus Compute"][..],
+            ),
+            (
+                "bring a character to life with animation",
+                &["Blender"][..],
+                &["Open LLM VTuber"][..],
+            ),
+            (
+                "make a 3D model from a photo",
+                &["TRELLIS.2"][..],
+                &["Cactus Compute"][..],
+            ),
+            (
+                "turn a photo into a 3d model",
+                &["TRELLIS.2"][..],
+                &["Cactus Compute"][..],
+            ),
+            (
+                "create a dashboard for sales data",
+                &["Tremor"][..],
+                &["OpenTerminal"][..],
+            ),
+            (
+                "sales dashboard with charts",
+                &["Tremor"][..],
+                &["OpenTerminal"][..],
+            ),
+            ("add payments to a website", &[][..], &[][..]),
+            ("take credit cards on my site", &[][..], &[][..]),
+            (
+                "track website analytics",
+                &["Plausible"][..],
+                &["Coolify", "Supabase"][..],
+            ),
+            (
+                "see how many people visit my site",
+                &["Plausible"][..],
+                &["Coolify"][..],
+            ),
+            (
+                "write blog posts with AI",
+                &["Marketing Skills for Claude Code"][..],
+                &["Book to Skill"][..],
+            ),
+            (
+                "draft a blog post",
+                &["Marketing Skills for Claude Code"][..],
+                &["Book to Skill"][..],
+            ),
+            ("build a Discord bot", &[][..], &["Craft Anything"][..]),
+            ("automate file backups", &[][..], &[][..]),
+        ];
+        for (goal, want, ban) in cases {
+            let plan = plan_stack(&tools, goal, None);
+            assert_real(&plan);
+            let names = names_of(&plan);
+            if want.is_empty() {
+                let must_gap = goal.contains("extension")
+                    || goal.contains("Discord")
+                    || goal.contains("backup")
+                    || goal.contains("background")
+                    || goal.contains("upscale")
+                    || goal.contains("old photo")
+                    || goal.contains("photograph");
+                if must_gap {
+                    assert!(names.is_empty(), "{goal}: {names:?} gaps={:?}", plan.gaps);
+                    assert!(!plan.gaps.is_empty(), "{goal}");
+                }
+                assert!(
+                    names.iter().all(|name| !ban.contains(&name.as_str())),
+                    "{goal}: {names:?} gaps={:?}",
+                    plan.gaps
+                );
+            } else {
+                assert!(
+                    plan.roles
+                        .iter()
+                        .any(|role| want.contains(&role.pick.as_str())),
+                    "{goal}: {names:?} gaps={:?}",
+                    plan.gaps
+                );
+                assert!(
+                    names.iter().all(|name| !ban.contains(&name.as_str())),
+                    "{goal} banned: {names:?}"
+                );
+            }
+        }
+        let pay = plan_stack(&tools, "add payments to a website", None);
+        assert!(
+            pay.gaps.iter().any(|gap| gap == "Payments"),
+            "{:?}",
+            pay.gaps
+        );
+        let up = plan_stack(&tools, "upscale old photos", None);
+        assert!(
+            up.gaps
+                .iter()
+                .any(|gap| gap.to_lowercase().contains("upscal")),
+            "{:?} {:?}",
+            names_of(&up),
+            up.gaps
+        );
+        let ig = plan_stack(&tools, "scrape Instagram posts", None);
+        let ig_role = ig
+            .roles
+            .iter()
+            .find(|role| role.pick == "instagrapi")
+            .unwrap();
+        assert!(ig_role.confidence >= 0.6, "{}", ig_role.confidence);
+    }
+
+    #[test]
+    fn twenty_five_more_agent_jobs() {
+        let tools = bundled_tools();
+        let goals = [
+            "trim a long video down to a short clip",
+            "add subtitles to a video",
+            "record a screencast of my app",
+            "generate background music",
+            "transcribe a meeting",
+            "build a landing page for a bakery",
+            "self host my web app",
+            "store vectors for a chatbot",
+            "draw a flowchart",
+            "make an icon set",
+            "resize images for the web",
+            "convert wav to mp3",
+            "watch a page for changes",
+            "search the web from an agent",
+            "run postgres locally",
+            "lint a react project",
+            "review a pull request",
+            "set up ci for a rust crate",
+            "make a slideshow",
+            "generate a qr code",
+            "ocr a scanned document",
+            "translate english to spanish",
+            "monitor server logs",
+            "build a rest api",
+            "deploy a docker container",
+            "make a meme",
+            "remove silence from a podcast",
+        ];
+        for goal in goals {
+            let plan = plan_stack(&tools, goal, None);
+            assert_real(&plan);
+            let names = names_of(&plan);
+            if goal.contains("video") || goal.contains("clip") {
+                assert!(
+                    !names.iter().any(|name| name == "ImageMagick"),
+                    "{goal}: {names:?}"
+                );
+            }
+            if goal == "store vectors for a chatbot" {
+                assert!(
+                    plan.roles.iter().any(|role| {
+                        role.pick == "Qdrant" || role.pick == "Chroma" || role.pick == "Pinecone"
+                    }),
+                    "{names:?}"
+                );
+                assert!(
+                    !names
+                        .iter()
+                        .any(|name| name == "Dify" || name == "LangChain"),
+                    "{names:?}"
+                );
+            }
+            if goal == "search the web from an agent" {
+                assert!(
+                    plan.roles.iter().any(|role| role.pick == "Firecrawl"),
+                    "{names:?}"
+                );
+                assert!(
+                    !names.iter().any(|name| name == "Cactus Compute"),
+                    "{names:?}"
+                );
+            }
+            if goal == "generate a qr code" {
+                assert!(
+                    !names.iter().any(|name| name == "lemo-opuscar"),
+                    "{names:?}"
+                );
+            }
+            if goal == "make a slideshow" {
+                assert!(
+                    names.iter().any(|name| name == "Presenton" || name == "ppt-master"),
+                    "{names:?} gaps={:?}",
+                    plan.gaps
+                );
+            }
+            if goal == "draw a flowchart" {
+                assert!(
+                    plan.roles.iter().any(|role| role.pick == "Diagram Design"),
+                    "{names:?} gaps={:?}",
                     plan.gaps
                 );
             }
