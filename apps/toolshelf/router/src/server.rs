@@ -13,7 +13,9 @@ use rmcp::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use shelf_core::{cost_filter_active, cost_match, fused_ranked, plan_stack, route_order, Tool};
+use shelf_core::{
+    cost_filter_active, cost_match, fused_ranked, mentions_query, plan_stack, route_order, Tool,
+};
 use std::sync::Arc;
 
 const INSTRUCTIONS: &str = "Tool Shelf is Tyler's index of tools, skills, models, and MCP servers. \
@@ -158,6 +160,28 @@ fn scoped<'a>(tools: &'a [Tool], cost: Option<&str>) -> std::borrow::Cow<'a, [To
     )
 }
 
+fn unknown_cost(tools: &[Tool], query: &str, cost: Option<&str>) -> Vec<Value> {
+    let filter = cost.unwrap_or("").trim();
+    if !cost_filter_active(filter) || filter.eq_ignore_ascii_case("unknown") {
+        return Vec::new();
+    }
+    tools
+        .iter()
+        .filter(|tool| {
+            tool.cost.eq_ignore_ascii_case("unknown") && mentions_query(tool, query)
+        })
+        .take(8)
+        .map(|tool| {
+            json!({
+                "name": tool.name,
+                "summary": tool.summary,
+                "cost": tool.cost,
+                "cost_note": tool.cost_note,
+            })
+        })
+        .collect()
+}
+
 fn cost_pair(tools: &[Tool], name: &str) -> (String, String) {
     match find(tools, name) {
         Some(tool) => (tool.cost.clone(), tool.cost_note.clone()),
@@ -182,7 +206,7 @@ impl Shelf {
     }
 
     #[tool(
-        description = "Start here for any new build or job: a website, a desktop app, a red team, a scraper, a video, a trading bot, a skill, or anything else. Breaks the goal into roles and returns a stack made only from tools already on the shelf. Call this before route_tool when the person is starting work, not asking for one tool. Optional cost filters the shelf first, for example cost free."
+        description = "Start here for any new build or job: a website, a desktop app, a red team, a scraper, a video, a trading bot, a skill, or anything else. Breaks the goal into roles and returns a stack made only from tools already on the shelf. Call this before route_tool when the person is starting work, not asking for one tool. Optional cost filters the shelf first. cost free means usable at no cost, including a free plan or free self-hosting. cost free_only is the strict free tag. A filtered role is a tool that still does that job, or a gap. Tools whose cost is unknown and that fit the goal are listed separately and are not dropped silently."
     )]
     fn plan_stack(
         &self,
@@ -224,11 +248,12 @@ impl Shelf {
             "roles": roles,
             "gaps": plan.gaps,
             "suggested_additions": plan.suggested_additions,
+            "unknown_cost": unknown_cost(&self.tools, &args.goal, args.cost.as_deref()),
         }))
     }
 
     #[tool(
-        description = "Pick the best single tool on the shelf for one query. Uses the same meaning search as the Tool Shelf app. Returns ranked picks with why, confidence, how to use it, whether it is on this PC, and alternatives. If the pick is an MCP server, the result includes how to connect it. Call plan_stack instead when the person is starting a whole project or job. Optional cost filters the shelf first, for example cost free."
+        description = "Pick the best single tool on the shelf for one query. Uses the same meaning search as the Tool Shelf app. Returns ranked picks with why, confidence, how to use it, whether it is on this PC, and alternatives. If the pick is an MCP server, the result includes how to connect it. Call plan_stack instead when the person is starting a whole project or job. Optional cost filters the shelf first. cost free means usable at no cost, including freemium. cost free_only is the strict free tag. A filtered query with no relevant match returns no picks. Unknown-cost matches are listed separately."
     )]
     fn route_tool(
         &self,
@@ -246,7 +271,20 @@ impl Shelf {
             query.push_str(extra);
         }
         let ranked = fused_ranked(&tools, &query);
-        let order = route_order(&tools, &query);
+        let mut order = route_order(&tools, &query);
+        let filter = args.cost.as_deref().unwrap_or("").trim();
+        if cost_filter_active(filter) {
+            order.retain(|index| mentions_query(&tools[*index], &query));
+        }
+        let unknown = unknown_cost(&self.tools, &query, args.cost.as_deref());
+        if order.is_empty() {
+            return text_result(json!({
+                "query": args.query,
+                "picks": [],
+                "note": "No tool with that cost matches this query.",
+                "unknown_cost": unknown,
+            }));
+        }
         let top_k = args.top_k.unwrap_or(5).clamp(1, 12) as usize;
         let best = ranked.first().map(|row| row.score).unwrap_or(1.0);
         let picks: Vec<Value> = order
@@ -269,11 +307,15 @@ impl Shelf {
                 )
             })
             .collect();
-        text_result(json!({ "query": args.query, "picks": picks }))
+        text_result(json!({
+            "query": args.query,
+            "picks": picks,
+            "unknown_cost": unknown,
+        }))
     }
 
     #[tool(
-        description = "Search the shelf by words and meaning. Optional topic id filters the list, for example 3d, money, safety, testing, or models. Optional cost filters by free, freemium, paid, or unknown."
+        description = "Search the shelf by words and meaning. Optional topic id filters the list, for example 3d, money, safety, testing, or models. Optional cost: free means usable at no cost, including a free plan or free self-hosting. free_only is the strict free tag. freemium, paid, and unknown match that tag. A filtered query with no relevant match returns no tools. Unknown-cost matches are listed separately."
     )]
     fn search_tools(
         &self,
@@ -283,6 +325,7 @@ impl Shelf {
         let ranked = fused_ranked(&tools, &args.query);
         let top_k = args.top_k.unwrap_or(8).clamp(1, 20) as usize;
         let topic = args.topic.unwrap_or_default();
+        let filter = args.cost.as_deref().unwrap_or("").trim();
         let names: Vec<Value> = ranked
             .iter()
             .filter(|row| {
@@ -292,6 +335,7 @@ impl Shelf {
                         .iter()
                         .any(|item| item == &topic)
             })
+            .filter(|row| !cost_filter_active(filter) || mentions_query(&tools[row.index], &args.query))
             .take(top_k)
             .map(|row| {
                 json!({
@@ -304,7 +348,16 @@ impl Shelf {
                 })
             })
             .collect();
-        text_result(json!({ "query": args.query, "tools": names }))
+        let empty = names.is_empty();
+        let mut payload = json!({
+            "query": args.query,
+            "tools": names,
+            "unknown_cost": unknown_cost(&self.tools, &args.query, args.cost.as_deref()),
+        });
+        if empty && cost_filter_active(filter) {
+            payload["note"] = json!("No tool with that cost matches this query.");
+        }
+        text_result(payload)
     }
 
     #[tool(description = "Read one shelf entry by its exact name.")]
@@ -527,12 +580,16 @@ mod tests {
         assert_eq!(ignored.len(), tools.len());
         let free = scoped(&tools, Some("free"));
         assert!(free.len() < tools.len());
-        assert!(free.iter().all(|tool| tool.cost == "free"));
+        assert!(free.iter().all(|tool| tool.cost == "free" || tool.cost == "freemium"));
+        assert!(free.iter().any(|tool| tool.cost == "freemium"));
+        let strict = scoped(&tools, Some("free_only"));
+        assert!(strict.iter().all(|tool| tool.cost == "free"));
+        assert!(strict.len() < free.len());
         let paid = scoped(&tools, Some("paid"));
         assert!(paid.iter().all(|tool| tool.cost == "paid"));
         assert!(paid.iter().any(|tool| tool.name == "Keepa MCP"));
         assert!(!free.iter().any(|tool| tool.name == "Keepa MCP"));
         let ranked = fused_ranked(&free, "Keepa");
-        assert!(ranked.iter().all(|row| free[row.index].cost == "free"));
+        assert!(ranked.iter().all(|row| cost_match(&free[row.index], "free")));
     }
 }

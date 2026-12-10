@@ -1,4 +1,4 @@
-use crate::{fused_ranked, Tool};
+use crate::{fused_ranked, mentions_query, Tool};
 
 /// A role in a stack or toolkit. Every pick is a tool already on the shelf.
 #[derive(Clone, Debug)]
@@ -213,7 +213,7 @@ const HINTS: &[Hint] = &[
         also: &[],
         search: "website design",
         label: "Website design",
-        accept: &[],
+        accept: &["website design", "website builder"],
         also_focus: &[],
         reject: &["phishing", "face swap", "deepfake"],
         unless: &[
@@ -233,9 +233,9 @@ const HINTS: &[Hint] = &[
         also: &[],
         search: "deploy hosting",
         label: "Website hosting",
-        accept: &[],
+        accept: &["paas", "deploy applications", "deploy apps"],
         also_focus: &[],
-        reject: &["phishing"],
+        reject: &["phishing", "notion", "kanban"],
         unless: &[
             "scrape",
             "scraper",
@@ -251,9 +251,15 @@ const HINTS: &[Hint] = &[
         also: &[],
         search: "website database and auth",
         label: "Website backend",
-        accept: &[],
+        accept: &["backend as a service", "app backend", "postgres"],
         also_focus: &[],
-        reject: &["password manager", "credential vault", "spyware"],
+        reject: &[
+            "password manager",
+            "credential vault",
+            "spyware",
+            "sql injection",
+            "database takeover",
+        ],
         unless: &[
             "scrape",
             "scraper",
@@ -434,6 +440,28 @@ const HINTS: &[Hint] = &[
         also_focus: &[],
         reject: &["trading dashboard", "stock screener", "options chain"],
         unless: &["trading", "stock", "crypto"],
+        security_only: false,
+    },
+    Hint {
+        any: &["discord"],
+        also: &[],
+        search: "discord bot",
+        label: "Discord bot",
+        accept: &["discord bot", "discord.js", "discord"],
+        also_focus: &[],
+        reject: &["instagram"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["backup", "back up", "backups", "file backup"],
+        also: &[],
+        search: "file backup",
+        label: "File backup",
+        accept: &["file backup", "backup program"],
+        also_focus: &[],
+        reject: &["powerpoint", "presentation", "slides"],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -1775,27 +1803,50 @@ pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
         return order;
     }
     let goal = normalize_goal(query);
-    if distinctive_words(&goal).len() < 2 {
+    let mut plan_picks: Vec<usize> = Vec::new();
+    if distinctive_words(&goal).len() >= 2 {
+        let plan = plan_stack(tools, query, None);
+        let mut front: Vec<(i32, usize)> = Vec::new();
+        for role in &plan.roles {
+            if let Some(index) = tools.iter().position(|tool| tool.name == role.pick) {
+                if front.iter().any(|(_, seen)| *seen == index) {
+                    continue;
+                }
+                front.push((query_fit(&focus_blob(&tools[index]), query), index));
+            }
+        }
+        front.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        plan_picks = front.into_iter().map(|(_, index)| index).collect();
+        order.retain(|index| !plan_picks.contains(index));
+        let mut merged = plan_picks.clone();
+        merged.append(&mut order);
+        order = merged;
+    }
+    keep_relevant(tools, query, order, &plan_picks)
+}
+
+/// Plan picks stay. Everything else has to share a real query word.
+/// When nothing on the list shares a word, the meaning order is kept.
+fn keep_relevant(tools: &[Tool], query: &str, order: Vec<usize>, plan_picks: &[usize]) -> Vec<usize> {
+    let any_mention = tools.iter().any(|tool| mentions_query(tool, query));
+    if !any_mention {
         return order;
     }
-    let plan = plan_stack(tools, query, None);
-    let mut front: Vec<(i32, usize)> = Vec::new();
-    for role in &plan.roles {
-        if let Some(index) = tools.iter().position(|tool| tool.name == role.pick) {
-            if front.iter().any(|(_, seen)| *seen == index) {
-                continue;
-            }
-            front.push((query_fit(&focus_blob(&tools[index]), query), index));
+    let mut kept = Vec::new();
+    for index in plan_picks {
+        if !kept.contains(index) {
+            kept.push(*index);
         }
     }
-    if front.is_empty() {
-        return order;
+    for index in &order {
+        if kept.contains(index) {
+            continue;
+        }
+        if mentions_query(&tools[*index], query) {
+            kept.push(*index);
+        }
     }
-    front.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-    let mut front: Vec<usize> = front.into_iter().map(|(_, index)| index).collect();
-    order.retain(|index| !front.contains(index));
-    front.append(&mut order);
-    front
+    if kept.is_empty() { order } else { kept }
 }
 
 fn query_fit(focus: &str, query: &str) -> i32 {
@@ -2613,8 +2664,8 @@ mod tests {
                 &["Tremor"][..],
                 &["OpenTerminal"][..],
             ),
-            ("add payments to a website", &[][..], &[][..]),
-            ("take credit cards on my site", &[][..], &[][..]),
+            ("add payments to a website", &["Stripe"][..], &["LlamaIndex"][..]),
+            ("take credit cards on my site", &["Stripe"][..], &[][..]),
             (
                 "track website analytics",
                 &["Plausible"][..],
@@ -2635,8 +2686,8 @@ mod tests {
                 &["Marketing Skills for Claude Code"][..],
                 &["Book to Skill"][..],
             ),
-            ("build a Discord bot", &[][..], &["Craft Anything"][..]),
-            ("automate file backups", &[][..], &[][..]),
+            ("build a Discord bot", &["discord.js"][..], &["Craft Anything"][..]),
+            ("automate file backups", &["restic"][..], &["ppt-master", "Presenton"][..]),
             (
                 "generate AI images",
                 &[
@@ -2691,24 +2742,20 @@ mod tests {
             ),
             (
                 "detect faces in photos",
-                &[][..],
+                &["OpenCV"][..],
                 &["ImageMagick", "FaceFusion"][..],
             ),
-            ("find faces in a picture", &[][..], &["ImageMagick"][..]),
+            (
+                "find faces in a picture",
+                &["OpenCV"][..],
+                &["ImageMagick"][..],
+            ),
         ];
         for (goal, want, ban) in cases {
             let plan = plan_stack(&tools, goal, None);
             assert_real(&plan);
             let names = names_of(&plan);
             if want.is_empty() {
-                let must_gap = goal.contains("Discord")
-                    || goal.contains("backup")
-                    || goal.contains("detect faces")
-                    || goal.contains("find faces");
-                if must_gap {
-                    assert!(names.is_empty(), "{goal}: {names:?} gaps={:?}", plan.gaps);
-                    assert!(!plan.gaps.is_empty(), "{goal}");
-                }
                 assert!(
                     names.iter().all(|name| !ban.contains(&name.as_str())),
                     "{goal}: {names:?} gaps={:?}",
@@ -2730,9 +2777,23 @@ mod tests {
         }
         let pay = plan_stack(&tools, "add payments to a website", None);
         assert!(
-            pay.gaps.iter().any(|gap| gap == "Payments"),
+            pay.roles
+                .iter()
+                .any(|role| role.role == "Payments" && role.pick == "Stripe"),
             "{:?}",
-            pay.gaps
+            pay.roles
+        );
+        assert!(!pay.gaps.iter().any(|gap| gap == "Payments"), "{:?}", pay.gaps);
+        let files = plan_stack(&tools, "back up my files", None);
+        assert!(
+            files.roles.iter().any(|role| role.pick == "restic"),
+            "{:?}",
+            files.roles
+        );
+        assert!(
+            !files.roles.iter().any(|role| role.pick == "ppt-master"),
+            "{:?}",
+            files.roles
         );
         let ig = plan_stack(&tools, "scrape Instagram posts", None);
         let ig_role = ig
@@ -2832,5 +2893,81 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn free_filter_keeps_a_real_fit_or_a_gap() {
+        let tools = bundled_tools();
+        let usable: Vec<_> = tools
+            .iter()
+            .filter(|tool| crate::cost_match(tool, "free"))
+            .cloned()
+            .collect();
+        for goal in [
+            "build a website with 3D",
+            "design a landing page",
+            "AI chatbot for a small business website",
+        ] {
+            let plan = plan_stack(&usable, goal, None);
+            let names = names_of(&plan);
+            assert!(
+                !names.iter().any(|name| name == "AppFlowy" || name == "sqlmap"),
+                "{goal}: {names:?} gaps={:?}",
+                plan.gaps
+            );
+        }
+        let site = plan_stack(&usable, "build a website with 3D", None);
+        let site_names = names_of(&site);
+        assert!(site_names.iter().any(|name| name == "Coolify"), "{site:?}");
+        assert!(site_names.iter().any(|name| name == "Supabase"), "{site:?}");
+        let bot = plan_stack(&usable, "AI chatbot for a small business website", None);
+        assert!(
+            names_of(&bot).iter().any(|name| name == "Dify"),
+            "{bot:?}"
+        );
+        let strict: Vec<_> = tools
+            .iter()
+            .filter(|tool| crate::cost_match(tool, "free_only"))
+            .cloned()
+            .collect();
+        let strict_site = plan_stack(&strict, "build a website with 3D", None);
+        let strict_names = names_of(&strict_site);
+        assert!(
+            !strict_names
+                .iter()
+                .any(|name| name == "AppFlowy" || name == "sqlmap"),
+            "{strict_site:?}"
+        );
+        let order = route_order(&tools, "design tool");
+        let top: Vec<_> = order
+            .iter()
+            .take(5)
+            .map(|index| tools[*index].name.as_str())
+            .collect();
+        assert!(
+            !top.iter()
+                .any(|name| *name == "BlueTeam-Tools" || *name == "RedTeam-Tools"),
+            "{top:?}"
+        );
+        assert!(
+            top.iter().any(|name| {
+                *name == "Figma" || *name == "Google Stitch" || *name == "Inkscape"
+            }),
+            "{top:?}"
+        );
+        let paid: Vec<_> = tools
+            .iter()
+            .filter(|tool| crate::cost_match(tool, "paid"))
+            .cloned()
+            .collect();
+        assert!(
+            paid.iter()
+                .all(|tool| !crate::mentions_query(tool, "design tool")),
+            "a paid tool mentions design: {:?}",
+            paid.iter()
+                .filter(|tool| crate::mentions_query(tool, "design tool"))
+                .map(|tool| tool.name.as_str())
+                .collect::<Vec<_>>()
+        );
     }
 }

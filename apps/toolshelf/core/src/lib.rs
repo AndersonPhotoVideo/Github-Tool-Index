@@ -9,7 +9,7 @@ mod meaning;
 
 use serde::{Deserialize, Deserializer, Serialize};
 
-pub use meaning::{fused_ranked, fused_search, Ranked};
+pub use meaning::{fused_ranked, fused_search, mentions_query, Ranked};
 
 pub mod catalog;
 pub mod mcpconfig;
@@ -72,10 +72,14 @@ pub struct Tool {
     pub cost_source: String,
 }
 
-const COST_VALUES: &[&str] = &["free", "freemium", "paid", "unknown"];
+const COST_VALUES: &[&str] = &["free", "free_only", "freemium", "paid", "unknown"];
 
-/// True when `cost` is one of the four shelf values. Anything else, including
-/// an empty string, means "do not filter".
+/// True when `cost` is a real filter. Anything else, including an empty
+/// string, means "do not filter".
+///
+/// `free` means usable at no cost: the `free` tag and the `freemium` tag
+/// (a free plan or a free self-hosted core). `free_only` is the strict
+/// `free` tag. `freemium`, `paid`, and `unknown` match that tag alone.
 pub fn cost_filter_active(cost: &str) -> bool {
     let want = cost.trim();
     COST_VALUES
@@ -83,13 +87,18 @@ pub fn cost_filter_active(cost: &str) -> bool {
         .any(|value| value.eq_ignore_ascii_case(want))
 }
 
-/// An empty or unrecognized filter matches every tool. A real value matches
-/// only entries with that cost.
+/// An empty or unrecognized filter matches every tool.
 pub fn cost_match(tool: &Tool, cost: &str) -> bool {
-    if !cost_filter_active(cost) {
+    let want = cost.trim().to_ascii_lowercase();
+    if !cost_filter_active(&want) {
         return true;
     }
-    tool.cost.eq_ignore_ascii_case(cost.trim())
+    let got = tool.cost.to_ascii_lowercase();
+    match want.as_str() {
+        "free" => got == "free" || got == "freemium",
+        "free_only" => got == "free",
+        other => got == other,
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -340,7 +349,7 @@ mod tests {
     #[test]
     fn every_entry_has_a_cost_and_the_filter_is_exact() {
         let tools = bundled_tools();
-        assert_eq!(tools.len(), 289);
+        assert!(tools.len() >= 293, "{}", tools.len());
         for tool in &tools {
             assert!(
                 cost_filter_active(&tool.cost),

@@ -20,24 +20,31 @@ for (const entry of entries) {
   assert.ok(entry.cost_note, `${entry.name} cost note`);
   assert.ok(String(entry.cost_source).startsWith("http"), `${entry.name} cost source`);
 }
-for (const cost of ["free", "freemium", "paid", "unknown"]) {
+for (const cost of ["freemium", "paid", "unknown", "free_only"]) {
   const matched = filterEntries(entries, { cost });
   assert.ok(matched.length > 0, cost);
-  assert.ok(matched.every((entry) => entry.cost === cost), cost);
+  const expectTag = cost === "free_only" ? "free" : cost;
+  assert.ok(matched.every((entry) => entry.cost === expectTag), cost);
 }
+const usable = filterEntries(entries, { cost: "free" });
+assert.ok(usable.length > filterEntries(entries, { cost: "free_only" }).length);
+assert.ok(usable.every((entry) => entry.cost === "free" || entry.cost === "freemium"));
 assert.equal(filterEntries(entries, { cost: "" }).length, entries.length);
 assert.equal(filterEntries(entries, { cost: "nope" }).length, entries.length, "an unknown filter does not change the list");
-const free3d = filterEntries(entries, { cats: ["3d"], cost: "free" });
+const free3d = filterEntries(entries, { cats: ["3d"], cost: "free_only" });
 assert.ok(free3d.every((entry) => entry.cost === "free" && entry.topics.includes("3d")));
 
 const appSrc = readFileSync(new URL("../apps/toolshelf/ui/app.js", import.meta.url), "utf8");
-const start = appSrc.indexOf("function filterEntries");
+const start = appSrc.indexOf("function entryMatchesCost");
 const end = appSrc.indexOf("function countTopic");
 const appFilter = new Function(
   `${appSrc.slice(appSrc.indexOf("const COST_FILTERS"), appSrc.indexOf("const COST_CHIPS"))}\n${appSrc.slice(start, end)}\nreturn filterEntries;`
 )();
 const appFree = appFilter(entries, [], "", "free");
-assert.ok(appFree.length > 0 && appFree.every((entry) => entry.cost === "free"));
+assert.ok(appFree.length > 0 && appFree.every((entry) => entry.cost === "free" || entry.cost === "freemium"));
+const appStrict = appFilter(entries, [], "", "free_only");
+assert.ok(appStrict.every((entry) => entry.cost === "free"));
+assert.ok(appStrict.length < appFree.length);
 assert.equal(appFilter(entries, [], "", "").length, entries.length);
 assert.equal(appFilter(entries, [], "", "nope").length, entries.length);
 

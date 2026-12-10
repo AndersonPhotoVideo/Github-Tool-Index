@@ -10,7 +10,7 @@ const VECTORS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/tool_vectors.bi
 
 const STOP: &[&str] = &[
     "a", "an", "the", "my", "to", "of", "in", "on", "for", "with", "and", "or", "into", "your",
-    "me", "it", "from", "that", "this", "want", "make",
+    "me", "it", "from", "that", "this", "want", "make", "tool", "tools",
 ];
 
 #[derive(Clone)]
@@ -155,6 +155,13 @@ fn domain_boost(tool: &Tool, query: &str) -> f32 {
         boost += 0.02;
     }
     boost
+}
+
+/// True when the query's own words appear on the tool. Filler words such as
+/// "tool" do not count, so "design tool" does not match every name that
+/// contains "Tools".
+pub fn mentions_query(tool: &Tool, query: &str) -> bool {
+    keyword_score(tool, &query.trim().to_lowercase()) > 0
 }
 
 fn keyword_score(tool: &Tool, query: &str) -> i32 {

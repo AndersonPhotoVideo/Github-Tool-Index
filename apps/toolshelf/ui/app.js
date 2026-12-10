@@ -37,8 +37,8 @@ const KIND_LABEL = { skill: "Skill", tool: "Tool", app: "App", model: "Model", m
 const KIND_FACE = { skill: "Skill", tool: "Tool", app: "App", model: "AI model", mcp: "Add-on (MCP)", library: "Library" };
 
 const state = { tools: [], cat: "", q: "", cost: "", shut: new Set(), allShut: false, active: "", meaning: null };
-const COST_FILTERS = new Set(["free", "freemium", "paid", "unknown"]);
-const COST_CHIPS = [["", "All"], ["free", "Free"], ["freemium", "Freemium"], ["paid", "Paid"]];
+const COST_FILTERS = new Set(["free", "free_only", "freemium", "paid", "unknown"]);
+const COST_CHIPS = [["", "All"], ["free", "Free"], ["free_only", "Free only"], ["freemium", "Freemium"], ["paid", "Paid"], ["unknown", "Unknown"]];
 let jumpTo = "";
 let ownHash = "";
 
@@ -71,12 +71,19 @@ function effect(kind) {
   if (kind === "mcp") return "Adds a power";
   return "Idle until used";
 }
+function entryMatchesCost(entry, cost) {
+  const want = String(cost || "").trim().toLowerCase();
+  if (!COST_FILTERS.has(want)) return true;
+  const tag = String(entry.cost || "").toLowerCase();
+  if (want === "free") return tag === "free" || tag === "freemium";
+  if (want === "free_only") return tag === "free";
+  return tag === want;
+}
 function filterEntries(entries, cats, q, cost) {
   const selected = cats.filter(Boolean);
   const query = (q || "").trim().toLowerCase();
-  const want = String(cost || "").trim().toLowerCase();
   return entries.filter((entry) => {
-    if (COST_FILTERS.has(want) && String(entry.cost || "").toLowerCase() !== want) return false;
+    if (!entryMatchesCost(entry, cost)) return false;
     if (selected.length && !(entry.topics || []).some((topic) => selected.includes(topic))) return false;
     if (!query) return true;
     const keywords = Array.isArray(entry.keywords) ? entry.keywords.join(" ") : "";
@@ -95,7 +102,7 @@ function visible() {
     const byName = new Map(state.tools.map((tool) => [tool.name, tool]));
     let rows = state.meaning.map((name) => byName.get(name)).filter(Boolean);
     if (state.cat) rows = rows.filter((tool) => (tool.topics || []).includes(state.cat));
-    if (state.cost) rows = rows.filter((tool) => String(tool.cost || "").toLowerCase() === state.cost);
+    if (state.cost) rows = rows.filter((tool) => entryMatchesCost(tool, state.cost));
     return rows.slice(0, 12);
   }
   return filterEntries(state.tools, state.cat ? [state.cat] : [], state.q, state.cost);
@@ -170,7 +177,7 @@ function readUrl() {
   const cat = params.get("cat") || "";
   state.cat = CATS.some((item) => item[0] === cat) ? cat : "";
   const cost = (params.get("cost") || "").toLowerCase();
-  state.cost = COST_FILTERS.has(cost) && cost !== "unknown" ? cost : "";
+  state.cost = COST_FILTERS.has(cost) ? cost : "";
   state.q = params.get("q") || "";
   const input = document.getElementById("q");
   if (input && input.value !== state.q) input.value = state.q;
@@ -311,8 +318,9 @@ function render() {
   }
   for (const [id, label] of COST_CHIPS) {
     const on = state.cost === id;
-    const count = id ? state.tools.filter((tool) => String(tool.cost || "").toLowerCase() === id).length : state.tools.length;
-    const button = el(`<button type="button" class="chip${on ? " is-on" : ""}" aria-pressed="${on ? "true" : "false"}"><span class="cl">${label}</span><span class="cn num">${count}</span></button>`);
+    const count = id ? state.tools.filter((tool) => entryMatchesCost(tool, id)).length : state.tools.length;
+    const title = id === "free" ? ` title="Usable at no cost, including a free plan or free self-hosting"` : "";
+    const button = el(`<button type="button" class="chip${on ? " is-on" : ""}"${title} aria-pressed="${on ? "true" : "false"}"><span class="cl">${label}</span><span class="cn num">${count}</span></button>`);
     button.addEventListener("click", () => {
       state.cost = id;
       writeUrl();

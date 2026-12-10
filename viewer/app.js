@@ -102,7 +102,7 @@ function readUrl() {
     .filter((id) => known.has(id));
   state.q = params.get("q") || "";
   const cost = (params.get("cost") || "").toLowerCase();
-  state.cost = ["free", "freemium", "paid"].includes(cost) ? cost : "";
+  state.cost = ["free", "free_only", "freemium", "paid", "unknown"].includes(cost) ? cost : "";
   state.allShut = params.get("folded") === "1";
   searchEl.value = state.q;
 }

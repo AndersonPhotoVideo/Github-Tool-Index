@@ -41,8 +41,15 @@ unchanged. A consumer that only knows the old fields can ignore the new ones.
 `free` means you can use it at no cost. That includes open-source licenses and free desktop apps.
 `freemium` means there is a free tier or a free self-hosted core, and also a paid hosted plan or paid extras.
 `paid` means you have to pay before you can use it.
-`unknown` is only for an entry whose license and pricing page could not be read.
-The value is taken from the repo license or the official pricing page, not from the name.
+`unknown` is only for an entry whose price cannot be read from a public page. A missing software license is about reuse rights, not about the price. A public page anyone can read at no charge is `free`.
+
+The stored tag is one of those four. A search filter uses the same words, plus one extra:
+
+- `cost=free` means usable at no cost. That includes the `free` tag and the `freemium` tag, because a free plan or free self-hosting can be used without paying. Each result still carries its own tag, so you can see which is which.
+- `cost=free_only` is the strict `free` tag.
+- `cost=freemium`, `cost=paid`, and `cost=unknown` match that tag alone.
+
+A filtered search that shares no words with a tool returns no picks. It does not return an unrelated tool that merely has the tag. Tools tagged `unknown` that do match the query are listed beside the result, not dropped without a word.
 
 `mcp` is a connector (a Model Context Protocol server). The page says
 "Connector" so the screen stays in plain words. The file keeps `mcp` because
