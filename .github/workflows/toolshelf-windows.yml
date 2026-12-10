@@ -20,7 +20,7 @@ jobs:
       - name: Check the recorded filter cases
         run: cargo test -p shelf-core --manifest-path apps/toolshelf/Cargo.toml
       - name: Check the router
-        run: cargo test -p toolshelf-router --manifest-path apps/toolshelf/Cargo.toml --test roundtrip -- --nocapture
+        run: cargo test -p toolshelf-router --manifest-path apps/toolshelf/Cargo.toml -- --nocapture
       - name: Build the portable exe
         run: cargo build --release --manifest-path apps/toolshelf/Cargo.toml -p toolshelf -p toolshelf-router
       - name: Click a shelf and Back in WebView2

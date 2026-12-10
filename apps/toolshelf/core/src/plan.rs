@@ -329,6 +329,12 @@ const HINTS: &[Hint] = &[
             "color grading",
             "grade the color",
             "old photo",
+            "detect face",
+            "faces in",
+            "face detection",
+            "generate",
+            "ai image",
+            "ai picture",
             "3d",
         ],
         security_only: false,
@@ -600,6 +606,61 @@ const HINTS: &[Hint] = &[
         security_only: false,
     },
     Hint {
+        any: &[
+            "ai image",
+            "ai images",
+            "ai picture",
+            "generate images",
+            "text to image",
+        ],
+        also: &[],
+        search: "ai image generation",
+        label: "Image generation",
+        accept: &["image generation", "text to image", "generative model"],
+        also_focus: &[],
+        reject: &[
+            "image editor",
+            "photo editing",
+            "batch photo",
+            "xiaohongshu",
+        ],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["vectorize", "vector art", "into vectors", "into an svg"],
+        also: &[],
+        search: "vectorize a logo",
+        label: "Vector art",
+        accept: &["vector editor", "svg", "logo"],
+        also_focus: &[],
+        reject: &["vector database", "vector store", "embedding"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["newsletter", "email newsletter", "mailing list"],
+        also: &[],
+        search: "email newsletter",
+        label: "Newsletter",
+        accept: &["newsletter", "mailing list"],
+        also_focus: &[],
+        reject: &["email client", "inbox"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["detect face", "face detection", "faces in", "find faces"],
+        also: &[],
+        search: "face detection",
+        label: "Face detection",
+        accept: &["face detection", "face detector", "detect faces"],
+        also_focus: &[],
+        reject: &["face swap", "image editor"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
         any: &["vector", "embedding", "embeddings"],
         also: &[],
         search: "vector database",
@@ -804,7 +865,18 @@ fn confidence(score: f32, best: f32) -> f32 {
 }
 
 fn goal_has(goal: &str, words: &[&str]) -> bool {
-    words.iter().any(|word| goal.contains(word))
+    words.iter().any(|word| {
+        if word.contains(' ') || word.contains('-') {
+            goal.contains(word)
+        } else {
+            goal.split(|c: char| !c.is_alphanumeric()).any(|token| {
+                token == *word
+                    || token.strip_prefix(word).is_some_and(|rest| {
+                        matches!(rest, "s" | "es" | "ing" | "ed" | "er" | "ers")
+                    })
+            })
+        }
+    })
 }
 
 fn haystack(tool: &Tool) -> String {
@@ -987,6 +1059,11 @@ const NOT_SUBJECT: &[&str] = &[
     "make",
     "automate",
     "scrape",
+    "convert",
+    "format",
+    "formats",
+    "change",
+    "resize",
     "social",
     "media",
     "transcribe",
@@ -1384,6 +1461,25 @@ fn is_builder(tool: &Tool, focus: &str) -> bool {
 /// to use when nothing is left.
 fn refine_hits(focus: &[String], hint: &Hint, goal: &str, hits: &mut Vec<ScoredHit>) -> String {
     if hint.label == "Picture and video"
+        && (goal_has(goal, &["convert", "format", "mp4", "mov"]))
+        && goal_has(goal, &["video", "footage", "film"])
+    {
+        let mut converters = Vec::new();
+        for (index, text) in focus.iter().enumerate() {
+            if contains_phrase(text, "video conversion") || contains_phrase(text, "transcoding") {
+                converters.push(ScoredHit {
+                    index,
+                    score: 20,
+                    rank: 0,
+                });
+            }
+        }
+        if !converters.is_empty() {
+            *hits = converters;
+            return hint.label.to_string();
+        }
+    }
+    if hint.label == "Picture and video"
         && goal_has(goal, &["video", "footage", "film"])
         && !goal_has(goal, &["photo", "picture"])
     {
@@ -1482,6 +1578,12 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
                 if word_in_focus(text, word) {
                     hit.score += 2;
                 }
+            }
+            if goal_has(&goal_l, &["convert", "format", "mp4", "mov"])
+                && (contains_phrase(text, "video conversion")
+                    || contains_phrase(text, "transcoding"))
+            {
+                hit.score += 8;
             }
         }
         hits.sort_by(|a, b| {
@@ -2433,32 +2535,32 @@ mod tests {
             ),
             (
                 "remove background from product photos",
-                &[][..],
+                &["rembg"][..],
                 &["ImageMagick"][..],
             ),
             (
                 "cut out the background of a product shot",
-                &[][..],
+                &["rembg"][..],
                 &["ImageMagick"][..],
             ),
             (
                 "upscale old photos",
-                &[][..],
+                &["Real-ESRGAN"][..],
                 &["ImageMagick", "Fooocus"][..],
             ),
             (
                 "enlarge and enhance an old photograph",
-                &[][..],
+                &["Real-ESRGAN"][..],
                 &["ImageMagick", "Fooocus"][..],
             ),
             (
                 "build a Chrome extension",
-                &[][..],
+                &["WXT"][..],
                 &["Craft Anything", "Cline", "harper"][..],
             ),
             (
                 "make a browser extension for chrome",
-                &[][..],
+                &["WXT"][..],
                 &["Craft Anything", "Cline", "harper"][..],
             ),
             (
@@ -2535,19 +2637,74 @@ mod tests {
             ),
             ("build a Discord bot", &[][..], &["Craft Anything"][..]),
             ("automate file backups", &[][..], &[][..]),
+            (
+                "generate AI images",
+                &[
+                    "ComfyUI",
+                    "Fooocus",
+                    "AmateurPhoto",
+                    "Open Generative AI",
+                    "Open Higgsfield AI",
+                ][..],
+                &["ImageMagick"][..],
+            ),
+            (
+                "make an AI picture",
+                &[
+                    "ComfyUI",
+                    "Fooocus",
+                    "AmateurPhoto",
+                    "Open Generative AI",
+                    "Open Higgsfield AI",
+                ][..],
+                &["ImageMagick"][..],
+            ),
+            (
+                "vectorize a logo",
+                &["Inkscape"][..],
+                &["Pinecone", "Qdrant", "Chroma"][..],
+            ),
+            (
+                "turn a logo into an svg",
+                &["Inkscape"][..],
+                &["Pinecone"][..],
+            ),
+            (
+                "convert video formats",
+                &["FFmpeg"][..],
+                &["ImageMagick"][..],
+            ),
+            (
+                "change a video from mov to mp4",
+                &["FFmpeg"][..],
+                &["ImageMagick"][..],
+            ),
+            (
+                "send email newsletters",
+                &["listmonk"][..],
+                &["Agentic Inbox"][..],
+            ),
+            (
+                "mail a newsletter to subscribers",
+                &["listmonk"][..],
+                &["Agentic Inbox"][..],
+            ),
+            (
+                "detect faces in photos",
+                &[][..],
+                &["ImageMagick", "FaceFusion"][..],
+            ),
+            ("find faces in a picture", &[][..], &["ImageMagick"][..]),
         ];
         for (goal, want, ban) in cases {
             let plan = plan_stack(&tools, goal, None);
             assert_real(&plan);
             let names = names_of(&plan);
             if want.is_empty() {
-                let must_gap = goal.contains("extension")
-                    || goal.contains("Discord")
+                let must_gap = goal.contains("Discord")
                     || goal.contains("backup")
-                    || goal.contains("background")
-                    || goal.contains("upscale")
-                    || goal.contains("old photo")
-                    || goal.contains("photograph");
+                    || goal.contains("detect faces")
+                    || goal.contains("find faces");
                 if must_gap {
                     assert!(names.is_empty(), "{goal}: {names:?} gaps={:?}", plan.gaps);
                     assert!(!plan.gaps.is_empty(), "{goal}");
@@ -2576,15 +2733,6 @@ mod tests {
             pay.gaps.iter().any(|gap| gap == "Payments"),
             "{:?}",
             pay.gaps
-        );
-        let up = plan_stack(&tools, "upscale old photos", None);
-        assert!(
-            up.gaps
-                .iter()
-                .any(|gap| gap.to_lowercase().contains("upscal")),
-            "{:?} {:?}",
-            names_of(&up),
-            up.gaps
         );
         let ig = plan_stack(&tools, "scrape Instagram posts", None);
         let ig_role = ig
@@ -2669,7 +2817,9 @@ mod tests {
             }
             if goal == "make a slideshow" {
                 assert!(
-                    names.iter().any(|name| name == "Presenton" || name == "ppt-master"),
+                    names
+                        .iter()
+                        .any(|name| name == "Presenton" || name == "ppt-master"),
                     "{names:?} gaps={:?}",
                     plan.gaps
                 );

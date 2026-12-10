@@ -68,6 +68,16 @@ fn push_command(found: &mut Vec<String>, raw: &str) {
         return;
     }
     let lower = line.to_lowercase();
+    if lower.contains("uninstall")
+        || lower.contains(" the ")
+        || lower.contains(" this ")
+        || lower.contains(" installs ")
+        || lower.contains("dependencies")
+        || line.contains('`')
+        || lower.matches(' ').count() > 16
+    {
+        return;
+    }
     if lower.contains("unittest")
         || lower.contains("sample")
         || lower.starts_with("pacman -suy")
@@ -355,7 +365,11 @@ pub fn install_guide(tool: &Tool) -> Value {
                     }
                 }
                 Err(err) => {
-                    fetch_note = format!("The README could not be fetched ({err}). No install commands were found. The how-to line below is what the shelf has stored.");
+                    fetch_note = if commands.is_empty() {
+                        format!("The README could not be fetched ({err}). No install commands were found in the shelf how-to either.")
+                    } else {
+                        format!("The README could not be fetched ({err}). The commands below are the shelf's own install steps.")
+                    };
                 }
             }
         }
@@ -366,12 +380,16 @@ pub fn install_guide(tool: &Tool) -> Value {
     }
     if excerpt.trim().is_empty() && !tool.how_used.trim().is_empty() {
         excerpt = tool.how_used.clone();
-        source = "how_used";
-        fetch_note = if guide.is_empty() {
-            "The README has no install section. These steps are the shelf's own how-to.".into()
-        } else {
-            format!("The README has no install section. These steps are the shelf's own how-to. Docs: {guide}")
-        };
+        if !fetch_note.to_lowercase().contains("could not be fetched") {
+            source = "how_used";
+            fetch_note = if guide.is_empty() {
+                "The README has no install section. These steps are the shelf's own how-to.".into()
+            } else {
+                format!(
+                    "The README has no install section. These steps are the shelf's own how-to. Docs: {guide}"
+                )
+            };
+        }
     }
     excerpt = strip_html(&excerpt);
     if excerpt.trim().is_empty() && commands.is_empty() && fetch_note.is_empty() {
@@ -431,6 +449,49 @@ mod tests {
         assert!(command_lines(&excerpt)
             .iter()
             .any(|line| line.contains("npx create-video@latest")));
+        let junk = "curl -fsSL https://voicestudio.sh/install | sh\ncurl -fsSL https://voicestudio.sh/install | sh -s -- --uninstall\nbun run dev` installs the JavaScript dependencies and the Python ones.\n";
+        let kept = command_lines(junk);
+        assert!(
+            kept.iter()
+                .any(|line| line.contains("voicestudio.sh/install")),
+            "{kept:?}"
+        );
+        assert!(
+            kept.iter()
+                .all(|line| !line.to_lowercase().contains("uninstall")
+                    && !line.contains('`')
+                    && !line.to_lowercase().contains("dependencies")),
+            "{kept:?}"
+        );
+        let offline = shelf_core::parse_jsonl(
+            r#"{"name":"Offline Demo","repo":"no-such-owner-toolshelf/does-not-exist-zz","shelf":"E","category":"Video, image & creative","summary":"demo","description":"demo","how_used":"npm install demo-tool","keywords":["demo"]}"#,
+        )
+        .unwrap()
+        .pop()
+        .unwrap();
+        let guide = install_guide(&offline);
+        let commands: Vec<&str> = guide["commands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|item| item.as_str())
+            .collect();
+        assert!(
+            commands
+                .iter()
+                .any(|line| line.contains("npm install demo-tool")),
+            "fetch failure dropped the shelf steps: {commands:?} note={}",
+            guide["fetch_note"]
+        );
+        assert!(
+            guide["fetch_note"]
+                .as_str()
+                .unwrap_or("")
+                .to_lowercase()
+                .contains("could not be fetched"),
+            "{}",
+            guide["fetch_note"]
+        );
     }
 
     #[test]
@@ -466,10 +527,10 @@ mod tests {
                     assert!(
                         !commands.iter().any(|line| {
                             let lower = line.to_lowercase();
-                        lower.contains("unittest")
-                            || lower.contains("sample")
-                            || lower.starts_with("pacman -suy")
-                            || lower.starts_with("pacman -syu")
+                            lower.contains("unittest")
+                                || lower.contains("sample")
+                                || lower.starts_with("pacman -suy")
+                                || lower.starts_with("pacman -syu")
                         }),
                         "{name} sample or upgrade commands: {commands:?}"
                     );

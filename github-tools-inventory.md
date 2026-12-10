@@ -1237,6 +1237,10 @@ Nothing was removed; every moved tool kept its kind, effect and existing notes.
 - Tauri — Framework — builds a Windows desktop app (web UI, Rust core) that opens as a double-click executable — tauri-apps/tauri — ACTIVE
 - ImageMagick — Image suite — edits, converts, and batch-processes photos and other images from the command line — ImageMagick/ImageMagick — ACTIVE
 - Inkscape — Vector editor — draws logos, icons, and illustrations; source is on GitLab — https://inkscape.org — ACTIVE
+- rembg — Background removal — removes the background from a photo — danielgatis/rembg — ACTIVE
+- Real-ESRGAN — Upscaler — restores and upscales photos; last code push Aug 2024, not archived — xinntao/Real-ESRGAN — ACTIVE
+- WXT — Extension framework — builds Chrome and other browser extensions — wxt-dev/wxt — ACTIVE
+- listmonk — Newsletter — self-hosted mailing lists and campaigns — knadh/listmonk — ACTIVE
 - MCP TypeScript SDK — Library — official SDK for building MCP servers and clients in TypeScript — modelcontextprotocol/typescript-sdk — ACTIVE
 - MCP Python SDK — Library — official SDK for building MCP servers and clients in Python — modelcontextprotocol/python-sdk — ACTIVE
 - Unreal MCP — MCP server — enables AI clients like Cursor and Claude to control Unreal Engine in natural language — chongdashu/unreal-mcp — ACTIVE (~2.1k stars)
