@@ -136,6 +136,8 @@ const HINTS: &[Hint] = &[
             "pen test",
             "security audit",
             "vuln",
+            "vulnerability",
+            "vulnerabilities",
             "security hole",
         ],
         also: &[],
@@ -225,6 +227,9 @@ const HINTS: &[Hint] = &[
             "deploy",
             "analytics",
             "dashboard",
+            "vulnerability",
+            "vulnerabilities",
+            "pentest",
         ],
         security_only: false,
     },
@@ -243,6 +248,9 @@ const HINTS: &[Hint] = &[
             "database",
             "analytics",
             "dashboard",
+            "vulnerability",
+            "vulnerabilities",
+            "pentest",
         ],
         security_only: false,
     },
@@ -268,6 +276,9 @@ const HINTS: &[Hint] = &[
             "deploy",
             "analytics",
             "dashboard",
+            "vulnerability",
+            "vulnerabilities",
+            "pentest",
         ],
         security_only: false,
     },
@@ -378,7 +389,14 @@ const HINTS: &[Hint] = &[
         security_only: false,
     },
     Hint {
-        any: &["upscale", "upscaling", "super resolution", "old photo"],
+        any: &[
+            "upscale",
+            "upscaling",
+            "super resolution",
+            "old photo",
+            "sharper",
+            "low resolution",
+        ],
         also: &[],
         search: "image upscaler",
         label: "Photo upscaling",
@@ -656,7 +674,13 @@ const HINTS: &[Hint] = &[
         security_only: false,
     },
     Hint {
-        any: &["vectorize", "vector art", "into vectors", "into an svg"],
+        any: &[
+            "vectorize",
+            "vector art",
+            "into vectors",
+            "into a vector",
+            "into an svg",
+        ],
         also: &[],
         search: "vectorize a logo",
         label: "Vector art",
@@ -696,6 +720,39 @@ const HINTS: &[Hint] = &[
         accept: &["vector database", "vector store", "embeddings"],
         also_focus: &[],
         reject: &["framework"],
+        unless: &["logo", "svg", "vectorize", "into a vector"],
+        security_only: false,
+    },
+    Hint {
+        any: &["crm"],
+        also: &[],
+        search: "customer relationship management",
+        label: "CRM",
+        accept: &["crm", "customer relationship"],
+        also_focus: &[],
+        reject: &["workflow automation"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["automate tasks", "between apps", "workflow automation"],
+        also: &[],
+        search: "workflow automation",
+        label: "Workflow automation",
+        accept: &["workflow automation", "connect apps", "node-based"],
+        also_focus: &[],
+        reject: &["penetration", "browser"],
+        unless: &["backup", "backups", "posting", "social"],
+        security_only: false,
+    },
+    Hint {
+        any: &["local ai", "local model", "local llm", "run a local"],
+        also: &[],
+        search: "run llm locally",
+        label: "Local model runner",
+        accept: &["run llm locally", "local models"],
+        also_focus: &[],
+        reject: &[],
         unless: &[],
         security_only: false,
     },
@@ -1577,6 +1634,8 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
             "security",
             "audit",
             "vuln",
+            "vulnerability",
+            "vulnerabilities",
             "security hole",
         ],
     );
@@ -3052,6 +3111,21 @@ mod tests {
             eprintln!("ROUTE {query} cost={cost}: {names:?}");
             assert!(names.is_empty(), "{query} cost={cost}: {names:?}");
         }
+        let crm = plan_stack(&tools, "build a CRM for a small business", None);
+        let crm_names = names_of(&crm);
+        eprintln!("PLAN crm: {crm_names:?}");
+        assert!(
+            crm_names.iter().any(|name| name == "trycompai/crm"),
+            "{crm_names:?}"
+        );
+        assert!(!crm_names.iter().any(|name| name == "n8n"), "{crm_names:?}");
+        let local = plan_stack(&tools, "run a local AI model", None);
+        let local_names = names_of(&local);
+        eprintln!("PLAN local model: {local_names:?}");
+        assert!(
+            local_names.first().map(String::as_str) == Some("Ollama"),
+            "{local_names:?}"
+        );
         for (label, goal) in [
             ("game", "3D racing game for Windows"),
             ("payments", "add payments to a website"),
@@ -3070,6 +3144,13 @@ mod tests {
             ("build a chatbot for my website", &["Dify"][..]),
             ("make a game", &["Godot"][..]),
             ("edit a wedding video", &["Blender"][..]),
+            ("turn a logo into a vector", &["Inkscape"][..]),
+            ("make a low resolution photo sharper", &["Real-ESRGAN"][..]),
+            (
+                "scan a website for vulnerabilities",
+                &["Shannon", "Strix"][..],
+            ),
+            ("automate tasks between apps", &["n8n"][..]),
         ];
         for (query, wants) in searches {
             let order = route_order(&tools, query);
@@ -3083,6 +3164,18 @@ mod tests {
                 wants.iter().any(|want| names.contains(want)),
                 "{query}: {names:?}"
             );
+            let lead = [
+                "turn a logo into a vector",
+                "make a low resolution photo sharper",
+                "scan a website for vulnerabilities",
+                "automate tasks between apps",
+            ];
+            if lead.contains(&query) {
+                assert!(
+                    names.first().is_some_and(|name| wants.contains(name)),
+                    "{query} should lead with the fitting tool: {names:?}"
+                );
+            }
         }
         let order = route_order(&tools, "design tool");
         let top: Vec<_> = order

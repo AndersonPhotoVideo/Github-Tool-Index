@@ -38,10 +38,10 @@ unchanged. A consumer that only knows the old fields can ignore the new ones.
 | `cost_note` | string | yes | One sentence on why that value was chosen |
 | `cost_source` | string | yes | The page that decision came from: a license file, the GitHub license API via the repo page, or the official pricing page |
 
-`free` means you can use it at no cost. That includes open-source licenses and free desktop apps.
-`freemium` means there is a free tier or a free self-hosted core, and also a paid hosted plan or paid extras.
-`paid` means you have to pay before you can use it.
-`unknown` is only for an entry whose price cannot be read from a public page. A missing software license is about reuse rights, not about the price. A public page anyone can read at no charge is `free`.
+`free` means you can use it at no cost and the maker does not sell a paid plan, paid hosted product, paid credits, or paid tier for it. An open-source license alone is not enough: it says the code can be used at no cost, not whether the maker also sells a paid way to use the same tool.
+`freemium` means you can use it at no cost (a free plan, a free self-hosted copy, or a free local app) and the maker also sells a paid plan, paid hosted version, paid credits, or paid tier.
+`paid` means you have to pay before you can use it. There is no free plan and no free self-host.
+`unknown` is only for an entry whose price cannot be read from a public page. A missing software license is about reuse rights, not about the price. A public page anyone can read at no charge is `free` when the maker does not also sell a paid plan.
 
 The stored tag is one of those four. A search filter uses the same words, plus one extra:
 
