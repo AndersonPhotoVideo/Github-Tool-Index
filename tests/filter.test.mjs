@@ -12,11 +12,11 @@ const topics = JSON.parse(readFileSync(new URL("../design/topics.json", import.m
 const order = topics.map((topic) => topic.id);
 
 const all = filterEntries(entries, { cats: [], q: "" });
-assert.equal(all.length, 263, "empty filter keeps every entry");
+assert.equal(all.length, entries.length, "empty filter keeps every entry");
 
 const grouped = groupEntries(all, [], order);
 const groupedNames = new Set(grouped.flatMap((group) => group.items.map((entry) => entry.name)));
-assert.equal(groupedNames.size, 263, "every entry appears in the everything view");
+assert.equal(groupedNames.size, entries.length, "every entry appears in the everything view");
 const animationGroup = grouped.find((group) => group.id === "animation");
 assert.equal(
   animationGroup.items.length,
@@ -25,7 +25,7 @@ assert.equal(
 );
 
 const three = filterEntries(entries, { cats: ["3d"], q: "" });
-assert.ok(three.length > 0 && three.length < 258);
+assert.ok(three.length > 0 && three.length < entries.length);
 assert.ok(three.every((entry) => entry.topics.includes("3d")), "3D filter returned a non-3D item");
 
 const names = new Set(three.map((entry) => entry.name));
@@ -41,7 +41,7 @@ const both = filterEntries(entries, { cats: ["3d", "money"], q: "" });
 const overlap = three.filter((entry) => entry.topics.includes("money")).length;
 assert.equal(both.length, three.length + money.length - overlap);
 assert.ok(both.every((entry) => entry.topics.includes("3d") || entry.topics.includes("money")));
-assert.ok(both.length < 258);
+assert.ok(both.length < entries.length);
 
 const searched = filterEntries(entries, { cats: ["3d"], q: "blender" });
 assert.ok(searched.length >= 1);
@@ -49,7 +49,7 @@ assert.ok(searched.every((entry) => entry.topics.includes("3d")));
 assert.ok(searched.some((entry) => entry.name === "Blender"));
 
 const animation = filterEntries(entries, { cats: ["animation"], q: "" });
-assert.ok(animation.length > 0 && animation.length < 258);
+assert.ok(animation.length > 0 && animation.length < entries.length);
 assert.ok(animation.every((entry) => entry.topics.includes("animation")));
 for (const required of ["GSAP", "Remotion", "Blender", "lemo-opuscar"]) {
   assert.ok(animation.some((entry) => entry.name === required), `Animation missed ${required}`);

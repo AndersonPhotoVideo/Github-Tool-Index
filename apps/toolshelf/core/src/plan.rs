@@ -24,18 +24,51 @@ pub struct StackPlan {
 }
 
 const KNOWN_MISSING: &[(&str, &[&str])] = &[
-    ("Semgrep", &["security", "red team", "pentest", "pen test", "audit", "scan"]),
-    ("Trivy", &["security", "red team", "pentest", "dependency", "container"]),
+    (
+        "Semgrep",
+        &[
+            "security", "red team", "pentest", "pen test", "audit", "scan",
+        ],
+    ),
+    (
+        "Trivy",
+        &["security", "red team", "pentest", "dependency", "container"],
+    ),
     ("gitleaks", &["security", "red team", "secret", "audit"]),
-    ("OWASP ZAP", &["security", "red team", "pentest", "web app", "vuln"]),
-    ("garak", &["prompt injection", "llm", "agent security", "red team"]),
-    ("promptfoo", &["prompt injection", "llm", "agent security", "eval"]),
+    (
+        "OWASP ZAP",
+        &["security", "red team", "pentest", "web app", "vuln"],
+    ),
+    (
+        "garak",
+        &["prompt injection", "llm", "agent security", "red team"],
+    ),
+    (
+        "promptfoo",
+        &["prompt injection", "llm", "agent security", "eval"],
+    ),
 ];
 
 /// Words that show up in almost every goal and must not count as a match.
 const GENERIC: &[&str] = &[
-    "app", "apps", "build", "make", "tool", "tools", "setup", "using", "want", "automate",
-    "automation", "system", "workflow", "content", "local", "organize", "turn", "into",
+    "app",
+    "apps",
+    "build",
+    "make",
+    "tool",
+    "tools",
+    "setup",
+    "using",
+    "want",
+    "automate",
+    "automation",
+    "system",
+    "workflow",
+    "content",
+    "local",
+    "organize",
+    "turn",
+    "into",
 ];
 
 /// Short tokens that are real technologies, not noise.
@@ -45,41 +78,345 @@ const SHORT_OK: &[&str] = &["3d", "mcp", "api", "os", "ui"];
 const KEEP3: &[&str] = &["pet", "rag", "llm", "tts"];
 
 /// Words that match too many tools to justify a role on their own.
-const WEAK: &[&str] = &["team", "game", "data", "model", "server", "night", "media", "windows"];
+const WEAK: &[&str] = &[
+    "team", "game", "data", "model", "server", "night", "media", "windows",
+];
 
 /// Hint anchors that are common enough to trust the meaning-search order.
 const COMMON_ANCHOR: &[&str] = &[
-    "design", "model", "server", "application", "testing", "windows", "desktop", "content",
-    "system", "video", "photo", "local", "chat", "agent", "skill", "website", "social",
-    "pipeline", "scraper", "trading", "deploy", "hosting", "character",
+    "design",
+    "model",
+    "server",
+    "application",
+    "testing",
+    "windows",
+    "desktop",
+    "content",
+    "system",
+    "video",
+    "photo",
+    "local",
+    "chat",
+    "agent",
+    "skill",
+    "website",
+    "social",
+    "pipeline",
+    "scraper",
+    "trading",
+    "deploy",
+    "hosting",
+    "character",
 ];
 
-/// Hint queries. They are not a menu of goals. A hint runs only when the
-/// goal text already contains one of its phrases, then the shelf is searched
-/// for that part of the job. A miss becomes a gap.
-const HINTS: &[(&[&str], &str, &str)] = &[
-    (&["red team", "pentest", "pen test", "security audit", "vuln"], "web vulnerability scanner", "Web vulnerability scanning"),
-    (&["red team", "secret", "security audit", "pentest"], "secret and dependency scanner", "Secret and dependency scanning"),
-    (&["red team", "pentest", "fuzz"], "fuzzing", "Auth and API fuzzing"),
-    (&["red team", "prompt injection", "llm security", "agent security"], "prompt injection testing", "Prompt-injection testing"),
-    (&["static", "sast", "code scan", "security audit"], "static code security scan", "Static code scanning"),
-    (&["website", "web site", "landing page"], "website design", "Website design"),
-    (&["website", "web site", "landing page"], "deploy hosting", "Website hosting"),
-    (&["website", "web site"], "website database and auth", "Website backend"),
-    (&["desktop", "windows"], "windows desktop application", "Desktop app"),
-    (&["scrape", "crawler", "scraper"], "web scraper", "Scraper"),
-    (&["pipeline"], "data pipeline", "Data pipeline"),
-    (&["video", "photo"], "video and photo editing", "Picture and video"),
-    (&["3d", "character", "blender"], "3d character model", "3D character"),
-    (&["sprite"], "game sprite sheet", "Game sprite"),
-    (&["pet"], "desktop pet", "Desktop pet"),
-    (&["mcp"], "mcp server", "MCP server"),
-    (&["skill", "claude"], "claude skill", "Claude skill"),
-    (&["chat"], "local ai chat", "Local chat"),
-    (&["social", "instagram"], "social media content", "Social content"),
-    (&["trading", "trade", "stocks", "bot"], "ai trading agent", "Trading"),
-    (&["deploy", "host", "ship"], "deploy and host an application", "Hosting and deploy"),
-    (&["agent"], "tool calling agent", "Tool-calling agent"),
+/// A part of a job. It runs only when the goal already says so.
+/// `accept` lists phrases a fitting tool uses for this part. When that list
+/// is empty, the longest specific word in `search` is the test, which is how
+/// the original hints worked. `reject` drops a tool whose own focus is a
+/// different job (a password vault is not an app database; a spyware check
+/// is not an app scan).
+struct Hint {
+    any: &'static [&'static str],
+    also: &'static [&'static str],
+    search: &'static str,
+    label: &'static str,
+    accept: &'static [&'static str],
+    also_focus: &'static [&'static str],
+    reject: &'static [&'static str],
+    security_only: bool,
+}
+
+const HINTS: &[Hint] = &[
+    Hint {
+        any: &[
+            "red team",
+            "pentest",
+            "pen test",
+            "security audit",
+            "vuln",
+            "security hole",
+        ],
+        also: &[],
+        search: "web vulnerability scanner",
+        label: "Web vulnerability scanning",
+        accept: &["vulnerability", "pentest", "penetration", "dast"],
+        also_focus: &[],
+        reject: &["spyware", "password manager", "credential vault"],
+        security_only: true,
+    },
+    Hint {
+        any: &["red team", "secret", "security audit", "pentest"],
+        also: &[],
+        search: "secret and dependency scanner",
+        label: "Secret and dependency scanning",
+        accept: &[],
+        also_focus: &[],
+        reject: &["spyware", "password manager", "credential vault"],
+        security_only: true,
+    },
+    Hint {
+        any: &["red team", "pentest", "fuzz"],
+        also: &[],
+        search: "fuzzing",
+        label: "Auth and API fuzzing",
+        accept: &[],
+        also_focus: &[],
+        reject: &["spyware", "password manager", "credential vault"],
+        security_only: true,
+    },
+    Hint {
+        any: &[
+            "red team",
+            "prompt injection",
+            "llm security",
+            "agent security",
+        ],
+        also: &[],
+        search: "prompt injection testing",
+        label: "Prompt-injection testing",
+        accept: &[],
+        also_focus: &[],
+        reject: &["spyware", "password manager"],
+        security_only: true,
+    },
+    Hint {
+        any: &["static", "sast", "code scan", "security audit"],
+        also: &[],
+        search: "static code security scan",
+        label: "Static code scanning",
+        accept: &[],
+        also_focus: &[],
+        reject: &["spyware", "password manager"],
+        security_only: true,
+    },
+    Hint {
+        any: &["website", "web site", "landing page"],
+        also: &[],
+        search: "website design",
+        label: "Website design",
+        accept: &[],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["website", "web site", "landing page"],
+        also: &[],
+        search: "deploy hosting",
+        label: "Website hosting",
+        accept: &[],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["website", "web site"],
+        also: &[],
+        search: "website database and auth",
+        label: "Website backend",
+        accept: &[],
+        also_focus: &[],
+        reject: &["password manager", "credential vault", "spyware"],
+        security_only: false,
+    },
+    Hint {
+        any: &["desktop"],
+        also: &[],
+        search: "windows desktop application",
+        label: "Desktop app",
+        accept: &[],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["scrape", "crawler", "scraper"],
+        also: &[],
+        search: "web scraper",
+        label: "Scraper",
+        accept: &[],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["pipeline"],
+        also: &[],
+        search: "data pipeline",
+        label: "Data pipeline",
+        accept: &[],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["video", "photo"],
+        also: &[],
+        search: "video and photo editing",
+        label: "Picture and video",
+        accept: &[],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["character", "blender", "3d model", "3d character"],
+        also: &[],
+        search: "3d character model",
+        label: "3D character",
+        accept: &[],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["sprite"],
+        also: &[],
+        search: "game sprite sheet",
+        label: "Game sprite",
+        accept: &[],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["pet"],
+        also: &[],
+        search: "desktop pet",
+        label: "Desktop pet",
+        accept: &[],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["mcp"],
+        also: &[],
+        search: "mcp server",
+        label: "MCP server",
+        accept: &[],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["skill", "claude"],
+        also: &[],
+        search: "claude skill",
+        label: "Claude skill",
+        accept: &[],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["chat"],
+        also: &[],
+        search: "local ai chat",
+        label: "Local chat",
+        accept: &[],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["social", "instagram"],
+        also: &[],
+        search: "social media content",
+        label: "Social content",
+        accept: &[],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["trading", "trade", "stocks"],
+        also: &[],
+        search: "ai trading agent",
+        label: "Trading",
+        accept: &[],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["deploy", "host", "ship"],
+        also: &[],
+        search: "deploy and host an application",
+        label: "Hosting and deploy",
+        accept: &[],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["agent"],
+        also: &[],
+        search: "tool calling agent",
+        label: "Tool-calling agent",
+        accept: &[],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["game", "racing", "gameplay", "platformer"],
+        also: &[],
+        search: "game engine",
+        label: "Game engine",
+        accept: &["unreal engine", "game engine", "unity", "bevy", "godot"],
+        also_focus: &[],
+        reject: &["password manager", "spyware", "local ai"],
+        security_only: false,
+    },
+    Hint {
+        any: &["game", "racing", "gameplay", "physics"],
+        also: &[],
+        search: "game physics",
+        label: "Game physics",
+        accept: &["physics engine", "game physics", "rigid body"],
+        also_focus: &[],
+        reject: &["cloth", "password manager", "spyware"],
+        security_only: false,
+    },
+    Hint {
+        any: &["3d", "webgl", "three.js"],
+        also: &["website", "web site", "landing page", "web app"],
+        search: "browser 3d three.js webgl",
+        label: "3D on the web",
+        accept: &["three.js", "webgl", "threejs"],
+        also_focus: &["website", "web app", "landing page"],
+        reject: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["3d"],
+        also: &[
+            "website", "web site", "game", "racing", "asset", "photo", "picture", "image",
+        ],
+        search: "3d model generation",
+        label: "3D assets",
+        accept: &[
+            "image to 3d",
+            "image-to-3d",
+            "3d generation",
+            "3d assets",
+            "textured mesh",
+        ],
+        also_focus: &[],
+        reject: &["password manager", "spyware"],
+        security_only: false,
+    },
+    Hint {
+        any: &["spyware", "stalkerware", "stalker"],
+        also: &[],
+        search: "spyware scanner",
+        label: "Spyware check",
+        accept: &["spyware", "stalkerware", "mercenary spyware"],
+        also_focus: &[],
+        reject: &[],
+        security_only: false,
+    },
 ];
 
 fn category_of(tool: &Tool) -> String {
@@ -112,7 +449,9 @@ fn how_to_use(tool: &Tool) -> String {
         parts.push(format!("Repo: https://github.com/{}", tool.repo));
     }
     if tool.kind == "mcp" {
-        parts.push("This entry is an MCP server. Use the connection steps in its how-to line.".into());
+        parts.push(
+            "This entry is an MCP server. Use the connection steps in its how-to line.".into(),
+        );
     }
     if tool.on_pc {
         parts.push("Marked on this PC. No install path is stored in the index.".into());
@@ -146,13 +485,16 @@ fn haystack(tool: &Tool) -> String {
 }
 
 fn contains_word(hay: &str, word: &str) -> bool {
-    hay.split(|c: char| !c.is_alphanumeric()).any(|token| token == word)
+    hay.split(|c: char| !c.is_alphanumeric())
+        .any(|token| token == word)
 }
 
 fn distinctive_words(text: &str) -> Vec<String> {
     let mut words = Vec::new();
     for raw in text.split_whitespace() {
-        let word = raw.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+        let word = raw
+            .trim_matches(|c: char| !c.is_alphanumeric())
+            .to_lowercase();
         if word.is_empty() || words.iter().any(|seen: &String| seen == &word) {
             continue;
         }
@@ -167,27 +509,41 @@ fn distinctive_words(text: &str) -> Vec<String> {
 }
 
 fn usable(tool: &Tool) -> bool {
-    !tool.note.as_deref().unwrap_or("").to_lowercase().contains("deleted")
+    !tool
+        .note
+        .as_deref()
+        .unwrap_or("")
+        .to_lowercase()
+        .contains("deleted")
 }
 
 fn word_hits(tool: &Tool, words: &[String]) -> usize {
     let hay = haystack(tool);
-    let visual = tool.topics.iter().any(|topic| topic == "3d" || topic == "pictures");
-    words.iter().filter(|word| {
-        if WEAK.contains(&word.as_str()) {
-            return false;
-        }
-        if *word == "3d" {
-            return tool.topics.iter().any(|topic| topic == "3d");
-        }
-        if *word == "character" && words.iter().any(|other| other == "3d" || other == "sprite") && !visual {
-            return false;
-        }
-        if SHORT_OK.contains(&word.as_str()) {
-            return contains_word(&hay, word);
-        }
-        contains_word(&hay, word)
-    }).count()
+    let visual = tool
+        .topics
+        .iter()
+        .any(|topic| topic == "3d" || topic == "pictures");
+    words
+        .iter()
+        .filter(|word| {
+            if WEAK.contains(&word.as_str()) {
+                return false;
+            }
+            if *word == "3d" {
+                return tool.topics.iter().any(|topic| topic == "3d");
+            }
+            if *word == "character"
+                && words.iter().any(|other| other == "3d" || other == "sprite")
+                && !visual
+            {
+                return false;
+            }
+            if SHORT_OK.contains(&word.as_str()) {
+                return contains_word(&hay, word);
+            }
+            contains_word(&hay, word)
+        })
+        .count()
 }
 
 fn phrase_hits(tool: &Tool, goal: &str) -> usize {
@@ -199,30 +555,339 @@ fn phrase_hits(tool: &Tool, goal: &str) -> usize {
     }
 }
 
-fn mentions_any(tool: &Tool, words: &[String]) -> bool {
-    word_hits(tool, words) > 0
-}
-
 fn strong_words(words: &[String]) -> Vec<String> {
-    let strong: Vec<String> = words.iter().filter(|word| word.len() >= 5 || SHORT_OK.contains(&word.as_str())).cloned().collect();
-    if strong.is_empty() { words.to_vec() } else { strong }
+    let strong: Vec<String> = words
+        .iter()
+        .filter(|word| word.len() >= 5 || SHORT_OK.contains(&word.as_str()))
+        .cloned()
+        .collect();
+    if strong.is_empty() {
+        words.to_vec()
+    } else {
+        strong
+    }
 }
 
-/// Break any goal into roles by searching the shelf and grouping the
-/// strongest matches by the category already on each tool.
+fn normalize_goal(goal: &str) -> String {
+    goal.to_lowercase()
+        .replace(['-', '_'], " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn focus_blob(tool: &Tool) -> String {
+    [
+        tool.name.as_str(),
+        tool.summary.as_str(),
+        tool.keywords.join(" ").as_str(),
+        tool.topics.join(" ").as_str(),
+        tool.outcomes.join(" ").as_str(),
+        tool.category.as_deref().unwrap_or(""),
+    ]
+    .join("\n")
+    .to_lowercase()
+}
+
+fn contains_phrase(hay: &str, phrase: &str) -> bool {
+    let phrase = phrase.to_lowercase();
+    if phrase.contains(' ') || phrase.contains('.') || phrase.contains('-') {
+        hay.contains(&phrase)
+    } else {
+        contains_word(hay, &phrase)
+    }
+}
+
+fn security_topic(tool: &Tool) -> bool {
+    tool.topics
+        .iter()
+        .any(|topic| topic == "safety" || topic == "testing")
+}
+
+fn goal_wants_website(goal: &str) -> bool {
+    goal_has(
+        goal,
+        &["website", "web site", "landing page", "web app", "homepage"],
+    )
+}
+
+fn goal_wants_game(goal: &str) -> bool {
+    goal_has(goal, &["game", "racing", "gameplay", "platformer"])
+}
+
+fn goal_is_app_security(goal: &str) -> bool {
+    let security = goal_has(
+        goal,
+        &[
+            "red team",
+            "pentest",
+            "pen test",
+            "security audit",
+            "vuln",
+            "security hole",
+        ],
+    );
+    let device = goal_has(
+        goal,
+        &["spyware", "phone", "iphone", "android", "device", "stalker"],
+    );
+    security && !device
+}
+
+/// Extra credit, or a penalty, from the kind of job the goal is. A penalty
+/// large enough to wipe out a passing mention keeps that tool out of the stack.
+fn domain_bonus(tool: &Tool, goal: &str) -> i32 {
+    let focus = focus_blob(tool);
+    let mut bonus = 0;
+    if goal_is_app_security(goal) {
+        if contains_phrase(&focus, "spyware")
+            || contains_phrase(&focus, "password manager")
+            || contains_phrase(&focus, "credential vault")
+        {
+            bonus -= 8;
+        }
+        if contains_phrase(&focus, "vulnerability")
+            || contains_phrase(&focus, "pentest")
+            || contains_phrase(&focus, "penetration")
+            || contains_phrase(&focus, "port scan")
+            || contains_phrase(&focus, "red team")
+        {
+            bonus += 4;
+        }
+    }
+    if goal_wants_game(goal) {
+        if contains_phrase(&focus, "physics engine")
+            || contains_phrase(&focus, "game physics")
+            || contains_phrase(&focus, "unreal engine")
+            || contains_phrase(&focus, "game engine")
+            || contains_phrase(&focus, "navmesh")
+        {
+            bonus += 4;
+        }
+        if contains_phrase(&focus, "local ai") && !contains_phrase(&focus, "game engine") {
+            bonus -= 8;
+        }
+    }
+    if goal_wants_website(goal) {
+        if contains_phrase(&focus, "website")
+            || contains_phrase(&focus, "web app")
+            || contains_phrase(&focus, "landing")
+            || contains_phrase(&focus, "app builder")
+            || contains_phrase(&focus, "website builder")
+        {
+            bonus += 3;
+        }
+        if contains_phrase(&focus, "image to 3d") || contains_phrase(&focus, "image-to-3d") {
+            bonus -= 3;
+        }
+        if contains_phrase(&focus, "password manager")
+            || contains_phrase(&focus, "credential vault")
+        {
+            bonus -= 8;
+        }
+        if !goal_wants_game(goal)
+            && (contains_phrase(&focus, "physics engine")
+                || contains_phrase(&focus, "game physics")
+                || contains_phrase(&focus, "unreal engine"))
+        {
+            bonus -= 4;
+        }
+    }
+    bonus
+}
+
+fn hint_triggered(hint: &Hint, goal: &str) -> bool {
+    goal_has(goal, hint.any) && (hint.also.is_empty() || goal_has(goal, hint.also))
+}
+
+fn hint_score(focus: &str, body: &str, hint: &Hint, goal: &str) -> i32 {
+    for phrase in hint.reject {
+        if contains_phrase(focus, phrase) && !goal.contains(phrase) {
+            return -1;
+        }
+    }
+    if !hint.accept.is_empty() {
+        let mut score = 0;
+        for phrase in hint.accept {
+            if contains_phrase(focus, phrase) {
+                score += if phrase.len() >= 12 { 3 } else { 1 };
+            }
+        }
+        if score <= 0 {
+            return -1;
+        }
+        if !hint.also_focus.is_empty()
+            && !hint
+                .also_focus
+                .iter()
+                .any(|phrase| contains_phrase(focus, phrase))
+        {
+            return -1;
+        }
+        return score;
+    }
+    let owned = strong_words(&distinctive_words(hint.search));
+    let anchor = owned
+        .iter()
+        .max_by_key(|word| word.len())
+        .cloned()
+        .unwrap_or_default();
+    let anchor_common = COMMON_ANCHOR.contains(&anchor.as_str());
+    let hay = format!("{focus}\n{body}");
+    let prompt_ok = !hint.search.contains("prompt injection") || contains_word(&hay, "prompt");
+    if prompt_ok
+        && (anchor.is_empty()
+            || contains_word(&hay, &anchor)
+            || (anchor_common && owned.iter().any(|word| contains_word(&hay, word))))
+    {
+        1
+    } else {
+        -1
+    }
+}
+
+struct ScoredHit {
+    index: usize,
+    score: i32,
+    rank: usize,
+}
+
+fn rank_hint(
+    tools: &[Tool],
+    focus: &[String],
+    body: &[String],
+    hint: &Hint,
+    goal: &str,
+    securityish: bool,
+) -> Vec<ScoredHit> {
+    let ranked = fused_ranked(tools, hint.search);
+    let mut position = vec![usize::MAX; tools.len()];
+    for (rank, row) in ranked.iter().enumerate() {
+        position[row.index] = rank;
+    }
+    let mut hits = Vec::new();
+    for (index, tool) in tools.iter().enumerate() {
+        if !usable(tool) {
+            continue;
+        }
+        if hint.security_only && securityish && !security_topic(tool) {
+            continue;
+        }
+        let score = hint_score(&focus[index], &body[index], hint, goal);
+        if score <= 0 {
+            continue;
+        }
+        hits.push(ScoredHit {
+            index,
+            score,
+            rank: position[index],
+        });
+    }
+    hits.sort_by(|a, b| {
+        b.score
+            .cmp(&a.score)
+            .then(a.rank.cmp(&b.rank))
+            .then(a.index.cmp(&b.index))
+    });
+    hits
+}
+
+fn push_role(
+    roles: &mut Vec<StackRole>,
+    role: &str,
+    tool: &Tool,
+    backup: Option<String>,
+    confidence: f32,
+) {
+    if roles
+        .iter()
+        .any(|existing| existing.pick == tool.name || existing.role == role)
+    {
+        return;
+    }
+    roles.push(StackRole {
+        role: role.to_string(),
+        pick: tool.name.clone(),
+        why: why_line(tool),
+        how_to_use: how_to_use(tool),
+        on_pc: tool.on_pc,
+        backup,
+        confidence,
+        gap: false,
+    });
+}
+
+/// Break any goal into roles. Specific parts of the job (a website's backend,
+/// a game's physics) are filled first, from tools whose own text says they do
+/// that part. Broader category matches fill what is left.
 pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> StackPlan {
     let mut query = goal.trim().to_string();
     if let Some(extra) = constraints.map(str::trim).filter(|text| !text.is_empty()) {
         query.push(' ');
         query.push_str(extra);
     }
-    let goal_l = query.to_lowercase();
+    let goal_l = normalize_goal(&query);
     let words = distinctive_words(&goal_l);
-    let securityish = goal_has(&goal_l, &["red team", "pentest", "pen test", "security", "audit", "vuln"]);
+    let securityish = goal_has(
+        &goal_l,
+        &[
+            "red team",
+            "pentest",
+            "pen test",
+            "security",
+            "audit",
+            "vuln",
+            "security hole",
+        ],
+    );
     let ranked = fused_ranked(tools, &query);
     let best_score = ranked.first().map(|row| row.score).unwrap_or(0.0);
+    let focus: Vec<String> = tools.iter().map(focus_blob).collect();
+    let body: Vec<String> = tools.iter().map(haystack).collect();
 
-    let mut candidates: Vec<(usize, usize)> = ranked
+    let mut roles: Vec<StackRole> = Vec::new();
+    let mut gaps: Vec<String> = Vec::new();
+    for hint in HINTS {
+        if !hint_triggered(hint, &goal_l) {
+            continue;
+        }
+        let hits = rank_hint(tools, &focus, &body, hint, &goal_l, securityish);
+        let Some(top) = hits.first() else {
+            let satisfied = roles.iter().any(|role| {
+                tools.iter().enumerate().any(|(index, tool)| {
+                    tool.name == role.pick
+                        && hint_score(&focus[index], &body[index], hint, &goal_l) > 0
+                })
+            });
+            if !satisfied && !gaps.iter().any(|gap| gap == hint.label) {
+                gaps.push(hint.label.to_string());
+            }
+            continue;
+        };
+        if roles.len() >= 8 {
+            continue;
+        }
+        let backup = hits
+            .iter()
+            .skip(1)
+            .find(|hit| tools[hit.index].name != tools[top.index].name);
+        push_role(
+            &mut roles,
+            hint.label,
+            &tools[top.index],
+            backup.map(|hit| tools[hit.index].name.clone()),
+            confidence(
+                ranked
+                    .iter()
+                    .find(|row| row.index == top.index)
+                    .map(|row| row.score)
+                    .unwrap_or(best_score),
+                best_score.max(0.01),
+            ),
+        );
+    }
+
+    let mut candidates: Vec<(i32, usize)> = ranked
         .iter()
         .take(40)
         .enumerate()
@@ -231,12 +896,22 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
             if !usable(tool) {
                 return None;
             }
-            let security_tool = tool.topics.iter().any(|topic| topic == "safety" || topic == "testing");
-            if security_tool != securityish && security_tool {
-                return None;
+            let hits = word_hits(tool, &words) as i32
+                + phrase_hits(tool, &goal_l) as i32
+                + domain_bonus(tool, &goal_l);
+            let security_tool = security_topic(tool);
+            if security_tool && !securityish {
+                let asked = goal_has(
+                    &goal_l,
+                    &["password", "credential", "vault", "spyware", "stalker"],
+                ) || words.iter().any(|word| {
+                    word.len() >= 4 && tool.name.to_lowercase().contains(word.as_str())
+                });
+                if !asked || hits <= 0 {
+                    return None;
+                }
             }
-            let hits = word_hits(tool, &words) + phrase_hits(tool, &goal_l);
-            if !words.is_empty() && hits == 0 {
+            if !words.is_empty() && hits <= 0 {
                 return None;
             }
             Some((hits, order))
@@ -244,14 +919,24 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
         .collect();
     candidates.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
 
-    let mut seen_cat = Vec::<String>::new();
-    let mut roles = Vec::new();
-    for (_, order) in candidates.iter().take(12) {
-        if roles.len() >= 3 {
+    let mut seen_cat = roles
+        .iter()
+        .filter_map(|role| {
+            tools
+                .iter()
+                .find(|tool| tool.name == role.pick)
+                .map(category_of)
+        })
+        .collect::<Vec<_>>();
+    for (_, order) in candidates.iter().take(16) {
+        if roles.len() >= 8 {
             break;
         }
         let row = &ranked[*order];
         let tool = &tools[row.index];
+        if roles.iter().any(|role| role.pick == tool.name) {
+            continue;
+        }
         let cat = category_of(tool);
         if seen_cat.iter().any(|seen| seen == &cat) {
             continue;
@@ -259,87 +944,28 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
         seen_cat.push(cat.clone());
         let backup = candidates.iter().find_map(|(_, other_order)| {
             let other = &ranked[*other_order];
-            (other.index != row.index && category_of(&tools[other.index]) == cat)
-                .then(|| tools[other.index].name.clone())
+            let other_tool = &tools[other.index];
+            (other.index != row.index
+                && category_of(other_tool) == cat
+                && domain_bonus(other_tool, &goal_l) >= 0)
+                .then(|| other_tool.name.clone())
         });
-        roles.push(StackRole {
-            role: cat,
-            pick: tool.name.clone(),
-            why: why_line(tool),
-            how_to_use: how_to_use(tool),
-            on_pc: tool.on_pc,
+        push_role(
+            &mut roles,
+            &cat,
+            tool,
             backup,
-            confidence: confidence(row.score, best_score),
-            gap: false,
-        });
-    }
-
-    let mut gaps = Vec::new();
-    for (needles, search, label) in HINTS {
-        if !goal_has(&goal_l, needles) {
-            continue;
-        }
-        let hint_owned = strong_words(&distinctive_words(search));
-        let anchor = hint_owned.iter().max_by_key(|word| word.len()).cloned().unwrap_or_default();
-        let hint_ranked = fused_ranked(tools, search);
-        let anchor_common = COMMON_ANCHOR.contains(&anchor.as_str());
-        let needs_both = search.contains("prompt injection");
-        let hit = hint_ranked.iter().take(12).find(|row| {
-            let tool = &tools[row.index];
-            let security_tool = tool.topics.iter().any(|topic| topic == "safety" || topic == "testing");
-            let security_ok = !securityish || security_tool;
-            usable(tool)
-                && security_ok
-                && (!needs_both || contains_word(&haystack(tool), "prompt"))
-                && (anchor.is_empty() || contains_word(&haystack(tool), &anchor) || (anchor_common && mentions_any(tool, &hint_owned)))
-        });
-        let Some(top) = hit else {
-            let already = roles.iter().any(|role| {
-                tools.iter().any(|tool| {
-                    tool.name == role.pick
-                        && contains_word(&haystack(tool), &anchor)
-                        && (!needs_both || contains_word(&haystack(tool), "prompt"))
-                })
-            });
-            if !already && !gaps.iter().any(|gap| gap == label) {
-                gaps.push((*label).to_string());
-            }
-            continue;
-        };
-        let tool = &tools[top.index];
-        let covered = roles.iter().any(|role| {
-            role.pick == tool.name
-                || tools.iter().any(|existing| {
-                    existing.name == role.pick
-                        && category_of(existing) == category_of(tool)
-                        && (anchor.is_empty() || contains_word(&haystack(existing), &anchor))
-                })
-        });
-        if covered {
-            continue;
-        }
-        if roles.len() >= 6 {
-            continue;
-        }
-        let backup = hint_ranked.iter().take(12).find(|other| {
-            other.index != top.index && usable(&tools[other.index]) && contains_word(&haystack(&tools[other.index]), &anchor)
-        });
-        roles.push(StackRole {
-            role: (*label).to_string(),
-            pick: tool.name.clone(),
-            why: why_line(tool),
-            how_to_use: how_to_use(tool),
-            on_pc: tool.on_pc,
-            backup: backup.map(|other| tools[other.index].name.clone()),
-            confidence: confidence(top.score, best_score.max(top.score)),
-            gap: false,
-        });
+            confidence(row.score, best_score),
+        );
     }
 
     let mut suggested = Vec::new();
     if securityish {
         for (name, _) in KNOWN_MISSING {
-            let present = tools.iter().any(|tool| tool.name.eq_ignore_ascii_case(name) || tool.name.to_lowercase().contains(&name.to_lowercase()));
+            let present = tools.iter().any(|tool| {
+                tool.name.eq_ignore_ascii_case(name)
+                    || tool.name.to_lowercase().contains(&name.to_lowercase())
+            });
             if !present {
                 suggested.push((*name).to_string());
             }
@@ -374,24 +1000,47 @@ mod tests {
 
     fn assert_real(plan: &StackPlan) {
         let tools = bundled_tools();
-        assert!(!plan.roles.is_empty() || !plan.gaps.is_empty(), "{}", plan.goal);
+        assert!(
+            !plan.roles.is_empty() || !plan.gaps.is_empty(),
+            "{}",
+            plan.goal
+        );
         for role in &plan.roles {
-            assert!(tools.iter().any(|tool| tool.name == role.pick), "invented pick {}", role.pick);
+            assert!(
+                tools.iter().any(|tool| tool.name == role.pick),
+                "invented pick {}",
+                role.pick
+            );
             if let Some(backup) = &role.backup {
-                assert!(tools.iter().any(|tool| tool.name == *backup), "invented backup {backup}");
+                assert!(
+                    tools.iter().any(|tool| tool.name == *backup),
+                    "invented backup {backup}"
+                );
             }
         }
         println!(
             "PLAN {}\n  picks: {}\n  gaps: {}\n  add: {}",
             plan.goal,
-            plan.roles.iter().map(|role| {
-                match &role.backup {
-                    Some(backup) => format!("{}={} ({})", role.role, role.pick, backup),
-                    None => format!("{}={}", role.role, role.pick),
-                }
-            }).collect::<Vec<_>>().join(" | "),
-            if plan.gaps.is_empty() { "none".into() } else { plan.gaps.join(", ") },
-            if plan.suggested_additions.is_empty() { "none".into() } else { plan.suggested_additions.join(", ") }
+            plan.roles
+                .iter()
+                .map(|role| {
+                    match &role.backup {
+                        Some(backup) => format!("{}={} ({})", role.role, role.pick, backup),
+                        None => format!("{}={}", role.role, role.pick),
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(" | "),
+            if plan.gaps.is_empty() {
+                "none".into()
+            } else {
+                plan.gaps.join(", ")
+            },
+            if plan.suggested_additions.is_empty() {
+                "none".into()
+            } else {
+                plan.suggested_additions.join(", ")
+            }
         );
     }
 
@@ -421,14 +1070,153 @@ mod tests {
         }
         let site = plan_stack(&tools, "build a website", None);
         let names: Vec<_> = site.roles.iter().map(|role| role.pick.as_str()).collect();
-        assert!(names.iter().any(|name| *name == "Figma" || *name == "Supabase" || *name == "Coolify"), "{names:?}");
+        assert!(
+            names
+                .iter()
+                .any(|name| *name == "Figma" || *name == "Supabase" || *name == "Coolify"),
+            "{names:?}"
+        );
         let red = plan_stack(&tools, "red team my web app", None);
         assert!(red.scope_note.contains("authorized"));
         assert!(red.roles.iter().any(|role| {
             let tools = bundled_tools();
-            tools.iter().any(|tool| tool.name == role.pick && (tool.topics.iter().any(|topic| topic == "safety" || topic == "testing")))
+            tools.iter().any(|tool| {
+                tool.name == role.pick
+                    && (tool
+                        .topics
+                        .iter()
+                        .any(|topic| topic == "safety" || topic == "testing"))
+            })
         }));
         assert!(red.suggested_additions.iter().any(|name| name == "Semgrep"));
-        assert!(!red.suggested_additions.iter().any(|name| name.eq_ignore_ascii_case("nuclei")));
+        assert!(!red
+            .suggested_additions
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case("nuclei")));
+    }
+
+    fn names_of(plan: &StackPlan) -> Vec<String> {
+        let mut names = Vec::new();
+        for role in &plan.roles {
+            names.push(role.pick.clone());
+            if let Some(backup) = &role.backup {
+                names.push(backup.clone());
+            }
+        }
+        names
+    }
+
+    #[test]
+    fn job_fit_follows_the_outcome() {
+        let tools = bundled_tools();
+
+        let site = plan_stack(&tools, "build a website with 3D", None);
+        assert_real(&site);
+        let site_names = names_of(&site);
+        assert!(
+            site.roles.iter().any(|role| role.role.contains("Website")
+                || role.pick == "Lovable"
+                || role.pick == "Figma"
+                || role.pick == "Supabase"
+                || role.pick == "Coolify"),
+            "{site:?}"
+        );
+        assert!(
+            !site_names.iter().any(|name| name == "Bitwarden"),
+            "password vault is not a website backend: {site_names:?}"
+        );
+        assert!(site.roles.len() >= 2, "{site:?}");
+        let assets = site.roles.iter().find(|role| role.role == "3D assets");
+        if let Some(role) = assets {
+            assert_ne!(role.pick, "Bitwarden");
+        }
+        assert!(
+            site_names
+                .iter()
+                .any(|name| name == "Figma" || name == "Lovable"),
+            "{site_names:?}"
+        );
+        assert!(
+            site_names.iter().any(|name| name == "Coolify"),
+            "{site_names:?}"
+        );
+        assert!(
+            site_names.iter().any(|name| name == "Supabase"),
+            "{site_names:?}"
+        );
+        assert!(
+            site.gaps.iter().any(|gap| gap == "3D on the web"),
+            "no in-browser 3D library should stay a gap: {:?}",
+            site.gaps
+        );
+        assert!(
+            site.roles
+                .iter()
+                .any(|role| role.role == "3D assets" && role.pick == "TRELLIS.2"),
+            "{site_names:?}"
+        );
+
+        let game = plan_stack(&tools, "3D racing game for Windows", None);
+        assert_real(&game);
+        let game_names = names_of(&game);
+        assert!(
+            game.roles
+                .iter()
+                .any(|role| role.role == "Game physics" && role.pick == "Jolt Physics"),
+            "{game_names:?}"
+        );
+        assert!(
+            game.roles
+                .iter()
+                .any(|role| role.role == "Game engine" && role.pick == "Unreal MCP"),
+            "{game_names:?}"
+        );
+        assert!(
+            !game_names.iter().any(|name| name == "Locally Uncensored"),
+            "a local image studio is not the Windows game: {game_names:?}"
+        );
+
+        let red = plan_stack(&tools, "red-team an app for security holes", None);
+        assert_real(&red);
+        let red_names = names_of(&red);
+        assert!(
+            !red_names.iter().any(|name| name == "Zero Breach Toolkit"),
+            "a spyware check is not an app test: {red_names:?}"
+        );
+        assert!(
+            red_names
+                .iter()
+                .any(|name| name == "Nuclei" || name == "Strix" || name == "Nmap"),
+            "app testing needs a scanner: {red_names:?}"
+        );
+        assert!(red.scope_note.contains("authorized"));
+
+        let phone = plan_stack(&tools, "check my phone for spyware", None);
+        assert_real(&phone);
+        let phone_names = names_of(&phone);
+        assert!(
+            phone_names.iter().any(|name| name == "Zero Breach Toolkit"),
+            "a spyware check should still find the spyware tool: {phone_names:?}"
+        );
+
+        let vault = plan_stack(&tools, "password manager for my team", None);
+        assert_real(&vault);
+        assert!(
+            names_of(&vault).iter().any(|name| name == "Bitwarden"),
+            "{:?}",
+            names_of(&vault)
+        );
+
+        let voice = plan_stack(&tools, "make a voice clone", None);
+        assert_real(&voice);
+        assert!(
+            voice.roles.iter().any(|role| {
+                tools.iter().any(|tool| {
+                    tool.name == role.pick && tool.topics.iter().any(|topic| topic == "voice")
+                })
+            }),
+            "{:?}",
+            names_of(&voice)
+        );
     }
 }

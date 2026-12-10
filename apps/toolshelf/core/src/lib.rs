@@ -4,13 +4,18 @@
 //! JavaScript. `cargo test` replays them. That is the same check Rust Anything's
 //! `gate` command makes: the port is done only when every recorded case matches.
 
+mod embed_doc;
 mod meaning;
 
 use serde::{Deserialize, Deserializer, Serialize};
 
 pub use meaning::{fused_ranked, fused_search, Ranked};
 
+pub mod catalog;
+pub mod mcpconfig;
 pub mod plan;
+pub use catalog::{cache_dir, choose_tools, REFRESH_URL};
+pub use mcpconfig::{mcp_launch, render_mcp_config, McpLaunch};
 pub use plan::plan_stack;
 
 fn string_or_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
@@ -52,6 +57,12 @@ pub struct Tool {
     pub on_pc: bool,
     #[serde(default)]
     pub link: String,
+    /// Jobs this entry actually delivers, in plain words ("game physics",
+    /// "website builder"). Optional. The shelf does not browse by these.
+    /// Routing uses them so a tool filed under a broad category can still
+    /// be chosen for the outcome it produces.
+    #[serde(default)]
+    pub outcomes: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -85,8 +96,8 @@ pub fn parse_jsonl(text: &str) -> Result<Vec<Tool>, String> {
         if line.is_empty() {
             continue;
         }
-        let mut tool: Tool = serde_json::from_str(line)
-            .map_err(|err| format!("line {}: {err}", index + 1))?;
+        let mut tool: Tool =
+            serde_json::from_str(line).map_err(|err| format!("line {}: {err}", index + 1))?;
         if tool.repo == "null" {
             tool.repo.clear();
         }
@@ -116,12 +127,21 @@ fn haystack(tool: &Tool) -> String {
 
 /// Same rule as `filterEntries` in viewer/filter.js.
 pub fn filter_entries(entries: &[Tool], cats: &[String], q: &str) -> Vec<Tool> {
-    let selected: Vec<&str> = cats.iter().map(|cat| cat.as_str()).filter(|cat| !cat.is_empty()).collect();
+    let selected: Vec<&str> = cats
+        .iter()
+        .map(|cat| cat.as_str())
+        .filter(|cat| !cat.is_empty())
+        .collect();
     let query = q.trim().to_lowercase();
     entries
         .iter()
         .filter(|entry| {
-            if !selected.is_empty() && !entry.topics.iter().any(|topic| selected.contains(&topic.as_str())) {
+            if !selected.is_empty()
+                && !entry
+                    .topics
+                    .iter()
+                    .any(|topic| selected.contains(&topic.as_str()))
+            {
                 return false;
             }
             if query.is_empty() {
@@ -135,9 +155,28 @@ pub fn filter_entries(entries: &[Tool], cats: &[String], q: &str) -> Vec<Tool> {
 
 fn topic_order_default() -> Vec<String> {
     [
-        "3d", "animation", "video", "pictures", "looks", "voice", "design", "skills", "agents",
-        "coding", "models", "memory", "connectors", "web", "business", "social", "money", "learn",
-        "computer", "safety", "testing", "intel",
+        "3d",
+        "animation",
+        "video",
+        "pictures",
+        "looks",
+        "voice",
+        "design",
+        "skills",
+        "agents",
+        "coding",
+        "models",
+        "memory",
+        "connectors",
+        "web",
+        "business",
+        "social",
+        "money",
+        "learn",
+        "computer",
+        "safety",
+        "testing",
+        "intel",
     ]
     .into_iter()
     .map(str::to_string)
@@ -146,7 +185,11 @@ fn topic_order_default() -> Vec<String> {
 
 /// Same membership rule as `groupEntries` in viewer/filter.js.
 pub fn group_entries(entries: &[Tool], cats: &[String], topic_order: &[String]) -> Vec<Group> {
-    let selected: Vec<&str> = cats.iter().map(|cat| cat.as_str()).filter(|cat| !cat.is_empty()).collect();
+    let selected: Vec<&str> = cats
+        .iter()
+        .map(|cat| cat.as_str())
+        .filter(|cat| !cat.is_empty())
+        .collect();
     let homes: Vec<String> = if selected.is_empty() {
         if topic_order.is_empty() {
             topic_order_default()
@@ -156,12 +199,17 @@ pub fn group_entries(entries: &[Tool], cats: &[String], topic_order: &[String]) 
     } else {
         selected.iter().map(|id| (*id).to_string()).collect()
     };
-    let mut buckets: Vec<(String, Vec<String>)> = homes.into_iter().map(|id| (id, Vec::new())).collect();
+    let mut buckets: Vec<(String, Vec<String>)> =
+        homes.into_iter().map(|id| (id, Vec::new())).collect();
     let mut sorted = entries.to_vec();
     sorted.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     for entry in &sorted {
         if !selected.is_empty() {
-            if let Some(home) = selected.iter().copied().find(|id| entry.topics.iter().any(|topic| topic == id)) {
+            if let Some(home) = selected
+                .iter()
+                .copied()
+                .find(|id| entry.topics.iter().any(|topic| topic == id))
+            {
                 if let Some((_, items)) = buckets.iter_mut().find(|(id, _)| id == home) {
                     items.push(entry.name.clone());
                 }
@@ -200,11 +248,42 @@ mod tests {
     #[test]
     fn recorded_filter_cases_match_javascript() {
         let tools = bundled_tools();
-        assert_eq!(tools.len(), 263, "the shelf still has every tool, including Rust Anything");
-        let cases: Vec<Case> = serde_json::from_str(include_str!("../../fixtures/filter_cases.json"))
-            .expect("fixtures");
+        let listed = include_str!("../../../../tools.jsonl")
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .count();
+        assert_eq!(
+            tools.len(),
+            listed,
+            "the built-in list is the tools.jsonl in this repo"
+        );
+        assert!(tools.iter().any(|tool| tool.name == "Rust Anything"));
+        assert!(
+            tools.iter().any(|tool| tool.name == "Jolt Physics"),
+            "new tools are in the list the app ships"
+        );
+        let cases: Vec<Case> =
+            serde_json::from_str(include_str!("../../fixtures/filter_cases.json"))
+                .expect("fixtures");
         assert!(cases.len() >= 4);
-        for case in cases {
+
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let node = std::process::Command::new("node")
+            .arg("scripts/filter_expect.mjs")
+            .current_dir(&root)
+            .output();
+        let Ok(node) = node else {
+            eprintln!("node is not installed; checked the shelf size and skipped the JS replay");
+            return;
+        };
+        assert!(
+            node.status.success(),
+            "filter_expect failed: {}",
+            String::from_utf8_lossy(&node.stderr)
+        );
+        let expected: Vec<Case> = serde_json::from_slice(&node.stdout).expect("filter_expect json");
+        assert_eq!(expected.len(), cases.len());
+        for case in expected {
             let got: Vec<String> = filter_entries(&tools, &case.cats, &case.q)
                 .into_iter()
                 .map(|tool| tool.name)
@@ -221,7 +300,13 @@ mod tests {
         assert_eq!(groups[0].id, "3d");
         assert!(groups[0].names.iter().any(|name| name == "Blender"));
         assert!(groups[0].names.iter().all(|name| {
-            tools.iter().find(|tool| &tool.name == name).unwrap().topics.iter().any(|topic| topic == "3d")
+            tools
+                .iter()
+                .find(|tool| &tool.name == name)
+                .unwrap()
+                .topics
+                .iter()
+                .any(|topic| topic == "3d")
         }));
     }
 }

@@ -557,16 +557,29 @@ async function boot() {
   }
   readUrl();
   render();
-  const mcpConfig = `{
-  "mcpServers": {
-    "tool-shelf": {
-      "command": "ToolShelfRouter.exe"
+  if (window.__TAURI_INTERNALS__) {
+    try {
+      const fresh = await window.__TAURI_INTERNALS__.invoke("refresh_tools");
+      if (Array.isArray(fresh) && fresh.length) {
+        const before = state.tools.map((tool) => tool.name).join("\n");
+        const after = fresh.map((tool) => tool.name).join("\n");
+        if (before !== after) {
+          state.tools = fresh;
+          render();
+        }
+      }
+    } catch (err) {
+      console.error(err);
     }
   }
-}
-
-HTTP, if the router window is already on: http://127.0.0.1:8792/mcp
-`;
+  const fallbackMcp = (client) => {
+    const command = "C:\\\\Path\\\\To\\\\ToolShelfRouter.exe";
+    if (client === "codex") {
+      return "# Replace the command with the full path to ToolShelfRouter.exe\n# Streamable HTTP, if the router is already on: http://127.0.0.1:8792/mcp\n\n[mcp_servers.tool-shelf]\ncommand = 'C:\\Path\\To\\ToolShelfRouter.exe'\n";
+    }
+    const type = client === "claude-code" ? '\n      "type": "stdio",' : "";
+    return `{\n  "mcpServers": {\n    "tool-shelf": {${type}\n      "command": "${command}"\n    }\n  }\n}\n`;
+  };
   const routerButton = document.getElementById("router");
   routerButton.addEventListener("click", async () => {
     const on = routerButton.getAttribute("aria-pressed") === "true";
@@ -590,12 +603,14 @@ HTTP, if the router window is already on: http://127.0.0.1:8792/mcp
 {"mcpServers":{"tool-shelf":{"command":"ToolShelfRouter.exe"}}}
 3. Before you change anything, make a backup copy of the config file, then show me the exact change and wait for my yes before saving it.
 4. Do not touch any other MCP server in the config.
-5. After it is saved and reloaded, list the tool-shelf tools you can see (plan_stack, route_tool, search, get_tool, and the category list) so I know it works.
+5. After it is saved and reloaded, list the tool-shelf tools you can see (plan_stack, route_tool, search_tools, get_tool, list_categories, read_skill, and install_guide) so I know it works.
 `;
   const usePrompt = `Use my Tool Shelf (the tool-shelf MCP server) as your toolbox.
 
 - For any new build or job, call plan_stack first. It returns a stack from the tools on my shelf, the build order, and the gaps.
-- To pick one tool for one need, call route_tool with a short description of the need. Use search and get_tool for more detail.
+- To pick one tool for one need, call route_tool with a short description of the need. Use search_tools, get_tool, and list_categories for more detail.
+- When the pick is a skill, call read_skill and follow that SKILL.md.
+- When you need to install or run a pick, call install_guide. It returns the docs link and the install steps. It does not install anything.
 - Only recommend tools that Tool Shelf returns. Never invent a tool, and if the shelf has a gap, say so.
 - Never install anything unless I say yes first. Recommend, then wait for my go.
 `;
@@ -626,8 +641,19 @@ HTTP, if the router window is already on: http://127.0.0.1:8792/mcp
   wireCopy("copy-setup", setupPrompt);
   wireCopy("copy-use", usePrompt);
   document.getElementById("copy-mcp").addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(mcpConfig); } catch (err) { /* the button still shows the config in the title */ }
-    document.getElementById("copy-mcp").textContent = "Copied";
+    const button = document.getElementById("copy-mcp");
+    const client = (document.getElementById("mcp-client") || {}).value || "codex";
+    let text = fallbackMcp(client);
+    if (window.__TAURI_INTERNALS__) {
+      try {
+        const live = await window.__TAURI_INTERNALS__.invoke("mcp_config", { client });
+        if (live) text = live;
+      } catch (err) { console.error(err); }
+    }
+    const ok = await copyText(text);
+    button.textContent = ok ? "Copied" : "Copy failed";
+    button.dataset.copied = ok ? "yes" : "no";
+    setTimeout(() => { button.textContent = "Copy MCP config"; }, 1500);
   });
   document.getElementById("mode").addEventListener("click", () => {
     applyMode(document.body.classList.contains("dark") ? "light" : "dark");

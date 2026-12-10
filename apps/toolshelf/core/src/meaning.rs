@@ -1,6 +1,7 @@
+use crate::embed_doc::{embed_document, fingerprint};
 use crate::Tool;
 use model2vec_rs::model::StaticModel;
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
 
 const TOKENIZER: &[u8] = include_bytes!("../.model/tokenizer.json");
 const WEIGHTS: &[u8] = include_bytes!("../.model/model.safetensors");
@@ -8,28 +9,111 @@ const CONFIG: &[u8] = include_bytes!("../.model/config.json");
 const VECTORS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/tool_vectors.bin"));
 
 const STOP: &[&str] = &[
-    "a", "an", "the", "my", "to", "of", "in", "on", "for", "with", "and", "or", "into", "your", "me", "it", "from", "that", "this", "want", "make",
+    "a", "an", "the", "my", "to", "of", "in", "on", "for", "with", "and", "or", "into", "your",
+    "me", "it", "from", "that", "this", "want", "make",
 ];
 
-struct Vectors {
+#[derive(Clone)]
+struct Packed {
+    fingerprint: u64,
     count: usize,
     dim: usize,
-    data: Vec<f32>,
+    data: Arc<Vec<f32>>,
 }
 
-fn vectors() -> &'static Vectors {
-    static PARSED: OnceLock<Vectors> = OnceLock::new();
-    PARSED.get_or_init(|| {
-        assert!(VECTORS.starts_with(b"M2V1"), "tool vectors");
-        let count = u32::from_le_bytes(VECTORS[4..8].try_into().unwrap()) as usize;
-        let dim = u32::from_le_bytes(VECTORS[8..12].try_into().unwrap()) as usize;
-        let mut data = Vec::with_capacity(count * dim);
-        for chunk in VECTORS[12..].chunks_exact(4) {
-            data.push(f32::from_le_bytes(chunk.try_into().unwrap()));
+fn tool_document(tool: &Tool) -> String {
+    embed_document(
+        &tool.name,
+        tool.category.as_deref().unwrap_or(""),
+        &tool.description,
+        &tool.use_cases.join(" "),
+        &tool.outcomes.join(" "),
+    )
+}
+
+fn documents(tools: &[Tool]) -> Vec<String> {
+    tools.iter().map(tool_document).collect()
+}
+
+/// Vectors baked for the list that was current when this binary was built.
+/// A different list does not use them.
+fn baked() -> Option<Packed> {
+    static PARSED: OnceLock<Option<Packed>> = OnceLock::new();
+    PARSED
+        .get_or_init(|| {
+            if VECTORS.len() < 20 || !VECTORS.starts_with(b"M2V1") {
+                return None;
+            }
+            let count = u32::from_le_bytes(VECTORS[4..8].try_into().ok()?) as usize;
+            let dim = u32::from_le_bytes(VECTORS[8..12].try_into().ok()?) as usize;
+            let stamp = u64::from_le_bytes(VECTORS[12..20].try_into().ok()?);
+            let mut data = Vec::with_capacity(count.saturating_mul(dim));
+            for chunk in VECTORS[20..].chunks_exact(4) {
+                data.push(f32::from_le_bytes(chunk.try_into().ok()?));
+            }
+            if dim == 0 || data.len() != count * dim {
+                return None;
+            }
+            Some(Packed {
+                fingerprint: stamp,
+                count,
+                dim,
+                data: Arc::new(data),
+            })
+        })
+        .clone()
+}
+
+fn encode_list(docs: &[String]) -> Option<Arc<Vec<f32>>> {
+    let rows =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| model().encode(docs))).ok()?;
+    let dim = rows.first().map(|row| row.len()).unwrap_or(0);
+    if dim == 0 || rows.len() != docs.len() || rows.iter().any(|row| row.len() != dim) {
+        return None;
+    }
+    let mut data = Vec::with_capacity(rows.len() * dim);
+    for row in &rows {
+        data.extend_from_slice(row);
+    }
+    Some(Arc::new(data))
+}
+
+/// Vectors for this exact list. The baked copy is used when the list matches
+/// the build. Any other size or content is embedded on the spot and cached.
+/// A failure here means keyword ranking only, never a crash.
+fn packed_for(tools: &[Tool]) -> Option<Packed> {
+    if tools.is_empty() {
+        return Some(Packed {
+            fingerprint: 0,
+            count: 0,
+            dim: 0,
+            data: Arc::new(Vec::new()),
+        });
+    }
+    let docs = documents(tools);
+    let stamp = fingerprint(&docs);
+    if let Some(baked) = baked() {
+        if baked.fingerprint == stamp && baked.count == tools.len() {
+            return Some(baked);
         }
-        assert_eq!(data.len(), count * dim);
-        Vectors { count, dim, data }
-    })
+    }
+    static CACHE: Mutex<Option<(u64, Packed)>> = Mutex::new(None);
+    let mut cache = CACHE.lock().unwrap_or_else(|poison| poison.into_inner());
+    if let Some((cached, packed)) = cache.as_ref() {
+        if *cached == stamp {
+            return Some(packed.clone());
+        }
+    }
+    let data = encode_list(&docs)?;
+    let dim = data.len() / tools.len();
+    let packed = Packed {
+        fingerprint: stamp,
+        count: tools.len(),
+        dim,
+        data,
+    };
+    *cache = Some((stamp, packed.clone()));
+    Some(packed)
 }
 
 fn model() -> &'static StaticModel {
@@ -88,6 +172,7 @@ fn keyword_score(tool: &Tool, query: &str) -> i32 {
         &tool.keywords.join(" "),
         &tool.use_cases.join(" "),
         &tool.topics.join(" "),
+        &tool.outcomes.join(" "),
         tool.category.as_deref().unwrap_or(""),
     ]
     .join("\n")
@@ -124,13 +209,27 @@ pub fn fused_ranked(tools: &[Tool], query: &str) -> Vec<Ranked> {
     let query = query.trim().to_lowercase();
     if query.is_empty() {
         return (0..tools.len())
-            .map(|index| Ranked { index, score: 0.0, keyword: 0 })
+            .map(|index| Ranked {
+                index,
+                score: 0.0,
+                keyword: 0,
+            })
             .collect();
     }
-    let packed = vectors();
-    assert_eq!(packed.count, tools.len(), "vector count");
-    let embedded = model().encode_single(&query);
-    assert_eq!(embedded.len(), packed.dim);
+    let packed = packed_for(tools);
+    let embedded = if packed.as_ref().is_some_and(|packed| packed.dim > 0) {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            model().encode_single(&query)
+        }))
+        .ok()
+    } else {
+        None
+    };
+    let embedded = embedded.filter(|row| {
+        packed
+            .as_ref()
+            .is_some_and(|packed| row.len() == packed.dim && packed.count == tools.len())
+    });
 
     let mut keyword: Vec<(i32, usize)> = tools
         .iter()
@@ -142,14 +241,21 @@ pub fn fused_ranked(tools: &[Tool], query: &str) -> Vec<Ranked> {
         .collect();
     keyword.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
 
-    let mut meaning: Vec<(f32, usize)> = (0..tools.len())
-        .map(|index| {
-            let row = &packed.data[index * packed.dim..(index + 1) * packed.dim];
-            let dot: f32 = row.iter().zip(&embedded).map(|(a, b)| a * b).sum();
-            (dot, index)
-        })
-        .collect();
-    meaning.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal).then(a.1.cmp(&b.1)));
+    let mut meaning: Vec<(f32, usize)> = Vec::new();
+    if let (Some(packed), Some(embedded)) = (packed.as_ref(), embedded.as_ref()) {
+        meaning = (0..tools.len())
+            .map(|index| {
+                let row = &packed.data[index * packed.dim..(index + 1) * packed.dim];
+                let dot: f32 = row.iter().zip(embedded).map(|(a, b)| a * b).sum();
+                (dot, index)
+            })
+            .collect();
+        meaning.sort_by(|a, b| {
+            b.0.partial_cmp(&a.0)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.1.cmp(&b.1))
+        });
+    }
 
     let content_words = query
         .split_whitespace()
@@ -178,12 +284,20 @@ pub fn fused_ranked(tools: &[Tool], query: &str) -> Vec<Ranked> {
             keyword: keyword_score(&tools[index], &query),
         })
         .collect();
-    order.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal).then(a.index.cmp(&b.index)));
+    order.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.index.cmp(&b.index))
+    });
     order
 }
 
 pub fn fused_search(tools: &[Tool], query: &str) -> Vec<usize> {
-    fused_ranked(tools, query).into_iter().map(|row| row.index).collect()
+    fused_ranked(tools, query)
+        .into_iter()
+        .map(|row| row.index)
+        .collect()
 }
 
 #[cfg(test)]
@@ -213,17 +327,56 @@ mod tests {
         assert!(
             voice.iter().any(|name| {
                 let tools = bundled_tools();
-                tools.iter().any(|tool| tool.name == *name && tool.topics.iter().any(|topic| topic == "voice"))
+                tools.iter().any(|tool| {
+                    tool.name == *name && tool.topics.iter().any(|topic| topic == "voice")
+                })
             }),
             "{voice:?}"
         );
         assert!(
             trade.iter().any(|name| {
                 let tools = bundled_tools();
-                tools.iter().any(|tool| tool.name == *name && tool.topics.iter().any(|topic| topic == "money"))
+                tools.iter().any(|tool| {
+                    tool.name == *name && tool.topics.iter().any(|topic| topic == "money")
+                })
             }),
             "{trade:?}"
         );
         assert_eq!(exact[0], "Blender");
+    }
+
+    #[test]
+    fn a_different_list_size_still_ranks() {
+        let tools = bundled_tools();
+        let fewer = tools.iter().take(4).cloned().collect::<Vec<_>>();
+        let ranked = fused_ranked(&fewer, "voice clone");
+        assert_eq!(ranked.len(), fewer.len());
+        let mut more = tools.clone();
+        more.push(crate::Tool {
+            name: "Shelf Probe".into(),
+            repo: "example/shelf-probe".into(),
+            shelf: None,
+            category: Some("Coding".into()),
+            summary: "A probe entry added after the binary was built.".into(),
+            description: "Used to prove search still answers when the list grows.".into(),
+            how_used: String::new(),
+            keywords: vec!["probe".into()],
+            note: None,
+            kind: "tool".into(),
+            topics: vec!["coding".into()],
+            details: String::new(),
+            use_cases: Vec::new(),
+            build_ideas: Vec::new(),
+            pairs_with: Vec::new(),
+            content_status: String::new(),
+            on_pc: false,
+            link: String::new(),
+            outcomes: vec!["list growth".into()],
+        });
+        let ranked = fused_ranked(&more, "Shelf Probe");
+        assert_eq!(ranked.len(), more.len());
+        assert_eq!(more[ranked[0].index].name, "Shelf Probe");
+        let empty = fused_ranked(&[], "anything");
+        assert!(empty.is_empty());
     }
 }

@@ -15,6 +15,12 @@
         <span data-tauri-drag-region>GitHub Tools</span>
         <button type="button" class="mode" id="mode" aria-pressed="false">Light mode</button>
         <button type="button" class="mode" id="router" aria-pressed="false">Router: off</button>
+        <select id="mcp-client" class="mode" aria-label="Which app this MCP config is for">
+          <option value="codex" selected>Codex</option>
+          <option value="claude-desktop">Claude Desktop</option>
+          <option value="claude-code">Claude Code</option>
+          <option value="cursor">Cursor</option>
+        </select>
         <button type="button" class="mode" id="copy-mcp">Copy MCP config</button>
         <button type="button" class="mode" id="copy-setup">Copy setup prompt</button>
         <button type="button" class="mode" id="copy-use">Copy use-toolbox prompt</button>

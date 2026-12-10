@@ -437,13 +437,15 @@ function card(entry, groupId, topic, near = false) {
     article.append(line);
   }
 
-  if (entry.repo && entry.repo.includes("/")) {
+  const direct = entry.link && /^https?:\/\//.test(entry.link) ? entry.link : "";
+  const repo = entry.repo && entry.repo.includes("/") && !entry.repo.includes(" ") ? entry.repo : "";
+  if (direct || repo) {
     const link = document.createElement("a");
     link.className = "card__link";
-    link.href = `https://github.com/${entry.repo}`;
+    link.href = direct || `https://github.com/${repo}`;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    link.textContent = entry.repo;
+    link.textContent = direct ? direct.replace(/^https?:\/\//, "") : repo;
     article.append(link);
   } else {
     const quiet = document.createElement("p");
