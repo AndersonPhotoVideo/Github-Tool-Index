@@ -15,4 +15,7 @@ assert.match(page, /value="claude-code"/);
 assert.match(page, /value="cursor"/);
 assert.match(app, /mcp-client/);
 assert.match(app, /\[mcp_servers\.tool-shelf\]/);
+assert.match(app, /COST_FILTERS/);
+assert.match(app, /Freemium/);
+assert.match(app, /function costTag/);
 console.log("prompts ok");

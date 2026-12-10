@@ -218,6 +218,16 @@ def main() -> None:
     if len(names) != len(set(names)):
         failures.append("duplicate names")
 
+    costs = {"free", "freemium", "paid", "unknown"}
+    for entry in entries:
+        if entry.get("cost") not in costs:
+            failures.append(f"{entry['name']} has cost {entry.get('cost')!r}")
+        if not str(entry.get("cost_note") or "").strip():
+            failures.append(f"{entry['name']} has no cost note")
+        source = str(entry.get("cost_source") or "")
+        if not source.startswith("http"):
+            failures.append(f"{entry['name']} has no cost source")
+
     topics = {item["id"] for item in json.loads((ROOT / "design" / "topics.json").read_text())}
     kinds = {"skill", "tool", "app", "model", "mcp", "library"}
 

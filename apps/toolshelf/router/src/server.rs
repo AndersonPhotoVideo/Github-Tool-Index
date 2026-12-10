@@ -13,7 +13,7 @@ use rmcp::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use shelf_core::{fused_ranked, plan_stack, route_order, Tool};
+use shelf_core::{cost_filter_active, cost_match, fused_ranked, plan_stack, route_order, Tool};
 use std::sync::Arc;
 
 const INSTRUCTIONS: &str = "Tool Shelf is Tyler's index of tools, skills, models, and MCP servers. \
@@ -34,6 +34,9 @@ pub struct RouteArgs {
     /// Extra limits, such as "local only" or "Windows".
     #[serde(default)]
     pub constraints: Option<String>,
+    /// Optional cost: free, freemium, paid, or unknown. Omit it to search the whole shelf.
+    #[serde(default)]
+    pub cost: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -44,6 +47,9 @@ pub struct SearchArgs {
     pub topic: Option<String>,
     #[serde(default)]
     pub top_k: Option<u32>,
+    /// Optional cost: free, freemium, paid, or unknown. Omit it to search the whole shelf.
+    #[serde(default)]
+    pub cost: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -57,6 +63,9 @@ pub struct PlanArgs {
     pub goal: String,
     #[serde(default)]
     pub constraints: Option<String>,
+    /// Optional cost: free, freemium, paid, or unknown. Omit it to plan from the whole shelf.
+    #[serde(default)]
+    pub cost: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -128,9 +137,32 @@ fn pick_json(tools: &[Tool], index: usize, score: f32, best: f32, alts: &[usize]
         "local_path": Value::Null,
         "repo": tool.repo,
         "link": tool.link,
+        "cost": tool.cost,
+        "cost_note": tool.cost_note,
         "mcp": tool.kind == "mcp",
         "alternatives": alts.iter().filter_map(|i| tools.get(*i).map(|tool| tool.name.clone())).collect::<Vec<_>>(),
     })
+}
+
+fn scoped<'a>(tools: &'a [Tool], cost: Option<&str>) -> std::borrow::Cow<'a, [Tool]> {
+    let filter = cost.unwrap_or("").trim();
+    if !cost_filter_active(filter) {
+        return std::borrow::Cow::Borrowed(tools);
+    }
+    std::borrow::Cow::Owned(
+        tools
+            .iter()
+            .filter(|tool| cost_match(tool, filter))
+            .cloned()
+            .collect(),
+    )
+}
+
+fn cost_pair(tools: &[Tool], name: &str) -> (String, String) {
+    match find(tools, name) {
+        Some(tool) => (tool.cost.clone(), tool.cost_note.clone()),
+        None => (String::new(), String::new()),
+    }
 }
 
 fn text_result(value: Value) -> Result<CallToolResult, McpError> {
@@ -150,17 +182,24 @@ impl Shelf {
     }
 
     #[tool(
-        description = "Start here for any new build or job: a website, a desktop app, a red team, a scraper, a video, a trading bot, a skill, or anything else. Breaks the goal into roles and returns a stack made only from tools already on the shelf. Call this before route_tool when the person is starting work, not asking for one tool."
+        description = "Start here for any new build or job: a website, a desktop app, a red team, a scraper, a video, a trading bot, a skill, or anything else. Breaks the goal into roles and returns a stack made only from tools already on the shelf. Call this before route_tool when the person is starting work, not asking for one tool. Optional cost filters the shelf first, for example cost free."
     )]
     fn plan_stack(
         &self,
         Parameters(args): Parameters<PlanArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let plan = plan_stack(&self.tools, &args.goal, args.constraints.as_deref());
+        let tools = scoped(&self.tools, args.cost.as_deref());
+        let plan = plan_stack(&tools, &args.goal, args.constraints.as_deref());
         let roles: Vec<Value> = plan
             .roles
             .iter()
             .map(|role| {
+                let (cost, cost_note) = cost_pair(&tools, &role.pick);
+                let (backup_cost, backup_cost_note) = role
+                    .backup
+                    .as_deref()
+                    .map(|name| cost_pair(&tools, name))
+                    .unwrap_or_default();
                 json!({
                     "role": role.role,
                     "pick": role.pick,
@@ -171,6 +210,10 @@ impl Shelf {
                     "backup": role.backup,
                     "confidence": (role.confidence * 100.0).round() / 100.0,
                     "gap": role.gap,
+                    "cost": cost,
+                    "cost_note": cost_note,
+                    "backup_cost": backup_cost,
+                    "backup_cost_note": backup_cost_note,
                 })
             })
             .collect();
@@ -185,12 +228,13 @@ impl Shelf {
     }
 
     #[tool(
-        description = "Pick the best single tool on the shelf for one query. Uses the same meaning search as the Tool Shelf app. Returns ranked picks with why, confidence, how to use it, whether it is on this PC, and alternatives. If the pick is an MCP server, the result includes how to connect it. Call plan_stack instead when the person is starting a whole project or job."
+        description = "Pick the best single tool on the shelf for one query. Uses the same meaning search as the Tool Shelf app. Returns ranked picks with why, confidence, how to use it, whether it is on this PC, and alternatives. If the pick is an MCP server, the result includes how to connect it. Call plan_stack instead when the person is starting a whole project or job. Optional cost filters the shelf first, for example cost free."
     )]
     fn route_tool(
         &self,
         Parameters(args): Parameters<RouteArgs>,
     ) -> Result<CallToolResult, McpError> {
+        let tools = scoped(&self.tools, args.cost.as_deref());
         let mut query = args.query.clone();
         if let Some(extra) = args
             .constraints
@@ -201,8 +245,8 @@ impl Shelf {
             query.push(' ');
             query.push_str(extra);
         }
-        let ranked = fused_ranked(&self.tools, &query);
-        let order = route_order(&self.tools, &query);
+        let ranked = fused_ranked(&tools, &query);
+        let order = route_order(&tools, &query);
         let top_k = args.top_k.unwrap_or(5).clamp(1, 12) as usize;
         let best = ranked.first().map(|row| row.score).unwrap_or(1.0);
         let picks: Vec<Value> = order
@@ -217,7 +261,7 @@ impl Shelf {
                     .unwrap_or(0.0);
                 let alts: Vec<usize> = order.iter().skip(place + 1).take(2).copied().collect();
                 pick_json(
-                    &self.tools,
+                    &tools,
                     *index,
                     score.max(best * 0.01),
                     best.max(score),
@@ -229,20 +273,21 @@ impl Shelf {
     }
 
     #[tool(
-        description = "Search the shelf by words and meaning. Optional topic id filters the list, for example 3d, money, safety, testing, or models."
+        description = "Search the shelf by words and meaning. Optional topic id filters the list, for example 3d, money, safety, testing, or models. Optional cost filters by free, freemium, paid, or unknown."
     )]
     fn search_tools(
         &self,
         Parameters(args): Parameters<SearchArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let ranked = fused_ranked(&self.tools, &args.query);
+        let tools = scoped(&self.tools, args.cost.as_deref());
+        let ranked = fused_ranked(&tools, &args.query);
         let top_k = args.top_k.unwrap_or(8).clamp(1, 20) as usize;
         let topic = args.topic.unwrap_or_default();
         let names: Vec<Value> = ranked
             .iter()
             .filter(|row| {
                 topic.is_empty()
-                    || self.tools[row.index]
+                    || tools[row.index]
                         .topics
                         .iter()
                         .any(|item| item == &topic)
@@ -250,10 +295,12 @@ impl Shelf {
             .take(top_k)
             .map(|row| {
                 json!({
-                    "name": self.tools[row.index].name,
-                    "summary": self.tools[row.index].summary,
-                    "kind": self.tools[row.index].kind,
-                    "category": self.tools[row.index].category,
+                    "name": tools[row.index].name,
+                    "summary": tools[row.index].summary,
+                    "kind": tools[row.index].kind,
+                    "category": tools[row.index].category,
+                    "cost": tools[row.index].cost,
+                    "cost_note": tools[row.index].cost_note,
                 })
             })
             .collect();
@@ -279,6 +326,9 @@ impl Shelf {
             "local_path": Value::Null,
             "repo": tool.repo,
             "link": tool.link,
+            "cost": tool.cost,
+            "cost_note": tool.cost_note,
+            "cost_source": tool.cost_source,
             "use_cases": tool.use_cases,
             "pairs_with": tool.pairs_with,
             "outcomes": tool.outcomes,
@@ -460,5 +510,29 @@ impl ServerHandler for Shelf {
             "shelf://index",
         )])
         .into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use shelf_core::bundled_tools;
+
+    #[test]
+    fn cost_filter_drops_other_costs_and_an_empty_filter_keeps_the_shelf() {
+        let tools = bundled_tools();
+        let all = scoped(&tools, None);
+        assert_eq!(all.len(), tools.len());
+        let ignored = scoped(&tools, Some("nope"));
+        assert_eq!(ignored.len(), tools.len());
+        let free = scoped(&tools, Some("free"));
+        assert!(free.len() < tools.len());
+        assert!(free.iter().all(|tool| tool.cost == "free"));
+        let paid = scoped(&tools, Some("paid"));
+        assert!(paid.iter().all(|tool| tool.cost == "paid"));
+        assert!(paid.iter().any(|tool| tool.name == "Keepa MCP"));
+        assert!(!free.iter().any(|tool| tool.name == "Keepa MCP"));
+        let ranked = fused_ranked(&free, "Keepa");
+        assert!(ranked.iter().all(|row| free[row.index].cost == "free"));
     }
 }

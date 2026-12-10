@@ -34,6 +34,15 @@ unchanged. A consumer that only knows the old fields can ignore the new ones.
 | `on_pc` | boolean | no | `true` when Tyler has said this one is on his PC. The shelf then says "On your PC" |
 | `link` | string | no | A page when the entry is not a GitHub `owner/name`, such as a Hugging Face model or a product site |
 | `outcomes` | array of strings | no | Plain-language jobs the entry delivers, such as `game physics` or `website builder`. Routing uses these. The shelf does not browse by them |
+| `cost` | string | yes | What it costs to use. One of `free`, `freemium`, `paid`, `unknown` |
+| `cost_note` | string | yes | One sentence on why that value was chosen |
+| `cost_source` | string | yes | The page that decision came from: a license file, the GitHub license API via the repo page, or the official pricing page |
+
+`free` means you can use it at no cost. That includes open-source licenses and free desktop apps.
+`freemium` means there is a free tier or a free self-hosted core, and also a paid hosted plan or paid extras.
+`paid` means you have to pay before you can use it.
+`unknown` is only for an entry whose license and pricing page could not be read.
+The value is taken from the repo license or the official pricing page, not from the name.
 
 `mcp` is a connector (a Model Context Protocol server). The page says
 "Connector" so the screen stays in plain words. The file keeps `mcp` because

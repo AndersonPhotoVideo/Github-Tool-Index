@@ -48,6 +48,7 @@ const state = {
   byId: new Map(),
   cats: [],
   q: "",
+  cost: "",
   allShut: false,
   pickerOpen: false,
   index: null,
@@ -100,6 +101,8 @@ function readUrl() {
     .map((part) => part.trim())
     .filter((id) => known.has(id));
   state.q = params.get("q") || "";
+  const cost = (params.get("cost") || "").toLowerCase();
+  state.cost = ["free", "freemium", "paid"].includes(cost) ? cost : "";
   state.allShut = params.get("folded") === "1";
   searchEl.value = state.q;
 }
@@ -109,6 +112,7 @@ function writeUrl() {
   const params = new URLSearchParams();
   if (state.cats.length) params.set("cat", state.cats.join(","));
   if (state.q.trim()) params.set("q", state.q.trim());
+  if (state.cost) params.set("cost", state.cost);
   if (state.allShut) params.set("folded", "1");
   const next = params.toString();
   writingUrl = true;
@@ -136,7 +140,15 @@ function writeUrl() {
 }
 
 function matching(cats) {
-  return filterEntries(state.entries, { cats, q: state.q });
+  return filterEntries(state.entries, { cats, q: state.q, cost: state.cost });
+}
+
+function paintCost() {
+  for (const button of document.querySelectorAll("#cost-filter button")) {
+    const on = (button.dataset.cost || "") === state.cost;
+    button.classList.toggle("button--solid", on);
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+  }
 }
 
 function topicById(id) {
@@ -402,6 +414,12 @@ function card(entry, groupId, topic, near = false) {
   kind.className = "chip";
   kind.textContent = KIND_LABEL[entry.kind] || "Tool";
   top.append(kind);
+  const cost = document.createElement("span");
+  cost.className = "chip";
+  const costName = { free: "Free", freemium: "Freemium", paid: "Paid", unknown: "Unknown" };
+  cost.textContent = costName[String(entry.cost || "").toLowerCase()] || "Unknown";
+  if (entry.cost_note) cost.title = entry.cost_note;
+  top.append(cost);
   if (near) {
     const nearChip = document.createElement("span");
     nearChip.className = "chip";
@@ -480,7 +498,8 @@ function card(entry, groupId, topic, near = false) {
 }
 
 function render() {
-  document.body.dataset.filtered = state.cats.length ? "1" : "0";
+  document.body.dataset.filtered = state.cats.length || state.cost ? "1" : "0";
+  paintCost();
   renderPicked();
   renderTiles();
   renderTools();
@@ -506,6 +525,13 @@ function setAllShut(shut) {
   }
   writeUrl();
 }
+
+document.getElementById("cost-filter").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  state.cost = button.dataset.cost || "";
+  render();
+});
 
 document.getElementById("open-all").addEventListener("click", () => setAllShut(false));
 document.getElementById("fold-all").addEventListener("click", () => setAllShut(true));

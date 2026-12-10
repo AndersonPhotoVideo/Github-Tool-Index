@@ -139,6 +139,9 @@ fn split_repo(repo: &str) -> Option<(&str, &str)> {
 }
 
 fn fetch_github(tool: &Tool) -> Result<Value, String> {
+    if std::env::var("TOOLSHELF_SKILL_OFFLINE").ok().as_deref() == Some("1") {
+        return Err("offline".into());
+    }
     let (owner, name) = split_repo(&tool.repo)
         .ok_or_else(|| "This entry has no owner/repo to read.".to_string())?;
     let meta: Value = serde_json::from_str(&github_text(&format!(
@@ -308,11 +311,17 @@ mod tests {
             on_pc: false,
             link: String::new(),
             outcomes: Vec::new(),
+            cost: String::new(),
+            cost_note: String::new(),
+            cost_source: String::new(),
         }
     }
 
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn local_folder_returns_the_matching_skill() {
+        let _guard = ENV_LOCK.lock().unwrap();
         let root =
             std::env::temp_dir().join(format!("toolshelf-skill-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -354,28 +363,21 @@ mod tests {
 
     #[test]
     fn github_skill_returns_instructions_or_a_clear_offline_answer() {
+        let _guard = ENV_LOCK.lock().unwrap();
         std::env::remove_var("TOOLSHELF_SKILLS_DIR");
+        std::env::set_var("TOOLSHELF_SKILL_OFFLINE", "1");
         let tool = sample("skill-creator", "anthropics/skills");
-        let value = read_skill(&tool);
-        if value["ok"] == true {
-            let text = value["text"].as_str().unwrap_or("");
-            assert!(text.to_lowercase().contains("skill"), "{value}");
-            assert!(value["skill_path"]
-                .as_str()
-                .unwrap_or("")
-                .to_lowercase()
-                .ends_with("skill.md"));
-            assert_eq!(value["source"], "github");
-        } else {
-            let err = value["error"].as_str().unwrap_or("");
-            assert!(
-                err.contains("Could not fetch")
-                    || err.contains("no GitHub")
-                    || err.contains("offline")
-                    || err.contains("cached"),
-                "{value}"
-            );
+        if let Some((owner, name)) = split_repo(&tool.repo) {
+            let _ = std::fs::remove_file(cache_path(owner, name));
         }
+        let value = read_skill(&tool);
+        std::env::remove_var("TOOLSHELF_SKILL_OFFLINE");
+        assert_eq!(value["ok"], false, "{value}");
+        let err = value["error"].as_str().unwrap_or("");
+        assert!(
+            err.contains("Could not fetch") && err.contains("offline"),
+            "{value}"
+        );
     }
 
     #[test]

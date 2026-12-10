@@ -36,7 +36,9 @@ const CATS = [
 const KIND_LABEL = { skill: "Skill", tool: "Tool", app: "App", model: "Model", mcp: "Connector", library: "Library" };
 const KIND_FACE = { skill: "Skill", tool: "Tool", app: "App", model: "AI model", mcp: "Add-on (MCP)", library: "Library" };
 
-const state = { tools: [], cat: "", q: "", shut: new Set(), allShut: false, active: "", meaning: null };
+const state = { tools: [], cat: "", q: "", cost: "", shut: new Set(), allShut: false, active: "", meaning: null };
+const COST_FILTERS = new Set(["free", "freemium", "paid", "unknown"]);
+const COST_CHIPS = [["", "All"], ["free", "Free"], ["freemium", "Freemium"], ["paid", "Paid"]];
 let jumpTo = "";
 let ownHash = "";
 
@@ -44,6 +46,20 @@ function kindLabel(kind) { return KIND_LABEL[kind] || ""; }
 function face(kind) { return KIND_FACE[kind] || "Tool"; }
 function statusTag(tool) {
   return tool.on_pc ? `<span class="tag pc">On your PC</span>` : `<span class="tag unv">Not checked yet</span>`;
+}
+function costLabel(cost) {
+  const key = String(cost || "").toLowerCase();
+  if (key === "free") return "Free";
+  if (key === "freemium") return "Freemium";
+  if (key === "paid") return "Paid";
+  if (key === "unknown") return "Unknown";
+  return "";
+}
+function costTag(tool) {
+  const label = costLabel(tool.cost);
+  if (!label) return "";
+  const note = tool.cost_note ? ` title="${escapeHtml(tool.cost_note)}"` : "";
+  return `<span class="tag"${note}>${label}</span>`;
 }
 function toolLink(tool) {
   if (tool.link) return { href: tool.link, label: String(tool.link).replace(/^https?:\/\//, "") };
@@ -55,10 +71,12 @@ function effect(kind) {
   if (kind === "mcp") return "Adds a power";
   return "Idle until used";
 }
-function filterEntries(entries, cats, q) {
+function filterEntries(entries, cats, q, cost) {
   const selected = cats.filter(Boolean);
   const query = (q || "").trim().toLowerCase();
+  const want = String(cost || "").trim().toLowerCase();
   return entries.filter((entry) => {
+    if (COST_FILTERS.has(want) && String(entry.cost || "").toLowerCase() !== want) return false;
     if (selected.length && !(entry.topics || []).some((topic) => selected.includes(topic))) return false;
     if (!query) return true;
     const keywords = Array.isArray(entry.keywords) ? entry.keywords.join(" ") : "";
@@ -77,9 +95,10 @@ function visible() {
     const byName = new Map(state.tools.map((tool) => [tool.name, tool]));
     let rows = state.meaning.map((name) => byName.get(name)).filter(Boolean);
     if (state.cat) rows = rows.filter((tool) => (tool.topics || []).includes(state.cat));
+    if (state.cost) rows = rows.filter((tool) => String(tool.cost || "").toLowerCase() === state.cost);
     return rows.slice(0, 12);
   }
-  return filterEntries(state.tools, state.cat ? [state.cat] : [], state.q);
+  return filterEntries(state.tools, state.cat ? [state.cat] : [], state.q, state.cost);
 }
 
 function isDescription(query) {
@@ -150,6 +169,8 @@ function readUrl() {
   const params = new URLSearchParams((location.hash || "").replace(/^#/, ""));
   const cat = params.get("cat") || "";
   state.cat = CATS.some((item) => item[0] === cat) ? cat : "";
+  const cost = (params.get("cost") || "").toLowerCase();
+  state.cost = COST_FILTERS.has(cost) && cost !== "unknown" ? cost : "";
   state.q = params.get("q") || "";
   const input = document.getElementById("q");
   if (input && input.value !== state.q) input.value = state.q;
@@ -158,6 +179,7 @@ function readUrl() {
 function writeUrl() {
   const params = new URLSearchParams();
   if (state.cat) params.set("cat", state.cat);
+  if (state.cost) params.set("cost", state.cost);
   if (state.q.trim()) params.set("q", state.q.trim());
   if (state.allShut) params.set("folded", "1");
   const next = params.toString();
@@ -287,6 +309,17 @@ function render() {
     });
     chips.append(button);
   }
+  for (const [id, label] of COST_CHIPS) {
+    const on = state.cost === id;
+    const count = id ? state.tools.filter((tool) => String(tool.cost || "").toLowerCase() === id).length : state.tools.length;
+    const button = el(`<button type="button" class="chip${on ? " is-on" : ""}" aria-pressed="${on ? "true" : "false"}"><span class="cl">${label}</span><span class="cn num">${count}</span></button>`);
+    button.addEventListener("click", () => {
+      state.cost = id;
+      writeUrl();
+      render();
+    });
+    chips.append(button);
+  }
 
   const showing = document.getElementById("showing");
   showing.replaceChildren();
@@ -298,6 +331,7 @@ function render() {
   } else {
     showing.append(el(`<b class="num">${rows.length}</b>`), document.createTextNode(" tools"));
   }
+  if (state.cost) showing.append(document.createTextNode(` · ${costLabel(state.cost)}`));
 
   const byShelf = new Map(SHELVES.map(([letter]) => [letter, []]));
   const loose = [];
@@ -357,7 +391,7 @@ function render() {
 
 function recommendCard(card) {
   const chips = card.picks.map((tool) => `<button type="button" class="rec-chip" data-tool="${escapeHtml(tool.name)}">${escapeHtml(tool.name)}</button>`).join("");
-  const node = el(`<section class="rec"><span class="tag best">Best pick</span><h2>${escapeHtml(card.best.name)}</h2><p>${escapeHtml(card.why)}</p>${chips ? `<div class="rec-pairs">Pairs well with ${chips}</div>` : ""}</section>`);
+  const node = el(`<section class="rec"><span class="tag best">Best pick</span>${costTag(card.best)}<h2>${escapeHtml(card.best.name)}</h2><p>${escapeHtml(card.why)}</p>${chips ? `<div class="rec-pairs">Pairs well with ${chips}</div>` : ""}</section>`);
   node.querySelectorAll(".rec-chip").forEach((button) => {
     const tool = state.tools.find((item) => item.name === button.dataset.tool);
     if (!tool) return;
@@ -402,7 +436,7 @@ let suppressPop = 0;
 
 function row(tool) {
   const repo = tool.repo && tool.repo.includes("/") ? tool.repo : "";
-  const article = el(`<article class="row"><span class="kt">${icon(tool.kind === "model" || tool.kind === "skill" ? "spark" : tool.kind === "mcp" ? "plug" : tool.kind === "tool" || tool.kind === "library" ? "code" : "monitor")}</span><div class="rb"><h2>${escapeHtml(tool.name)}</h2><p>${escapeHtml(tool.summary || "")}</p></div><div class="rt"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div>${(() => { const link = toolLink(tool); return link ? `<a class="repo" href="${escapeHtml(link.href)}">${escapeHtml(link.label)} ${icon("out")}</a>` : `<span class="repo">No public repo</span>`; })()}</article>`);
+  const article = el(`<article class="row"><span class="kt">${icon(tool.kind === "model" || tool.kind === "skill" ? "spark" : tool.kind === "mcp" ? "plug" : tool.kind === "tool" || tool.kind === "library" ? "code" : "monitor")}</span><div class="rb"><h2>${escapeHtml(tool.name)}</h2><p>${escapeHtml(tool.summary || "")}</p></div><div class="rt">${costTag(tool)}<span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div>${(() => { const link = toolLink(tool); return link ? `<a class="repo" href="${escapeHtml(link.href)}">${escapeHtml(link.label)} ${icon("out")}</a>` : `<span class="repo">No public repo</span>`; })()}</article>`);
   const link = article.querySelector("a.repo");
   if (link) {
     link.addEventListener("click", (event) => {
@@ -436,7 +470,7 @@ function closePopover() {
 function openPopover(tool, x, y) {
   const pop = document.getElementById("popover");
   const link = toolLink(tool);
-  pop.innerHTML = `<h2>${escapeHtml(tool.name)}</h2><div class="tags"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div><p class="pop-how"><strong>How it's used.</strong> ${escapeHtml(tool.how_used || "")}</p><p class="pop-links">${link ? `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a> · ` : ""}<a href="#" id="open-full">Open full page</a></p><p class="pop-body">${escapeHtml(tool.description || tool.summary || "")}</p>`;
+  pop.innerHTML = `<h2>${escapeHtml(tool.name)}</h2><div class="tags">${costTag(tool)}<span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div><p class="pop-how"><strong>How it's used.</strong> ${escapeHtml(tool.how_used || "")}</p><p class="pop-links">${link ? `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a> · ` : ""}<a href="#" id="open-full">Open full page</a></p><p class="pop-body">${escapeHtml(tool.description || tool.summary || "")}</p>`;
   pop.hidden = false;
   pop.classList.add("is-in");
   const pad = 12;
@@ -471,6 +505,7 @@ function openDetail(tool) {
     returnPlace = {
       cat: state.cat,
       q: state.q,
+      cost: state.cost,
       allShut: state.allShut,
       shut: new Set(state.shut),
       active: state.active,
@@ -484,7 +519,7 @@ function openDetail(tool) {
   const cards = (items) => (items || []).map((line) => `<article class="mini">${escapeHtml(line)}</article>`).join("");
   const pairs = (tool.pairs_with || []).map((name) => `<button type="button" class="pair" data-tool="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join("");
   const partial = tool.content_status === "partial" ? `<p class="partial">Partial: the repo page could not be read for this pass, so this stays with the description already on file.</p>` : "";
-  view.innerHTML = `<button type="button" class="detail-back" id="detail-back" data-tauri-drag-region="false">Back</button><h2>${escapeHtml(tool.name)}</h2><p class="repo-line">${link ? `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>` : "No public repo"}</p><div class="tags"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div><h3>What it is</h3><p>${escapeHtml(tool.details || tool.description || tool.summary || "")}</p><h3>Highlighted use cases</h3><div class="cards">${cards(tool.use_cases)}</div><h3>What you could build with it</h3><div class="cards">${cards(tool.build_ideas)}</div><h3>Works well with</h3><div>${pairs || "<p>No paired tools were listed.</p>"}</div>${partial}`;
+  view.innerHTML = `<button type="button" class="detail-back" id="detail-back" data-tauri-drag-region="false">Back</button><h2>${escapeHtml(tool.name)}</h2><p class="repo-line">${link ? `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>` : "No public repo"}</p><div class="tags">${costTag(tool)}<span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div><p class="pop-how">${escapeHtml(tool.cost_note || "")}</p><h3>What it is</h3><p>${escapeHtml(tool.details || tool.description || tool.summary || "")}</p><h3>Highlighted use cases</h3><div class="cards">${cards(tool.use_cases)}</div><h3>What you could build with it</h3><div class="cards">${cards(tool.build_ideas)}</div><h3>Works well with</h3><div>${pairs || "<p>No paired tools were listed.</p>"}</div>${partial}`;
   view.hidden = false;
   view.scrollTop = 0;
 }
@@ -493,9 +528,10 @@ function restoreList() {
   const place = returnPlace;
   returnPlace = null;
   if (place) {
-    const same = state.cat === place.cat && state.q === place.q && state.allShut === place.allShut && state.active === place.active && sameShelves(state.shut, place.shut);
+    const same = state.cat === place.cat && state.q === place.q && state.cost === place.cost && state.allShut === place.allShut && state.active === place.active && sameShelves(state.shut, place.shut);
     state.cat = place.cat;
     state.q = place.q;
+    state.cost = place.cost || "";
     state.allShut = place.allShut;
     state.shut = new Set(place.shut);
     state.active = place.active;

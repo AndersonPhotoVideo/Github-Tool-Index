@@ -389,6 +389,9 @@ mod tests {
             on_pc: false,
             link: String::new(),
             outcomes: vec!["list growth".into()],
+            cost: String::new(),
+            cost_note: String::new(),
+            cost_source: String::new(),
         });
         let ranked = fused_ranked(&more, "Shelf Probe");
         assert_eq!(ranked.len(), more.len());

@@ -63,6 +63,33 @@ pub struct Tool {
     /// be chosen for the outcome it produces.
     #[serde(default)]
     pub outcomes: Vec<String>,
+    /// free, freemium, paid, or unknown. Empty on a line that predates the field.
+    #[serde(default)]
+    pub cost: String,
+    #[serde(default)]
+    pub cost_note: String,
+    #[serde(default)]
+    pub cost_source: String,
+}
+
+const COST_VALUES: &[&str] = &["free", "freemium", "paid", "unknown"];
+
+/// True when `cost` is one of the four shelf values. Anything else, including
+/// an empty string, means "do not filter".
+pub fn cost_filter_active(cost: &str) -> bool {
+    let want = cost.trim();
+    COST_VALUES
+        .iter()
+        .any(|value| value.eq_ignore_ascii_case(want))
+}
+
+/// An empty or unrecognized filter matches every tool. A real value matches
+/// only entries with that cost.
+pub fn cost_match(tool: &Tool, cost: &str) -> bool {
+    if !cost_filter_active(cost) {
+        return true;
+    }
+    tool.cost.eq_ignore_ascii_case(cost.trim())
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -308,5 +335,61 @@ mod tests {
                 .iter()
                 .any(|topic| topic == "3d")
         }));
+    }
+
+    #[test]
+    fn every_entry_has_a_cost_and_the_filter_is_exact() {
+        let tools = bundled_tools();
+        assert_eq!(tools.len(), 289);
+        for tool in &tools {
+            assert!(
+                cost_filter_active(&tool.cost),
+                "{} cost {:?}",
+                tool.name,
+                tool.cost
+            );
+            assert!(!tool.cost_note.trim().is_empty(), "{}", tool.name);
+            assert!(
+                tool.cost_source.starts_with("http"),
+                "{} source {}",
+                tool.name,
+                tool.cost_source
+            );
+        }
+        let free: Vec<_> = tools.iter().filter(|tool| tool.cost == "free").collect();
+        let paid: Vec<_> = tools.iter().filter(|tool| tool.cost == "paid").collect();
+        assert!(!free.is_empty());
+        assert!(!paid.is_empty());
+        assert!(free.iter().all(|tool| cost_match(tool, "free")));
+        assert!(paid.iter().all(|tool| !cost_match(tool, "free")));
+        assert_eq!(
+            tools.iter().filter(|tool| cost_match(tool, "")).count(),
+            tools.len()
+        );
+        assert_eq!(
+            tools.iter().filter(|tool| cost_match(tool, "nope")).count(),
+            tools.len()
+        );
+        let free_only: Vec<Tool> = tools
+            .iter()
+            .filter(|tool| tool.cost == "free")
+            .cloned()
+            .collect();
+        let plan = plan_stack(&free_only, "generate AI images", None);
+        assert!(
+            plan.roles.iter().all(|role| {
+                role.gap
+                    || free_only.iter().any(|tool| tool.name == role.pick)
+                        && free_only
+                            .iter()
+                            .find(|tool| tool.name == role.pick)
+                            .is_some_and(|tool| tool.cost == "free")
+            }),
+            "a free-only plan picked a tool that is not free: {plan:?}"
+        );
+        assert!(
+            plan.roles.iter().any(|role| role.pick == "Open Generative AI"),
+            "generate AI images should still lead with Open Generative AI: {plan:?}"
+        );
     }
 }
