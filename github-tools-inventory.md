@@ -1235,6 +1235,10 @@ Nothing was removed; every moved tool kept its kind, effect and existing notes.
 - Godot — Game engine — free multi-platform 2D and 3D editor and runtime, including Windows — godotengine/godot — ACTIVE
 - three.js — Library — JavaScript 3D library for WebGL scenes on a website — mrdoob/three.js — ACTIVE
 - Tauri — Framework — builds a Windows desktop app (web UI, Rust core) that opens as a double-click executable — tauri-apps/tauri — ACTIVE
+- ImageMagick — Image suite — edits, converts, and batch-processes photos and other images from the command line — ImageMagick/ImageMagick — ACTIVE
+- Inkscape — Vector editor — draws logos, icons, and illustrations; source is on GitLab — https://inkscape.org — ACTIVE
+- MCP TypeScript SDK — Library — official SDK for building MCP servers and clients in TypeScript — modelcontextprotocol/typescript-sdk — ACTIVE
+- MCP Python SDK — Library — official SDK for building MCP servers and clients in Python — modelcontextprotocol/python-sdk — ACTIVE
 - Unreal MCP — MCP server — enables AI clients like Cursor and Claude to control Unreal Engine in natural language — chongdashu/unreal-mcp — ACTIVE (~2.1k stars)
   - Researched description (Nov 28, 2026): Unreal MCP enables AI assistant clients such as Cursor, Windsurf, and Claude Desktop to control Unreal Engine through natural language using the Model Context Protocol. It consists of a C++ Unreal Editor plugin with a TCP server and a Python MCP server, and supports actor management, Blueprint creation, and editor control.
   - How it's used: A developer installs the plugin in an Unreal Engine 5 project, configures their MCP client, and prompts the AI to create actors and Blueprints.
