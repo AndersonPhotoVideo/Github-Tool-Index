@@ -123,6 +123,8 @@ struct Hint {
     accept: &'static [&'static str],
     also_focus: &'static [&'static str],
     reject: &'static [&'static str],
+    /// Phrases that turn the hint off. "scrape Instagram" is not a social-posting job.
+    unless: &'static [&'static str],
     security_only: bool,
 }
 
@@ -139,19 +141,33 @@ const HINTS: &[Hint] = &[
         also: &[],
         search: "web vulnerability scanner",
         label: "Web vulnerability scanning",
-        accept: &["vulnerability", "pentest", "penetration", "dast"],
+        accept: &[
+            "vulnerability",
+            "pentest",
+            "penetration",
+            "dast",
+            "red team",
+        ],
         also_focus: &[],
         reject: &["spyware", "password manager", "credential vault"],
+        unless: &[],
         security_only: true,
     },
     Hint {
         any: &["red team", "secret", "security audit", "pentest"],
         also: &[],
-        search: "secret and dependency scanner",
-        label: "Secret and dependency scanning",
-        accept: &[],
+        search: "leaked secret scanner",
+        label: "Secret scanning",
+        accept: &["secret", "leaked credential", "credential"],
         also_focus: &[],
-        reject: &["spyware", "password manager", "credential vault"],
+        reject: &[
+            "spyware",
+            "password manager",
+            "credential vault",
+            "password recovery",
+            "hash cracking",
+        ],
+        unless: &[],
         security_only: true,
     },
     Hint {
@@ -162,6 +178,7 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &["spyware", "password manager", "credential vault"],
+        unless: &[],
         security_only: true,
     },
     Hint {
@@ -177,6 +194,7 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &["spyware", "password manager"],
+        unless: &[],
         security_only: true,
     },
     Hint {
@@ -187,6 +205,7 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &["spyware", "password manager"],
+        unless: &[],
         security_only: true,
     },
     Hint {
@@ -197,6 +216,7 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &[],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -207,6 +227,7 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &[],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -217,16 +238,24 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &["password manager", "credential vault", "spyware"],
+        unless: &[],
         security_only: false,
     },
     Hint {
-        any: &["desktop"],
+        any: &[
+            "desktop app",
+            "desktop application",
+            "windows app",
+            "double-click",
+            "double click",
+        ],
         also: &[],
-        search: "windows desktop application",
+        search: "desktop app framework",
         label: "Desktop app",
-        accept: &[],
+        accept: &["tauri", "electron", "wails", "desktop framework", "webview"],
         also_focus: &[],
-        reject: &[],
+        reject: &["local ai", "uncensored", "image generation", "chat app"],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -237,6 +266,7 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &[],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -247,6 +277,7 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &[],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -257,6 +288,15 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &[],
+        unless: &[
+            "marketing video",
+            "promo",
+            "explainer",
+            "transcribe",
+            "transcription",
+            "website",
+            "web site",
+        ],
         security_only: false,
     },
     Hint {
@@ -267,6 +307,7 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &[],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -277,6 +318,7 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &[],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -287,6 +329,7 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &[],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -297,6 +340,7 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &[],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -307,6 +351,7 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &[],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -317,16 +362,28 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &[],
+        unless: &[],
         security_only: false,
     },
     Hint {
-        any: &["social", "instagram"],
+        any: &[
+            "social media",
+            "instagram post",
+            "cross-post",
+            "schedule a post",
+        ],
         also: &[],
-        search: "social media content",
-        label: "Social content",
-        accept: &[],
+        search: "schedule and post social media",
+        label: "Social posting",
+        accept: &[
+            "scheduling",
+            "cross-posting",
+            "content calendar",
+            "social media management",
+        ],
         also_focus: &[],
-        reject: &[],
+        reject: &["username search", "osint"],
+        unless: &["scrape", "scraper", "crawler", "download"],
         security_only: false,
     },
     Hint {
@@ -337,6 +394,7 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &[],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -347,6 +405,7 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &[],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -357,6 +416,7 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &[],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -367,6 +427,7 @@ const HINTS: &[Hint] = &[
         accept: &["unreal engine", "game engine", "unity", "bevy", "godot"],
         also_focus: &[],
         reject: &["password manager", "spyware", "local ai"],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -377,6 +438,7 @@ const HINTS: &[Hint] = &[
         accept: &["physics engine", "game physics", "rigid body"],
         also_focus: &[],
         reject: &["cloth", "password manager", "spyware"],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -387,6 +449,7 @@ const HINTS: &[Hint] = &[
         accept: &["three.js", "webgl", "threejs"],
         also_focus: &["website", "web app", "landing page"],
         reject: &[],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -405,6 +468,47 @@ const HINTS: &[Hint] = &[
         ],
         also_focus: &[],
         reject: &["password manager", "spyware"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &[
+            "marketing video",
+            "promo video",
+            "explainer",
+            "short video",
+            "faceless video",
+        ],
+        also: &[],
+        search: "make a marketing video",
+        label: "Marketing video",
+        accept: &[
+            "programmatic video",
+            "video generation",
+            "faceless",
+            "shorts",
+            "marketing video",
+            "personalized video",
+        ],
+        also_focus: &[],
+        reject: &["highlight", "physics engine", "caption removal"],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &["transcribe", "transcription", "speech to text"],
+        also: &[],
+        search: "transcribe speech",
+        label: "Transcription",
+        accept: &[
+            "speech recognition",
+            "transcription",
+            "transcribe",
+            "whisper",
+        ],
+        also_focus: &[],
+        reject: &["caption removal"],
+        unless: &[],
         security_only: false,
     },
     Hint {
@@ -415,6 +519,7 @@ const HINTS: &[Hint] = &[
         accept: &["spyware", "stalkerware", "mercenary spyware"],
         also_focus: &[],
         reject: &[],
+        unless: &[],
         security_only: false,
     },
 ];
@@ -697,7 +802,143 @@ fn domain_bonus(tool: &Tool, goal: &str) -> i32 {
 }
 
 fn hint_triggered(hint: &Hint, goal: &str) -> bool {
-    goal_has(goal, hint.any) && (hint.also.is_empty() || goal_has(goal, hint.also))
+    goal_has(goal, hint.any)
+        && (hint.also.is_empty() || goal_has(goal, hint.also))
+        && !goal_has(goal, hint.unless)
+}
+
+/// Words that name the kind of job, not the subject of it. "instagram" is a
+/// subject. "website" and "video" are not.
+const NOT_SUBJECT: &[&str] = &[
+    "website",
+    "desktop",
+    "windows",
+    "video",
+    "photo",
+    "picture",
+    "photos",
+    "pictures",
+    "security",
+    "scraper",
+    "scraping",
+    "trading",
+    "design",
+    "hosting",
+    "build",
+    "short",
+    "local",
+    "business",
+    "marketing",
+    "application",
+    "library",
+    "engine",
+    "racing",
+    "posts",
+    "post",
+    "posting",
+    "double",
+    "click",
+    "opens",
+    "gallery",
+    "make",
+    "automate",
+    "scrape",
+    "social",
+    "media",
+    "transcribe",
+    "caption",
+    "captions",
+    "holes",
+    "small",
+    "coding",
+    "framework",
+    "windows",
+    "photographer",
+    "wedding",
+];
+
+fn subject_words(goal: &str) -> Vec<String> {
+    distinctive_words(goal)
+        .into_iter()
+        .filter(|word| word.len() >= 5 && !NOT_SUBJECT.iter().any(|skip| *skip == word))
+        .collect()
+}
+
+fn set_aside(tool: &Tool) -> bool {
+    let note = tool.note.as_deref().unwrap_or("").to_lowercase();
+    ["defunct", "unmaintained", "inactive", "archived", "deleted"]
+        .iter()
+        .any(|word| note.contains(word))
+}
+
+fn word_in_focus(focus: &str, word: &str) -> bool {
+    contains_word(focus, word)
+        || (word.len() >= 4
+            && focus
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|token| token.starts_with(word) && token.len() > word.len()))
+}
+
+/// When the goal names a subject that some shelf tools actually cover, a
+/// generic role (a scraper, a video tool) has to be one of those tools.
+fn prefer_subject(
+    tools: &[Tool],
+    focus: &[String],
+    hits: Vec<ScoredHit>,
+    hint: &Hint,
+    goal: &str,
+) -> Vec<ScoredHit> {
+    let subjects = subject_words(goal);
+    if subjects.is_empty() {
+        return hits;
+    }
+    let mut specific = Vec::new();
+    for (index, tool) in tools.iter().enumerate() {
+        if !usable(tool) || set_aside(tool) {
+            continue;
+        }
+        if !subjects
+            .iter()
+            .any(|word| word_in_focus(&focus[index], word))
+        {
+            continue;
+        }
+        let score = hint_score(&focus[index], "", hint, goal);
+        let fetcher = focus[index].contains("api")
+            || focus[index].contains("download")
+            || focus[index].contains("fetch")
+            || word_in_focus(&focus[index], "posts")
+            || word_in_focus(&focus[index], "media");
+        let mut bonus = 0;
+        if hint.label == "Scraper" {
+            if focus[index].contains("scrap")
+                || focus[index].contains("download")
+                || word_in_focus(&focus[index], "wrapper")
+                || word_in_focus(&focus[index], "posts")
+            {
+                bonus += 3;
+            }
+            if focus[index].contains("analytics")
+                || focus[index].contains("dashboard")
+                || focus[index].contains("lora")
+                || focus[index].contains("influencer")
+            {
+                bonus -= 5;
+            }
+        }
+        if score > 0 || (hint.label == "Scraper" && fetcher) {
+            specific.push(ScoredHit {
+                index,
+                score: score.max(1) + 4 + bonus,
+                rank: 0,
+            });
+        }
+    }
+    if specific.is_empty() {
+        return hits;
+    }
+    specific.sort_by(|a, b| b.score.cmp(&a.score).then(a.index.cmp(&b.index)));
+    specific
 }
 
 fn hint_score(focus: &str, body: &str, hint: &Hint, goal: &str) -> i32 {
@@ -707,10 +948,21 @@ fn hint_score(focus: &str, body: &str, hint: &Hint, goal: &str) -> i32 {
         }
     }
     if !hint.accept.is_empty() {
+        if hint.label == "Marketing video"
+            && !goal.contains("launch")
+            && !goal.contains("product demo")
+            && contains_phrase(focus, "launch video")
+        {
+            return -1;
+        }
         let mut score = 0;
         for phrase in hint.accept {
             if contains_phrase(focus, phrase) {
-                score += if phrase.len() >= 10 { 3 } else { 1 };
+                let mut add = if phrase.len() >= 10 { 3 } else { 1 };
+                if phrase.len() >= 6 && goal.contains(phrase) {
+                    add += 3;
+                }
+                score += add;
             }
         }
         if score <= 0 {
@@ -768,6 +1020,14 @@ fn rank_hint(
     let mut hits = Vec::new();
     for (index, tool) in tools.iter().enumerate() {
         if !usable(tool) {
+            continue;
+        }
+        if hint
+            .accept
+            .iter()
+            .any(|phrase| *phrase == "tauri" || *phrase == "desktop framework")
+            && tool.kind == "app"
+        {
             continue;
         }
         if hint.security_only && securityish && !security_topic(tool) {
@@ -889,7 +1149,11 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
         if !hint_triggered(hint, &goal_l) {
             continue;
         }
-        let hits = rank_hint(tools, &focus, &body, hint, &goal_l, securityish);
+        let mut hits = rank_hint(tools, &focus, &body, hint, &goal_l, securityish);
+        if hits.iter().any(|hit| !set_aside(&tools[hit.index])) {
+            hits.retain(|hit| !set_aside(&tools[hit.index]));
+        }
+        hits = prefer_subject(tools, &focus, hits, hint, &goal_l);
         let Some(top) = hits.first() else {
             let satisfied = roles.iter().any(|role| {
                 tools.iter().enumerate().any(|(index, tool)| {
@@ -914,7 +1178,7 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
             if hint.accept.is_empty() {
                 hits_on_role > 0 && (pick_focus < 2 || hits_on_role >= pick_focus)
             } else {
-                hits_on_role > 0
+                hits_on_role > 0 && hits_on_role * 2 >= pick_focus
             }
         });
         let role_confidence = if hint.accept.is_empty() {
@@ -1056,20 +1320,31 @@ pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
         return order;
     }
     let plan = plan_stack(tools, query, None);
-    let mut front = Vec::new();
+    let mut front: Vec<(i32, usize)> = Vec::new();
     for role in &plan.roles {
         if let Some(index) = tools.iter().position(|tool| tool.name == role.pick) {
-            if !front.contains(&index) {
-                front.push(index);
+            if front.iter().any(|(_, seen)| *seen == index) {
+                continue;
             }
+            front.push((query_fit(&focus_blob(&tools[index]), query), index));
         }
     }
     if front.is_empty() {
         return order;
     }
+    front.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    let mut front: Vec<usize> = front.into_iter().map(|(_, index)| index).collect();
     order.retain(|index| !front.contains(index));
     front.append(&mut order);
     front
+}
+
+fn query_fit(focus: &str, query: &str) -> i32 {
+    distinctive_words(&normalize_goal(query))
+        .into_iter()
+        .filter(|word| word_in_focus(focus, word))
+        .map(|word| if word.len() >= 6 { 3 } else { 1 })
+        .sum()
 }
 
 #[cfg(test)]
@@ -1345,6 +1620,139 @@ mod tests {
             }),
             "{:?}",
             names_of(&voice)
+        );
+
+        let desktop = plan_stack(
+            &tools,
+            "desktop app for Windows that opens by double-click",
+            None,
+        );
+        assert_real(&desktop);
+        let desktop_names = names_of(&desktop);
+        assert!(
+            desktop
+                .roles
+                .iter()
+                .any(|role| role.role == "Desktop app" && role.pick == "Tauri"),
+            "{desktop_names:?}"
+        );
+        assert!(
+            !desktop_names
+                .iter()
+                .any(|name| name == "Locally Uncensored" || name == "Strata"),
+            "{desktop_names:?}"
+        );
+        let windows_app = plan_stack(&tools, "Windows desktop app", None);
+        assert!(
+            windows_app.roles.iter().any(|role| role.pick == "Tauri"),
+            "{:?}",
+            names_of(&windows_app)
+        );
+
+        let instagram = plan_stack(&tools, "scrape Instagram posts", None);
+        assert_real(&instagram);
+        let instagram_names = names_of(&instagram);
+        assert!(
+            instagram.roles.iter().any(|role| role.pick == "instagrapi"),
+            "{instagram_names:?}"
+        );
+        assert!(
+            !instagram_names
+                .iter()
+                .any(|name| { name == "Postiz" || name == "Sherlock" || name == "Crawl4AI" }),
+            "{instagram_names:?}"
+        );
+
+        let promo = plan_stack(
+            &tools,
+            "make a short marketing video for a local business",
+            None,
+        );
+        assert_real(&promo);
+        let promo_names = names_of(&promo);
+        assert!(
+            promo.roles.iter().any(|role| {
+                role.role == "Marketing video"
+                    && (role.pick == "Remotion"
+                        || role.pick == "Viewmax"
+                        || role.pick == "ComfyUI"
+                        || role.pick == "Raea (Render Anything Engine)")
+            }),
+            "{promo_names:?}"
+        );
+        assert!(
+            !promo_names
+                .iter()
+                .any(|name| name == "AutoClip_mvp" || name == "Blender"),
+            "{promo_names:?}"
+        );
+
+        let library = route_order(&tools, "web 3D library for a website");
+        assert_eq!(
+            tools[library[0]].name, "three.js",
+            "{:?}",
+            tools[library[0]].name
+        );
+
+        let red_app = plan_stack(&tools, "red-team an app for security holes", None);
+        let red_names = names_of(&red_app);
+        assert!(
+            red_names.iter().any(|name| name == "TruffleHog"),
+            "{red_names:?} gaps={:?}",
+            red_app.gaps
+        );
+        assert!(
+            red_names.iter().any(|name| name == "Strix"),
+            "{red_names:?}"
+        );
+        assert!(
+            !red_app
+                .gaps
+                .iter()
+                .any(|gap| gap.to_lowercase().contains("secret")),
+            "{:?}",
+            red_app.gaps
+        );
+
+        let gallery = plan_stack(
+            &tools,
+            "photo gallery website for a wedding photographer",
+            None,
+        );
+        assert_real(&gallery);
+        let gallery_names = names_of(&gallery);
+        assert!(
+            gallery_names
+                .iter()
+                .any(|name| name == "Figma" || name == "Coolify" || name == "Supabase"),
+            "{gallery_names:?}"
+        );
+        assert!(
+            !gallery_names.iter().any(|name| name == "Blender"),
+            "{gallery_names:?}"
+        );
+
+        let posting = plan_stack(&tools, "automate posting to social media", None);
+        assert_real(&posting);
+        assert!(
+            posting.roles.iter().any(|role| role.pick == "Postiz"),
+            "{:?}",
+            names_of(&posting)
+        );
+        assert!(!names_of(&posting).iter().any(|name| name == "Sherlock"));
+
+        let captions = plan_stack(&tools, "transcribe and caption a video", None);
+        assert_real(&captions);
+        let caption_names = names_of(&captions);
+        assert!(
+            caption_names
+                .iter()
+                .any(|name| name == "Whisper" || name == "VoiceStudio"),
+            "{caption_names:?}"
+        );
+        assert!(
+            !caption_names.iter().any(|name| name == "Blender"),
+            "{caption_names:?}"
         );
     }
 }

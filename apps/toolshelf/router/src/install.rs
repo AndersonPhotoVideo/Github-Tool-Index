@@ -250,6 +250,56 @@ fn github_file(owner: &str, name: &str, path: &str) -> Result<String, String> {
     ))
 }
 
+pub fn strip_html(text: &str) -> String {
+    let mut out = String::new();
+    let mut in_tag = false;
+    for c in text.chars() {
+        if c == '<' {
+            in_tag = true;
+            continue;
+        }
+        if c == '>' && in_tag {
+            in_tag = false;
+            if !out.ends_with('\n') {
+                out.push('\n');
+            }
+            continue;
+        }
+        if !in_tag {
+            out.push(c);
+        }
+    }
+    let mut cleaned = String::new();
+    let mut blank = 0;
+    for line in out.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            blank += 1;
+            if blank <= 1 && !cleaned.is_empty() {
+                cleaned.push('\n');
+            }
+            continue;
+        }
+        blank = 0;
+        cleaned.push_str(line);
+        cleaned.push('\n');
+    }
+    cleaned.trim().to_string()
+}
+
+fn source_build(excerpt: &str) -> bool {
+    let Some(heading) = excerpt.lines().find(|line| line.trim().starts_with('#')) else {
+        return false;
+    };
+    let heading = heading.to_lowercase();
+    heading.contains("compil") || heading.contains("from source") || heading.contains("building")
+}
+
+fn how_to_download(how: &str) -> bool {
+    let how = how.to_lowercase();
+    how.contains("download") || how.contains("double-click") || how.contains("double click")
+}
+
 /// How to install and run a shelf tool, from its how-to line and, when the
 /// machine is online, the install section of its README. This does not
 /// install or launch anything.
@@ -280,8 +330,14 @@ pub fn install_guide(tool: &Tool) -> Value {
                         }
                     }
                     commands.truncate(12);
+                    excerpt = strip_html(&excerpt);
                     source = "readme";
-                    if commands.is_empty() {
+                    if source_build(&excerpt) && how_to_download(&tool.how_used) {
+                        excerpt = tool.how_used.clone();
+                        commands = command_lines(&tool.how_used);
+                        source = "how_used";
+                        fetch_note = "The README section is for compiling from source. The steps here are how to get the app and run it.".into();
+                    } else if commands.is_empty() {
                         fetch_note = if guide.is_empty() {
                             "No install or run commands were found in the README or the how-to line. The how-to line is how the shelf says a person uses it.".into()
                         } else {
@@ -299,8 +355,18 @@ pub fn install_guide(tool: &Tool) -> Value {
     } else if commands.is_empty() {
         fetch_note = "This entry is not a GitHub repo. No install commands were found. Open the docs link. The shelf does not invent an install command.".into();
     }
-    if commands.is_empty() && fetch_note.is_empty() {
-        fetch_note = "No install or run commands were found in the how-to line.".into();
+    if excerpt.trim().is_empty() && !tool.how_used.trim().is_empty() {
+        excerpt = tool.how_used.clone();
+        source = "how_used";
+        fetch_note = if guide.is_empty() {
+            "The README has no install section. These steps are the shelf's own how-to.".into()
+        } else {
+            format!("The README has no install section. These steps are the shelf's own how-to. Docs: {guide}")
+        };
+    }
+    excerpt = strip_html(&excerpt);
+    if excerpt.trim().is_empty() && commands.is_empty() && fetch_note.is_empty() {
+        fetch_note = "No install or run steps were found in the README or the how-to line.".into();
     }
     let commands_found = !commands.is_empty();
     json!({
@@ -355,7 +421,7 @@ mod tests {
     #[test]
     fn jolt_and_supabase_guides_are_usable() {
         let tools = shelf_core::bundled_tools();
-        for name in ["Jolt Physics", "Supabase"] {
+        for name in ["Jolt Physics", "Supabase", "Godot"] {
             let tool = tools.iter().find(|item| item.name == name).unwrap();
             let value = install_guide(tool);
             let excerpt = value["install_excerpt"].as_str().unwrap_or("");
@@ -370,7 +436,12 @@ mod tests {
                 !excerpt.contains("cla-assistant"),
                 "{name} excerpt is badges: {excerpt}"
             );
-            assert!(!excerpt.trim_start().starts_with("<p"), "{excerpt}");
+            assert!(
+                !excerpt.contains("<li")
+                    && !excerpt.contains("<details")
+                    && !excerpt.contains("<p"),
+                "{name} HTML left in excerpt"
+            );
             if value["source"] == "readme" {
                 if name == "Jolt Physics" {
                     assert!(
@@ -388,11 +459,23 @@ mod tests {
             } else {
                 assert!(
                     note.to_lowercase().contains("could not be fetched")
-                        || note.to_lowercase().contains("no install"),
+                        || note.to_lowercase().contains("no install")
+                        || note.to_lowercase().contains("compiling from source")
+                        || note.to_lowercase().contains("how-to"),
                     "{note}"
                 );
             }
             assert!(!value["how_to_use"].as_str().unwrap_or("").is_empty());
+            if name == "Godot" {
+                assert!(excerpt.to_lowercase().contains("download"), "{excerpt}");
+            }
+            if name == "Supabase" {
+                assert!(
+                    excerpt.to_lowercase().contains("hosted")
+                        || excerpt.to_lowercase().contains("postgres"),
+                    "{excerpt}"
+                );
+            }
         }
     }
 }
