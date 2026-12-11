@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use shelf_core::{
     asks_for_database, cost_filter_active, cost_match, fits_query, fused_ranked, mentions_query,
-    plan_stack, relevant_order_for_cost, route_order, Tool,
+    plan_stack, relevant_order_for_cost, route_order, usable, Tool,
 };
 use std::sync::Arc;
 
@@ -171,8 +171,10 @@ fn unknown_cost(tools: &[Tool], query: &str, cost: Option<&str>) -> Vec<Value> {
     if !cost_filter_active(filter) || filter.eq_ignore_ascii_case("unknown") {
         return Vec::new();
     }
+    // This list offers possible matches, so a deleted repo is left out.
     tools
         .iter()
+        .filter(|tool| usable(tool))
         .filter(|tool| tool.cost.eq_ignore_ascii_case("unknown") && mentions_query(tool, query))
         .take(8)
         .map(|tool| {
@@ -647,5 +649,35 @@ mod tests {
             .cloned()
             .unwrap_or_else(|| panic!("search no longer lists instagram-scraper: {got}"));
         assert!(entry["note"].as_str().unwrap_or("").contains("deleted"), "{entry}");
+    }
+
+    #[test]
+    fn the_unknown_cost_list_does_not_offer_a_deleted_repo() {
+        let shelf = Shelf::with_tools(Arc::new(bundled_tools()));
+        let query = "scrape instagram posts";
+        let names = |list: &Value| -> Vec<String> {
+            list.as_array()
+                .unwrap()
+                .iter()
+                .map(|tool| tool["name"].as_str().unwrap_or("").to_string())
+                .collect()
+        };
+        let route = payload(shelf.route_tool(Parameters(RouteArgs {
+            query: query.into(),
+            top_k: None,
+            constraints: None,
+            cost: Some("free".into()),
+        })));
+        // instagram-scraper is the only unknown-cost entry, so the list is
+        // still returned, just without it.
+        let route_unknown = names(&route["unknown_cost"]);
+        assert!(!route_unknown.iter().any(|name| name == "instagram-scraper"), "{route_unknown:?}");
+        let plan = payload(shelf.plan_stack(Parameters(PlanArgs {
+            goal: query.into(),
+            constraints: None,
+            cost: Some("free".into()),
+        })));
+        let plan_unknown = names(&plan["unknown_cost"]);
+        assert!(!plan_unknown.iter().any(|name| name == "instagram-scraper"), "{plan_unknown:?}");
     }
 }

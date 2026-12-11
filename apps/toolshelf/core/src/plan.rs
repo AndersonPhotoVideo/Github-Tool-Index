@@ -1054,7 +1054,9 @@ fn distinctive_words(text: &str) -> Vec<String> {
     words
 }
 
-fn usable(tool: &Tool) -> bool {
+/// False for a repo whose note says it was deleted. Such a tool can be
+/// browsed, but it is never offered as something to use.
+pub fn usable(tool: &Tool) -> bool {
     !tool
         .note
         .as_deref()
