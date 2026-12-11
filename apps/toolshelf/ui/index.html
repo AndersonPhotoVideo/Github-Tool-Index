@@ -33,6 +33,8 @@
       </div>
       <div class="app">
         <aside class="side">
+          <p class="sh">Discover</p>
+          <ul id="discover"></ul>
           <p class="sh">Shelves</p>
           <ul id="shelves"></ul>
           <div class="legend"><i class="tally"></i> Installed on your PC</div>
@@ -40,7 +42,7 @@
         <main class="main">
           <header class="hd">
             <div>
-              <h1>GitHub Tools</h1>
+              <h1 id="title">GitHub Tools</h1>
               <p class="sub" id="sub"></p>
             </div>
             <label class="search">
@@ -52,7 +54,11 @@
           <nav class="chips" id="chips" aria-label="Show only"></nav>
           <div class="tb">
             <p class="showing" id="showing"></p>
-            <div class="seg" role="group" aria-label="Groups">
+            <div class="seg" role="group" aria-label="Which repos" id="scope" hidden>
+              <button type="button" data-scope="ai">AI tools</button>
+              <button type="button" data-scope="all">All of GitHub</button>
+            </div>
+            <div class="seg" role="group" aria-label="Groups" id="folds">
               <button type="button" id="fold-all">Fold all</button>
               <button type="button" id="open-all" class="on">Open all</button>
             </div>
@@ -64,6 +70,7 @@
     <div id="popover" class="popover" hidden></div>
     <div id="detail" class="detail" hidden data-tauri-drag-region="false"></div>
     <script src="shelf-nav.js"></script>
+    <script src="trending-view.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

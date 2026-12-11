@@ -4,9 +4,9 @@
 
 | It does | It does not |
 |---|---|
-| Reads the shared tool list from GitHub when you are online | Send your searches, files, or any usage data anywhere |
+| Reads the shared tool list and the daily trending lists from GitHub when you are online | Send your searches, files, or any usage data anywhere |
 | Reads a tool's README or SKILL.md from GitHub when an agent asks for install steps or a skill | Install, download, or run any tool on the list |
-| Saves the last list in `%LOCALAPPDATA%\ToolShelf` so it works offline. Its window keeps its own browser data in `%LOCALAPPDATA%\com.andersonphotovideo.toolshelf` | Write anywhere else, except the one case below |
+| Saves the last list, the last trending lists, and the repos you add yourself (`my-tools.jsonl`) in `%LOCALAPPDATA%\ToolShelf`. Its window keeps its own browser data in `%LOCALAPPDATA%\com.andersonphotovideo.toolshelf` | Write anywhere else, except the one case below |
 | Opens a local port, `127.0.0.1:8792`, only while the router is on. Other computers cannot reach it | Listen on your network |
 | Changes your Claude settings **only** when you click **Add to Claude**. Claude Desktop's file is backed up first as `claude_desktop_config.json.bak-<time>` | Touch any other app's settings |
 

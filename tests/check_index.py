@@ -286,6 +286,8 @@ def main() -> None:
     # The shelf is shared. Nothing a stranger or their agent reads may describe
     # one person's computer, rules, or other apps.
     for entry in entries:
+        if entry.get("unchecked"):
+            failures.append(f"{entry['name']} is marked unchecked in the shared list; every shared entry is checked")
         if entry.get("on_pc"):
             failures.append(f"{entry['name']} is marked on_pc in the shared list; that belongs in a person's own on-this-pc.txt")
         if "tyler" in json.dumps(entry, ensure_ascii=False).lower():

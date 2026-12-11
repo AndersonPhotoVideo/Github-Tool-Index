@@ -36,7 +36,13 @@ const CATS = [
 const KIND_LABEL = { skill: "Skill", tool: "Tool", app: "App", model: "Model", mcp: "Connector", library: "Library" };
 const KIND_FACE = { skill: "Skill", tool: "Tool", app: "App", model: "AI model", mcp: "Add-on (MCP)", library: "Library" };
 
-const state = { tools: [], cat: "", q: "", cost: "", shut: new Set(), allShut: false, active: "", meaning: null };
+const state = { tools: [], cat: "", q: "", cost: "", shut: new Set(), allShut: false, active: "", meaning: null, view: "shelf", trend: { data: null, error: "", loading: false, scope: "ai", period: "week" } };
+const TREND_PERIODS = [
+  ["week", "This week", "Stars gained in the last 7 days"],
+  ["month", "This month", "Stars gained in the last 30 days"],
+  ["year", "New this year", "Repos created this year, by stars"],
+  ["ever", "Most starred ever", "All-time stars"],
+];
 const COST_FILTERS = new Set(["free", "free_only", "freemium", "paid", "unknown"]);
 const COST_CHIPS = [["", "All"], ["free", "Free"], ["free_only", "Free only"], ["freemium", "Freemium"], ["paid", "Paid"], ["unknown", "Unknown"]];
 let jumpTo = "";
@@ -45,6 +51,7 @@ let ownHash = "";
 function kindLabel(kind) { return KIND_LABEL[kind] || ""; }
 function face(kind) { return KIND_FACE[kind] || "Tool"; }
 function statusTag(tool) {
+  if (tool.unchecked) return `<span class="tag unv">Not checked</span>`;
   return tool.on_pc ? `<span class="tag pc">On your PC</span>` : "";
 }
 function costLabel(cost) {
@@ -180,12 +187,14 @@ function readUrl() {
   const cost = (params.get("cost") || "").toLowerCase();
   state.cost = COST_FILTERS.has(cost) ? cost : "";
   state.q = params.get("q") || "";
+  state.view = params.get("view") === "trending" ? "trending" : "shelf";
   const input = document.getElementById("q");
   if (input && input.value !== state.q) input.value = state.q;
 }
 
 function writeUrl() {
   const params = new URLSearchParams();
+  if (state.view === "trending") params.set("view", "trending");
   if (state.cat) params.set("cat", state.cat);
   if (state.cost) params.set("cost", state.cost);
   if (state.q.trim()) params.set("q", state.q.trim());
@@ -214,6 +223,7 @@ function shelfLettersVisible(cat, q) {
 }
 
 function goShelf(letter) {
+  state.view = "shelf";
   const plan = shelfNav.planShelfJump({
     cat: state.cat,
     q: state.q,
@@ -296,7 +306,143 @@ function scrollListToShelf(letter) {
   requestAnimationFrame(step);
 }
 
+function paintShelves(countOf, active) {
+  const shelves = document.getElementById("shelves");
+  shelves.replaceChildren();
+  for (const [letter, name] of SHELVES) {
+    const count = countOf(letter);
+    const classes = [count > 0 ? "on" : "dim"];
+    if (active === letter) classes.push("here");
+    const item = el(`<li class="${classes.join(" ")}" data-shelf="${letter}" ${active === letter ? 'aria-current="true"' : ""}><span class="sl">${letter}</span><span class="sn">${escapeHtml(name)}</span><span class="sc num">${count > 0 ? count : "–"}</span></li>`);
+    item.addEventListener("click", () => goShelf(letter));
+    shelves.append(item);
+  }
+}
+
+function paintDiscover() {
+  const here = state.view === "trending";
+  const list = document.getElementById("discover");
+  list.replaceChildren();
+  const item = el(`<li class="on${here ? " here" : ""}" ${here ? 'aria-current="true"' : ""}><span class="sl"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><span class="sn">Trending on GitHub</span><span class="sc num"></span></li>`);
+  item.addEventListener("click", () => {
+    // Opening the view again is how a person retries after it did not load.
+    const failed = !!state.trend.error;
+    state.trend.error = "";
+    if (state.view === "trending") {
+      if (failed) render();
+      return;
+    }
+    state.view = "trending";
+    closePopover();
+    if (!writeUrl()) render();
+  });
+  list.append(item);
+}
+
+async function loadTrending() {
+  const trend = state.trend;
+  if (trend.loading) return;
+  if (!window.__TAURI_INTERNALS__) {
+    trend.error = "Trending works in the Tool Shelf app.";
+    render();
+    return;
+  }
+  trend.loading = true;
+  try {
+    trend.data = await window.__TAURI_INTERNALS__.invoke("load_trending");
+    trend.error = "";
+  } catch (err) {
+    trend.error = String(err || "Trending did not load.");
+  }
+  trend.loading = false;
+  if (state.view === "trending") render();
+}
+
+function trendRows() {
+  const trend = state.trend;
+  return (trend.data && trend.data[trend.scope] && trend.data[trend.scope][trend.period]) || [];
+}
+
+async function trendAct(act, repo) {
+  const row = trendRows().find((item) => item.repo === repo);
+  if (!row) return;
+  if (act === "open") {
+    const tool = state.tools.find((item) => String(item.repo || "").toLowerCase() === repo.toLowerCase());
+    if (!tool) return;
+    state.view = "shelf";
+    if (!writeUrl()) render();
+    openDetail(tool);
+    return;
+  }
+  if (!window.__TAURI_INTERNALS__) return;
+  try {
+    const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    const next = act === "add"
+      ? await window.__TAURI_INTERNALS__.invoke("add_own_tool", { row, today })
+      : await window.__TAURI_INTERNALS__.invoke("remove_own_tool", { repo });
+    if (Array.isArray(next) && next.length) state.tools = next;
+    render();
+  } catch (err) {
+    document.getElementById("showing").textContent = String(err || "That did not save.");
+  }
+}
+
+function renderTrending() {
+  const trend = state.trend;
+  document.getElementById("title").textContent = "Trending on GitHub";
+  document.getElementById("folds").hidden = true;
+  const scope = document.getElementById("scope");
+  scope.hidden = false;
+  scope.querySelectorAll("button").forEach((button) => button.classList.toggle("on", button.dataset.scope === trend.scope));
+
+  const chips = document.getElementById("chips");
+  chips.replaceChildren();
+  for (const [id, label] of TREND_PERIODS) {
+    const on = id === trend.period;
+    const button = el(`<button type="button" class="chip${on ? " is-on" : ""}" aria-pressed="${on ? "true" : "false"}"><span class="cl">${label}</span></button>`);
+    button.addEventListener("click", () => { trend.period = id; render(); });
+    chips.append(button);
+  }
+
+  const totals = new Map();
+  for (const tool of state.tools) totals.set(shelfOf(tool), (totals.get(shelfOf(tool)) || 0) + 1);
+  paintShelves((letter) => totals.get(letter) || 0, "");
+
+  const sub = document.getElementById("sub");
+  const showing = document.getElementById("showing");
+  const list = document.getElementById("list");
+  list.replaceChildren();
+  showing.replaceChildren();
+  if (!trend.data) {
+    sub.textContent = trend.error || "Getting today's lists from GitHub…";
+    if (!trend.error) loadTrending();
+    return;
+  }
+  const rows = trendRows();
+  sub.textContent = trendingView.subLine(trend.data, rows, state.tools);
+  const what = (TREND_PERIODS.find((item) => item[0] === trend.period) || TREND_PERIODS[0])[2];
+  showing.append(el(`<b>${what}</b>`), document.createTextNode(trend.scope === "ai" ? " · AI and agent tools only" : " · every kind of repo"));
+  if (!rows.length) {
+    list.append(el(`<p class="showing">GitHub gave no repos for this list today.</p>`));
+    return;
+  }
+  const max = Math.max(...rows.map((row) => (row.gained != null ? row.gained : row.stars) || 0), 1);
+  const items = el(`<div class="items"></div>`);
+  items.innerHTML = rows.map((row, index) => trendingView.rowHtml(row, index, max, trend.period, trendingView.status(row, state.tools))).join("");
+  list.append(items);
+  list.append(el(`<p class="tnote">GitHub's lists are not checked. A repo you add goes on your own shelf, marked Not checked, and your agent is told so.</p>`));
+  list.scrollTop = 0;
+}
+
 function render() {
+  paintDiscover();
+  if (state.view === "trending") {
+    renderTrending();
+    return;
+  }
+  document.getElementById("title").textContent = "GitHub Tools";
+  document.getElementById("folds").hidden = false;
+  document.getElementById("scope").hidden = true;
   const rows = visible();
   const catName = (CATS.find((item) => item[0] === state.cat) || CATS[0])[1];
   const ready = state.tools.filter((tool) => tool.kind === "skill").length;
@@ -358,16 +504,7 @@ function render() {
   if (state.cat) present.sort((a, b) => (byShelf.get(b[0]) || []).length - (byShelf.get(a[0]) || []).length);
   if (!present.some(([letter]) => letter === state.active)) state.active = present.length ? present[0][0] : "";
 
-  const shelves = document.getElementById("shelves");
-  shelves.replaceChildren();
-  for (const [letter, name] of SHELVES) {
-    const count = (byShelf.get(letter) || []).length;
-    const classes = [count > 0 ? "on" : "dim"];
-    if (state.active === letter) classes.push("here");
-    const item = el(`<li class="${classes.join(" ")}" data-shelf="${letter}" ${state.active === letter ? 'aria-current="true"' : ""}><span class="sl">${letter}</span><span class="sn">${escapeHtml(name)}</span><span class="sc num">${count > 0 ? count : "–"}</span></li>`);
-    item.addEventListener("click", () => goShelf(letter));
-    shelves.append(item);
-  }
+  paintShelves((letter) => (byShelf.get(letter) || []).length, state.active);
 
   const list = document.getElementById("list");
   const savedTop = jumpTo ? 0 : list.scrollTop;
@@ -733,7 +870,21 @@ async function boot() {
   });
   let searchTimer = null;
   let searchGen = 0;
+  document.getElementById("scope").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-scope]");
+    if (!button) return;
+    state.trend.scope = button.dataset.scope;
+    render();
+  });
+  document.getElementById("list").addEventListener("click", (event) => {
+    const button = event.target.closest(".trow [data-act]");
+    if (!button) return;
+    event.stopPropagation();
+    button.disabled = true;
+    trendAct(button.dataset.act, button.closest(".trow").dataset.repo);
+  });
   document.getElementById("q").addEventListener("input", (event) => {
+    if (state.view === "trending") state.view = "shelf";
     state.q = event.target.value;
     writeUrl();
     clearTimeout(searchTimer);

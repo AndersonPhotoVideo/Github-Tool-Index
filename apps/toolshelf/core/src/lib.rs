@@ -17,8 +17,13 @@ pub use meaning::{
 pub mod catalog;
 pub mod claude_setup;
 pub mod mcpconfig;
+pub mod own;
 pub mod plan;
 pub use catalog::{cache_dir, choose_tools, mark_on_pc, on_pc_path, REFRESH_URL};
+pub use own::{
+    add_own, merge_own, own_entry, own_path, parse_trending, remove_own, TrendRow, Trending,
+    TRENDING_URL,
+};
 pub use mcpconfig::{mcp_launch, render_mcp_config, McpLaunch};
 pub use plan::{asks_for_database, plan_stack, relevant_order, relevant_order_for_cost, route_order};
 
@@ -59,6 +64,10 @@ pub struct Tool {
     pub content_status: String,
     #[serde(default)]
     pub on_pc: bool,
+    /// True only for a repo the person added themselves, such as from
+    /// Trending. Nobody checked it. The shared list never sets this.
+    #[serde(default)]
+    pub unchecked: bool,
     #[serde(default)]
     pub link: String,
     /// Jobs this entry actually delivers, in plain words ("game physics",

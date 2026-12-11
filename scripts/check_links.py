@@ -18,6 +18,7 @@ import json
 import os
 import ssl
 import sys
+import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -26,6 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TIMEOUT = 20
 UA = "ToolShelfLinkCheck"
+RETRY_PAUSES = (3, 8)
 
 
 def token() -> str:
@@ -36,7 +38,7 @@ def token() -> str:
     return ""
 
 
-def fetch(url: str, headers: dict[str, str] | None = None) -> tuple[int, str, str]:
+def fetch_once(url: str, headers: dict[str, str] | None = None) -> tuple[int, str, str]:
     req_headers = {"User-Agent": UA}
     if headers:
         req_headers.update(headers)
@@ -51,6 +53,19 @@ def fetch(url: str, headers: dict[str, str] | None = None) -> tuple[int, str, st
         return err.code, url, body
     except Exception as err:  # noqa: BLE001 - the report names the failure
         return 0, url, str(err)
+
+
+def fetch(url: str, headers: dict[str, str] | None = None) -> tuple[int, str, str]:
+    """Fetch a page. A dropped connection (status 0) is tried again after a
+    pause, because one bad handshake does not mean the link is dead. Any HTTP
+    answer, including 404, is final."""
+    result = fetch_once(url, headers)
+    for pause in RETRY_PAUSES:
+        if result[0] != 0:
+            break
+        time.sleep(pause)
+        result = fetch_once(url, headers)
+    return result
 
 
 def github(repo: str, auth: str) -> dict:
