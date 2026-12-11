@@ -36,7 +36,7 @@ const CATS = [
 const KIND_LABEL = { skill: "Skill", tool: "Tool", app: "App", model: "Model", mcp: "Connector", library: "Library" };
 const KIND_FACE = { skill: "Skill", tool: "Tool", app: "App", model: "AI model", mcp: "Add-on (MCP)", library: "Library" };
 
-const state = { tools: [], cat: "", q: "", cost: "", shut: new Set(), allShut: false, active: "", meaning: null, view: "shelf", trend: { data: null, error: "", loading: false, scope: "ai", period: "week" } };
+const state = { tools: [], unusable: new Set(), cat: "", q: "", cost: "", shut: new Set(), allShut: false, active: "", meaning: null, view: "shelf", trend: { data: null, error: "", loading: false, scope: "ai", period: "week" } };
 const TREND_PERIODS = [
   ["week", "This week", "Stars gained in the last 7 days"],
   ["month", "This month", "Stars gained in the last 30 days"],
@@ -47,6 +47,15 @@ const COST_FILTERS = new Set(["free", "free_only", "freemium", "paid", "unknown"
 const COST_CHIPS = [["", "All"], ["free", "Free"], ["free_only", "Free only"], ["freemium", "Freemium"], ["paid", "Paid"], ["unknown", "Unknown"]];
 let jumpTo = "";
 let ownHash = "";
+const PLACEHOLDER = "Search or describe what you want to make";
+
+// Motion (motion.js): only an action a pointer started animates. Ctrl K,
+// typing and Enter stay instant.
+let lastInput = "pointer";
+window.addEventListener("pointerdown", () => { lastInput = "pointer"; }, true);
+window.addEventListener("keydown", () => { lastInput = "key"; }, true);
+function pointerStarted() { return motion.animates(lastInput); }
+function reduceMotion() { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
 
 function kindLabel(kind) { return KIND_LABEL[kind] || ""; }
 function face(kind) { return KIND_FACE[kind] || "Tool"; }
@@ -129,21 +138,10 @@ function whyLine(tool) {
 }
 
 function recommendation(rows) {
-  if (!isDescription(state.q) || !rows.length) return null;
-  const best = rows[0];
-  const known = new Map(state.tools.map((tool) => [tool.name, tool]));
-  const picks = [];
-  for (const name of best.pairs_with || []) {
-    const tool = known.get(name);
-    if (tool && tool.name !== best.name && !picks.some((item) => item.name === tool.name)) picks.push(tool);
-    if (picks.length === 3) break;
-  }
-  for (const tool of rows.slice(1)) {
-    if (picks.length >= 3) break;
-    const other = (tool.category || "") !== (best.category || "");
-    if (other && !picks.some((item) => item.name === tool.name)) picks.push(tool);
-  }
-  return { best, why: whyLine(best), picks: picks.slice(0, 3) };
+  if (!isDescription(state.q)) return null;
+  const choice = bestPick.choose(rows, state.tools, state.unusable);
+  if (!choice) return null;
+  return { best: choice.best, why: whyLine(choice.best), picks: choice.picks };
 }
 
 function icon(name) {
@@ -246,13 +244,35 @@ function goShelf(letter) {
   if (!writeUrl()) render();
 }
 
-function paintActive(letter) {
+function paintActive(letter, snap) {
   document.querySelectorAll("#shelves li").forEach((item) => {
     const on = item.dataset.shelf === letter;
     item.classList.toggle("here", on);
     if (on) item.setAttribute("aria-current", "true");
     else item.removeAttribute("aria-current");
   });
+  moveMarker(letter, snap);
+}
+
+// E4: the gold marker slides to a clicked shelf and snaps while scrolling.
+function moveMarker(letter, snap) {
+  const shelves = document.getElementById("shelves");
+  const mark = shelves && shelves.querySelector(".mk");
+  if (!mark) return;
+  const rows = [...shelves.querySelectorAll("li")].map((item) => ({ letter: item.dataset.shelf, top: item.offsetTop, height: item.offsetHeight }));
+  const at = motion.markerAt(rows, letter);
+  if (!at.show) {
+    mark.classList.remove("show");
+    return;
+  }
+  if (snap) mark.classList.remove("ready");
+  mark.style.height = `${at.h}px`;
+  mark.style.transform = `translateY(${at.y}px)`;
+  mark.classList.add("show");
+  if (snap) {
+    void mark.offsetWidth;
+    mark.classList.add("ready");
+  }
 }
 
 function shelfOffsets() {
@@ -271,7 +291,7 @@ function syncActiveFromScroll() {
   const letter = shelfNav.activeFromOffsets(shelfOffsets(), list.scrollTop);
   if (!letter || letter === state.active) return;
   state.active = letter;
-  paintActive(letter);
+  paintActive(letter, true);
 }
 
 function scrollListToShelf(letter) {
@@ -306,24 +326,39 @@ function scrollListToShelf(letter) {
   requestAnimationFrame(step);
 }
 
+// Built once, then updated in place, so the marker (E4) and a press (E1) can show.
 function paintShelves(countOf, active) {
   const shelves = document.getElementById("shelves");
-  shelves.replaceChildren();
-  for (const [letter, name] of SHELVES) {
-    const count = countOf(letter);
-    const classes = [count > 0 ? "on" : "dim"];
-    if (active === letter) classes.push("here");
-    const item = el(`<li class="${classes.join(" ")}" data-shelf="${letter}" ${active === letter ? 'aria-current="true"' : ""}><span class="sl">${letter}</span><span class="sn">${escapeHtml(name)}</span><span class="sc num">${count > 0 ? count : "–"}</span></li>`);
-    item.addEventListener("click", () => goShelf(letter));
-    shelves.append(item);
+  if (!shelves.querySelector("li")) {
+    shelves.replaceChildren(el(`<i class="mk" aria-hidden="true"></i>`));
+    for (const [letter, name] of SHELVES) {
+      const item = el(`<li data-shelf="${letter}"><span class="sl">${letter}</span><span class="sn">${escapeHtml(name)}</span><span class="sc num"></span></li>`);
+      item.addEventListener("click", () => goShelf(letter));
+      shelves.append(item);
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => shelves.querySelector(".mk").classList.add("ready")));
   }
+  shelves.querySelectorAll("li").forEach((item) => {
+    const count = countOf(item.dataset.shelf);
+    item.classList.toggle("on", count > 0);
+    item.classList.toggle("dim", !(count > 0));
+    item.querySelector(".sc").textContent = count > 0 ? count : "–";
+  });
+  paintActive(active, !pointerStarted());
 }
 
 function paintDiscover() {
   const here = state.view === "trending";
   const list = document.getElementById("discover");
-  list.replaceChildren();
-  const item = el(`<li class="on${here ? " here" : ""}" ${here ? 'aria-current="true"' : ""}><span class="sl"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><span class="sn">Trending on GitHub</span><span class="sc num"></span></li>`);
+  let item = list.querySelector("li");
+  if (item) {
+    // Updated in place so a press (E1) can spring back.
+    item.classList.toggle("here", here);
+    if (here) item.setAttribute("aria-current", "true");
+    else item.removeAttribute("aria-current");
+    return;
+  }
+  item = el(`<li class="on${here ? " here" : ""}" ${here ? 'aria-current="true"' : ""}><span class="sl"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><span class="sn">Trending on GitHub</span><span class="sc num"></span></li>`);
   item.addEventListener("click", () => {
     // Opening the view again is how a person retries after it did not load.
     const failed = !!state.trend.error;
@@ -375,16 +410,76 @@ async function trendAct(act, repo) {
     return;
   }
   if (!window.__TAURI_INTERNALS__) return;
+  const animate = pointerStarted();
   try {
     const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
     const next = act === "add"
       ? await window.__TAURI_INTERNALS__.invoke("add_own_tool", { row, today })
       : await window.__TAURI_INTERNALS__.invoke("remove_own_tool", { repo });
     if (Array.isArray(next) && next.length) state.tools = next;
-    render();
+    if (act === "add" && animate) await showAdded(repo);
+    else render();
   } catch (err) {
     document.getElementById("showing").textContent = String(err || "That did not save.");
   }
+}
+
+// E7: "Add to shelf" turns into "Added" (a 2 px blur masks each word swap),
+// then the row settles to Remove. The list keeps its place while it redraws.
+async function showAdded(repo) {
+  const list = document.getElementById("list");
+  const find = () => [...list.querySelectorAll(".trow")].find((item) => item.dataset.repo === repo);
+  const row = find();
+  const button = row && row.querySelector('[data-act="add"]');
+  const label = button && button.querySelector(".lbl");
+  const tag = row && row.querySelector(".tag.unv .tx");
+  if (!label || !tag) {
+    render();
+    return;
+  }
+  const reduce = reduceMotion();
+  const play = (node, ms, frames) => node.animate(frames, { duration: ms, easing: "ease", fill: "forwards" }).finished.catch(() => {});
+  await Promise.all([play(label, 110, motion.labelOut(reduce)), play(tag, 110, motion.labelOut(reduce))]);
+  button.classList.add("done");
+  label.textContent = motion.ADD_STEPS[1];
+  tag.textContent = "Added by you";
+  play(label, 180, motion.labelIn(reduce));
+  play(tag, 180, motion.labelIn(reduce));
+  await new Promise((done) => setTimeout(done, 1300));
+  if (!button.isConnected) return;
+  await play(label, 110, motion.labelOut(reduce));
+  const top = list.scrollTop;
+  render();
+  list.scrollTop = top;
+  const settled = find();
+  const next = settled && settled.querySelector(".act .lbl");
+  if (next) play(next, 180, motion.labelIn(reduce));
+}
+
+// E1: chips are rebuilt only when their set or counts change, otherwise
+// updated in place, so a pressed chip springs back instead of being swapped.
+function paintChips(specs) {
+  const chips = document.getElementById("chips");
+  const sig = specs.map((spec) => spec.html).join("");
+  if (chips.dataset.sig !== sig) {
+    chips.replaceChildren(...specs.map((spec) => {
+      const button = el(spec.html);
+      button.addEventListener("click", spec.click);
+      return button;
+    }));
+    chips.dataset.sig = sig;
+  }
+  specs.forEach((spec, index) => {
+    const button = chips.children[index];
+    button.classList.toggle("is-on", spec.on);
+    button.setAttribute("aria-pressed", spec.on ? "true" : "false");
+  });
+}
+
+// E2: the list fades up when a filter chip is clicked. Typing stays instant.
+function fadeList() {
+  if (!pointerStarted()) return;
+  document.getElementById("list").animate(motion.listFade(), { duration: 150, easing: motion.EASE_OUT });
 }
 
 function renderTrending() {
@@ -395,14 +490,11 @@ function renderTrending() {
   scope.hidden = false;
   scope.querySelectorAll("button").forEach((button) => button.classList.toggle("on", button.dataset.scope === trend.scope));
 
-  const chips = document.getElementById("chips");
-  chips.replaceChildren();
-  for (const [id, label] of TREND_PERIODS) {
-    const on = id === trend.period;
-    const button = el(`<button type="button" class="chip${on ? " is-on" : ""}" aria-pressed="${on ? "true" : "false"}"><span class="cl">${label}</span></button>`);
-    button.addEventListener("click", () => { trend.period = id; render(); });
-    chips.append(button);
-  }
+  paintChips(TREND_PERIODS.map(([id, label]) => ({
+    html: `<button type="button" class="chip"><span class="cl">${label}</span></button>`,
+    on: id === trend.period,
+    click: () => { trend.period = id; render(); fadeList(); },
+  })));
 
   const totals = new Map();
   for (const tool of state.tools) totals.set(shelfOf(tool), (totals.get(shelfOf(tool)) || 0) + 1);
@@ -434,7 +526,32 @@ function renderTrending() {
   list.scrollTop = 0;
 }
 
+// E6: a view fades in, all parts together, when the person switches views.
+let shownView = "";
 function render() {
+  const switched = !!shownView && shownView !== state.view;
+  shownView = state.view;
+  drawView();
+  if (switched) enterView();
+  updateBlur();
+}
+
+function enterView() {
+  if (!pointerStarted()) return;
+  const reduce = reduceMotion();
+  const parts = [document.querySelector(".hd > div"), document.getElementById("chips"), document.querySelector(".tb"), document.getElementById("list")];
+  for (const part of parts) if (part) part.animate(motion.viewIn(reduce), { duration: motion.viewMs(reduce), easing: motion.EASE_OUT });
+}
+
+// R2: the soft blur at the list's bottom edge goes away at the end of the list.
+function updateBlur() {
+  const list = document.getElementById("list");
+  const blur = document.querySelector(".gblur");
+  if (!list || !blur) return;
+  blur.classList.toggle("gone", list.scrollTop + list.clientHeight >= list.scrollHeight - 4);
+}
+
+function drawView() {
   paintDiscover();
   if (state.view === "trending") {
     renderTrending();
@@ -449,32 +566,33 @@ function render() {
   const power = state.tools.filter((tool) => tool.kind === "mcp").length;
   const idle = state.tools.length - ready - power;
   document.getElementById("sub").textContent = `${state.tools.length} tools · ${ready} work right away · ${power} add a power · ${idle} idle until used`;
-  document.getElementById("q").placeholder = "Search or describe what you want to make";
+  if (!examplesOn) document.getElementById("q").placeholder = PLACEHOLDER;
 
-  const chips = document.getElementById("chips");
-  chips.replaceChildren();
-  for (const [id, label, color, glyph] of CATS) {
-    const on = id ? state.cat === id : !state.cat;
-    const button = el(`<button type="button" class="chip${on ? " is-on" : ""}" style="--c:${color}" aria-pressed="${on ? "true" : "false"}">${icon(glyph)}<span class="cl">${label}</span><span class="cn num">${countTopic(id)}</span></button>`);
-    button.addEventListener("click", () => {
+  const chipSpecs = CATS.map(([id, label, color, glyph]) => ({
+    html: `<button type="button" class="chip" style="--c:${color}">${icon(glyph)}<span class="cl">${label}</span><span class="cn num">${countTopic(id)}</span></button>`,
+    on: id ? state.cat === id : !state.cat,
+    click: () => {
       state.cat = id && state.cat !== id ? id : "";
       writeUrl();
       render();
-    });
-    chips.append(button);
-  }
+      fadeList();
+    },
+  }));
   for (const [id, label] of COST_CHIPS) {
-    const on = state.cost === id;
     const count = id ? state.tools.filter((tool) => entryMatchesCost(tool, id)).length : state.tools.length;
     const title = id === "free" ? ` title="Usable at no cost, including a free plan or free self-hosting"` : "";
-    const button = el(`<button type="button" class="chip${on ? " is-on" : ""}"${title} aria-pressed="${on ? "true" : "false"}"><span class="cl">${label}</span><span class="cn num">${count}</span></button>`);
-    button.addEventListener("click", () => {
-      state.cost = id;
-      writeUrl();
-      render();
+    chipSpecs.push({
+      html: `<button type="button" class="chip"${title}><span class="cl">${label}</span><span class="cn num">${count}</span></button>`,
+      on: state.cost === id,
+      click: () => {
+        state.cost = id;
+        writeUrl();
+        render();
+        fadeList();
+      },
     });
-    chips.append(button);
   }
+  paintChips(chipSpecs);
 
   const showing = document.getElementById("showing");
   showing.replaceChildren();
@@ -557,7 +675,7 @@ function recommendCard(card) {
 
 function group(letter, name, items, total) {
   const shut = state.allShut || state.shut.has(letter);
-  const section = el(`<section class="grp ${shut ? "folded" : "open"}" id="shelf-${letter}" data-shelf="${letter}"><button type="button" class="gt" aria-expanded="${shut ? "false" : "true"}">${icon(shut ? "chevRight" : "chev")}<span class="ltr">${letter}</span><span class="gn">${escapeHtml(name)}</span><span class="gc num">${items.length} of ${total}</span></button><div class="items"></div></section>`);
+  const section = el(`<section class="grp ${shut ? "folded" : "open"}" id="shelf-${letter}" data-shelf="${letter}"><button type="button" class="gt" aria-expanded="${shut ? "false" : "true"}">${icon("chev")}<span class="ltr">${letter}</span><span class="gn">${escapeHtml(name)}</span><span class="gc num">${items.length} of ${total}</span></button><div class="fold"><div class="items"${shut ? " inert" : ""}></div></div></section>`);
   const box = section.querySelector(".items");
   for (const tool of items) box.append(row(tool));
   section.querySelector(".gt").addEventListener("click", () => {
@@ -569,9 +687,27 @@ function group(letter, name, items, total) {
     });
     state.allShut = next.allShut;
     state.shut = new Set(next.shut);
-    render();
+    applyFolds();
   });
   return section;
+}
+
+// E3: fold in place so a shelf can open and shut by height. Fold all and
+// Open all still redraw the list, so they stay instant. Folded rows are
+// inert, so the Tab key skips them.
+function applyFolds() {
+  const list = document.getElementById("list");
+  const instant = !pointerStarted();
+  if (instant) list.classList.add("no-anim");
+  list.querySelectorAll("section.grp[data-shelf]").forEach((section) => {
+    const shut = motion.folded(section.dataset.shelf, state.allShut, state.shut);
+    section.classList.toggle("folded", shut);
+    section.classList.toggle("open", !shut);
+    section.querySelector(".gt").setAttribute("aria-expanded", shut ? "false" : "true");
+    section.querySelector(".items").inert = shut;
+  });
+  if (instant) requestAnimationFrame(() => requestAnimationFrame(() => list.classList.remove("no-anim")));
+  setTimeout(updateBlur, 260);
 }
 
 let popTimer = null;
@@ -610,15 +746,14 @@ function row(tool) {
 function closePopover() {
   const pop = document.getElementById("popover");
   pop.hidden = true;
-  pop.classList.remove("is-in");
 }
 
 function openPopover(tool, x, y) {
   const pop = document.getElementById("popover");
+  const wasOpen = !pop.hidden;
   const link = toolLink(tool);
   pop.innerHTML = `<h2>${escapeHtml(tool.name)}</h2><div class="tags">${costTag(tool)}<span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div><p class="pop-how"><strong>How it's used.</strong> ${escapeHtml(tool.how_used || "")}</p><p class="pop-links">${link ? `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a> · ` : ""}<a href="#" id="open-full">Open full page</a></p><p class="pop-body">${escapeHtml(tool.description || tool.summary || "")}</p>`;
   pop.hidden = false;
-  pop.classList.add("is-in");
   const pad = 12;
   const width = pop.offsetWidth;
   const height = pop.offsetHeight;
@@ -630,6 +765,11 @@ function openPopover(tool, x, y) {
   if (top < pad) top = pad;
   pop.style.left = `${left}px`;
   pop.style.top = `${top}px`;
+  // E8: the card grows from the clicked spot; a card opened while one shows appears at once.
+  if (!wasOpen && pointerStarted()) {
+    pop.style.transformOrigin = `${Math.round(x - left)}px ${Math.round(y - top)}px`;
+    pop.animate(motion.cardIn(reduceMotion()), { duration: 150, easing: motion.EASE_OUT });
+  }
   pop.querySelector("#open-full").addEventListener("click", (event) => {
     event.preventDefault();
     closePopover();
@@ -714,6 +854,53 @@ function setAll(shut) {
   render();
 }
 
+// R6: the empty search box shows three example jobs once per app launch, then rests.
+let examplesOn = false;
+let examplesRun = 0;
+let examplesTimer = null;
+function stopExamples() {
+  examplesRun += 1;
+  clearTimeout(examplesTimer);
+  if (!examplesOn) return;
+  examplesOn = false;
+  const ph = document.querySelector(".search .ph");
+  ph.getAnimations().forEach((item) => item.cancel());
+  ph.classList.remove("show");
+  ph.textContent = "";
+  document.getElementById("q").placeholder = PLACEHOLDER;
+}
+async function swapExample(ph, html) {
+  const reduce = reduceMotion();
+  await ph.animate(motion.exampleOut(reduce), { duration: 140, easing: "ease", fill: "forwards" }).finished;
+  ph.innerHTML = html;
+  ph.animate(motion.exampleIn(reduce), { duration: 240, easing: motion.EASE_OUT, fill: "forwards" });
+}
+async function playExamples(firstDelay) {
+  const input = document.getElementById("q");
+  const ph = document.querySelector(".search .ph");
+  const run = ++examplesRun;
+  const pause = (ms) => new Promise((done) => { examplesTimer = setTimeout(done, ms); });
+  await pause(firstDelay);
+  if (run !== examplesRun || input.value || document.activeElement === input) return;
+  examplesOn = true;
+  ph.textContent = input.placeholder;
+  input.placeholder = "";
+  ph.classList.add("show");
+  try {
+    for (const job of motion.EXAMPLES) {
+      await swapExample(ph, `<b>Try:</b> ${escapeHtml(job)}`);
+      if (run !== examplesRun) return;
+      await pause(2600);
+      if (run !== examplesRun) return;
+    }
+    await swapExample(ph, escapeHtml(PLACEHOLDER));
+    await pause(300);
+  } catch (err) {
+    return; // stopped part way (a click or a key in the box)
+  }
+  if (run === examplesRun) stopExamples();
+}
+
 async function loadTools() {
   if (window.__TAURI_INTERNALS__) {
     try {
@@ -727,6 +914,17 @@ async function loadTools() {
   throw new Error("no tools");
 }
 
+// Names the router's usable() check rejects. The Best pick card skips them.
+async function loadUnusable() {
+  if (!window.__TAURI_INTERNALS__) return;
+  try {
+    const names = await window.__TAURI_INTERNALS__.invoke("unusable_tools");
+    state.unusable = new Set(Array.isArray(names) ? names : []);
+  } catch (err) {
+    console.error(err);
+  }
+}
+
 async function boot() {
   let saved = "dark";
   try { saved = localStorage.getItem("toolshelf-mode") || "dark"; } catch (err) { saved = "dark"; }
@@ -737,8 +935,12 @@ async function boot() {
     console.error(err);
     state.tools = [];
   }
+  await loadUnusable();
   readUrl();
   render();
+  let session = null;
+  try { session = window.sessionStorage; } catch (err) { session = null; }
+  if (motion.examplesDue(session)) playExamples(2500);
   if (window.__TAURI_INTERNALS__) {
     try {
       const fresh = await window.__TAURI_INTERNALS__.invoke("refresh_tools");
@@ -747,6 +949,7 @@ async function boot() {
         const after = fresh.map((tool) => tool.name).join("\n");
         if (before !== after) {
           state.tools = fresh;
+          await loadUnusable();
           render();
         }
       }
@@ -883,7 +1086,15 @@ async function boot() {
     button.disabled = true;
     trendAct(button.dataset.act, button.closest(".trow").dataset.repo);
   });
+  const searchBox = document.querySelector(".search");
+  document.getElementById("q").addEventListener("focus", () => {
+    // E5: the ring fades in on a click; on Ctrl K or Tab it shows at once.
+    searchBox.classList.toggle("kbd", !pointerStarted());
+    stopExamples();
+  });
+  document.getElementById("q").addEventListener("blur", () => setTimeout(() => searchBox.classList.remove("kbd"), 0));
   document.getElementById("q").addEventListener("input", (event) => {
+    stopExamples();
     if (state.view === "trending") state.view = "shelf";
     state.q = event.target.value;
     writeUrl();
@@ -963,7 +1174,9 @@ async function boot() {
   document.getElementById("list").addEventListener("scroll", () => {
     closePopover();
     syncActiveFromScroll();
+    updateBlur();
   }, { capture: true });
+  window.addEventListener("resize", updateBlur);
   document.addEventListener("click", (event) => {
     const pop = document.getElementById("popover");
     if (pop.hidden) return;

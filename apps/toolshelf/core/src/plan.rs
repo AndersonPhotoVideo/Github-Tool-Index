@@ -428,6 +428,39 @@ const HINTS: &[Hint] = &[
         unless: &[],
         security_only: false,
     },
+    // Cloning a voice is its own job: a dictation app also says "voice" and
+    // "local", but it cannot speak in someone's voice.
+    Hint {
+        any: &["clone", "cloning", "cloned"],
+        also: &["voice", "voices"],
+        search: "voice cloning",
+        label: "Voice cloning",
+        accept: &["voice cloning", "voice clone"],
+        also_focus: &[],
+        reject: &[],
+        unless: &[],
+        security_only: false,
+    },
+    // Clean quad topology, not a smaller triangle mesh: a mesh optimizer
+    // simplifies and compresses but does not retopologize.
+    Hint {
+        any: &[
+            "retopologize",
+            "retopology",
+            "retopo",
+            "remesh",
+            "remeshing",
+            "quads",
+        ],
+        also: &[],
+        search: "retopology quad remeshing",
+        label: "Retopology",
+        accept: &["retopology", "remeshing", "quad mesh", "retopo"],
+        also_focus: &[],
+        reject: &[],
+        unless: &[],
+        security_only: false,
+    },
     Hint {
         any: &[
             "remove background",
@@ -456,6 +489,9 @@ const HINTS: &[Hint] = &[
             "talking head",
             "portrait animation",
             "tool calling",
+            // A C++ playback library (ozz-animation) is for an engine
+            // programmer, not for a person animating a character.
+            "animation runtime",
         ],
         unless: &["marketing video", "transcribe"],
         security_only: false,
@@ -1054,7 +1090,9 @@ fn distinctive_words(text: &str) -> Vec<String> {
     words
 }
 
-fn usable(tool: &Tool) -> bool {
+/// False for a repo whose note says it was deleted. Such a tool can be
+/// browsed, but it is never offered as something to use.
+pub fn usable(tool: &Tool) -> bool {
     !tool
         .note
         .as_deref()
@@ -1189,6 +1227,24 @@ fn hint_accepts(tool: &Tool, query: &str) -> bool {
     })
 }
 
+/// The active hint rejects the tool for a phrase the job itself does not ask
+/// for, the same test `hint_score` uses. "animate a character" rejects the
+/// "animation runtime" library; "swap a face" keeps a face-swap tool.
+/// Security-only hints are left out: their rejections keep password managers
+/// out of pentest picks, not out of "manage passwords".
+fn hint_rejects_unasked(tool: &Tool, query: &str) -> bool {
+    let goal = normalize_goal(query);
+    let focus = focus_blob(tool);
+    HINTS.iter().any(|hint| {
+        !hint.security_only
+            && hint_triggered(hint, &goal)
+            && hint
+                .reject
+                .iter()
+                .any(|phrase| contains_phrase(&focus, phrase) && !goal.contains(phrase))
+    })
+}
+
 /// Words that name the kind of job, not the subject of it. "instagram" is a
 /// subject. "website" and "video" are not.
 const NOT_SUBJECT: &[&str] = &[
@@ -1260,6 +1316,8 @@ fn set_aside(tool: &Tool) -> bool {
         "archived",
         "deleted",
         "dormant",
+        "no longer maintained",
+        "retired",
     ]
     .iter()
     .any(|word| note.contains(word))
@@ -2122,8 +2180,23 @@ pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
         // A rejected search leader only steps aside when the plan pick matches
         // the query at least as well. Otherwise a video hint's "face swap"
         // rejection would replace FaceFusion with Blender.
-        let lead_rejected =
-            lead_gone || (lead_blocked && !lead_accepts && (plan_fit >= lead_fit || plan_accepts));
+        // A leader the hint accepts still steps aside for an accepted plan
+        // pick when the hint rejects the leader for something the job never
+        // asked for and the pick is not rejected itself.
+        let plan_clean = plan_accepts
+            && plan_index.is_some_and(|index| !hint_rejects_unasked(&tools[index], query));
+        let lead_unasked = order
+            .first()
+            .is_some_and(|index| hint_rejects_unasked(&tools[*index], query));
+        // A retired or dormant leader steps aside for a maintained plan pick
+        // that does the same job, the way the planner sets it aside.
+        let lead_retired = order.first().is_some_and(|index| set_aside(&tools[*index]))
+            && plan_accepts
+            && plan_index.is_some_and(|index| !set_aside(&tools[index]));
+        let lead_rejected = lead_gone
+            || lead_retired
+            || (lead_blocked && !lead_accepts && (plan_fit >= lead_fit || plan_accepts))
+            || (lead_unasked && plan_clean);
         let beats_lead = lead_rejected
             || plan_fit > lead_fit
             || (plan_fit == lead_fit && plan_accepts && !lead_accepts)
@@ -2321,7 +2394,12 @@ pub fn relevant_order_for_cost(tools: &[Tool], query: &str, cost: &str) -> Vec<u
 }
 
 pub fn relevant_order(tools: &[Tool], query: &str) -> Vec<usize> {
-    let order = route_order(tools, query);
+    // A pick is something to use. A deleted repo stays findable by search
+    // and by name, with its note, but it is never a pick or an alternative.
+    let order: Vec<usize> = route_order(tools, query)
+        .into_iter()
+        .filter(|index| usable(&tools[*index]))
+        .collect();
     let top: Vec<usize> = fused_ranked(tools, query)
         .iter()
         .take(AGREE)
@@ -3759,7 +3837,9 @@ mod tests {
             );
         }
         let routes = [
-            ("clone someone's voice", &["VoiceStudio"][..]),
+            // Both clone a voice: VoiceStudio runs locally, ElevenLabs is a
+            // hosted service with a free tier.
+            ("clone someone's voice", &["VoiceStudio", "ElevenLabs"][..]),
             ("store passwords safely", &["Bitwarden"][..]),
             ("compress images", &["ImageMagick"][..]),
             ("put 3d on a website", &["three.js"][..]),
@@ -3776,5 +3856,40 @@ mod tests {
                 "route {query}: {name}, want {wants:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_deleted_repo_is_not_a_route_pick() {
+        let tools = bundled_tools();
+        let query = "collect suggestions from the public with a form";
+        // The search itself still ranks it, so this test checks the filter.
+        let ranked: Vec<&str> = route_order(&tools, query)
+            .iter()
+            .map(|index| tools[*index].name.as_str())
+            .collect();
+        assert!(ranked.contains(&"instagram-scraper"), "{ranked:?}");
+        let order = relevant_order(&tools, query);
+        let names: Vec<&str> = order.iter().map(|index| tools[*index].name.as_str()).collect();
+        assert!(!names.contains(&"instagram-scraper"), "{names:?}");
+    }
+
+    #[test]
+    fn a_deleted_repo_is_not_a_pick_when_the_plan_has_roles() {
+        let goal = "scrape instagram";
+        let tools = bundled_tools();
+        let ranked: Vec<&str> = route_order(&tools, goal)
+            .iter()
+            .map(|index| tools[*index].name.as_str())
+            .collect();
+        assert!(ranked.contains(&"instagram-scraper"), "{ranked:?}");
+        let plan = plan_stack(&tools, goal, None);
+        assert!(!plan.roles.is_empty(), "the plan has roles");
+        for role in &plan.roles {
+            assert_ne!(role.pick, "instagram-scraper", "{plan:?}");
+            assert_ne!(role.backup.as_deref(), Some("instagram-scraper"), "{plan:?}");
+        }
+        let order = relevant_order(&tools, goal);
+        let names: Vec<&str> = order.iter().map(|index| tools[*index].name.as_str()).collect();
+        assert!(!names.contains(&"instagram-scraper"), "{names:?}");
     }
 }

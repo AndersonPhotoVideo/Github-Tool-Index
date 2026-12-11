@@ -36,12 +36,14 @@ fn write_cache(text: &str) {
     let _ = std::fs::write(path, text);
 }
 
-/// The list the router answers from. A tools.jsonl from TOOLSHELF_JSONL or
-/// from the folder that holds the exe wins. Otherwise main is fetched, then
-/// the last cached copy, then the copy built into the binary. The vector
-/// index is rebuilt for whatever list this returns, so a size change does
-/// not crash the router.
-pub fn load_index() -> Arc<Vec<Tool>> {
+/// The shared list the router answers from, without this person's own
+/// layers. A tools.jsonl from TOOLSHELF_JSONL or from the folder that holds
+/// the exe wins. Otherwise main is fetched, then the last cached copy, then
+/// the copy built into the binary. The HTTP router loads this once per
+/// process, so a newer main list needs a restart. The vector index is
+/// rebuilt for whatever list this returns, so a size change does not crash
+/// the router.
+pub fn load_base() -> Arc<Vec<Tool>> {
     let env_text = std::env::var("TOOLSHELF_JSONL")
         .ok()
         .and_then(|path| read_text(PathBuf::from(path).as_path()));
@@ -52,7 +54,7 @@ pub fn load_index() -> Arc<Vec<Tool>> {
     let local_override = env_text.is_some() || beside_text.is_some();
     let remote_text = if local_override { None } else { fetch_remote() };
     let cache_text = read_text(&cache_dir().join("tools.jsonl"));
-    let (mut tools, origin) = choose_tools(
+    let (tools, origin) = choose_tools(
         BUNDLED,
         env_text.as_deref(),
         beside_text.as_deref(),
@@ -64,12 +66,26 @@ pub fn load_index() -> Arc<Vec<Tool>> {
             write_cache(text);
         }
     }
+    tracing::info!("router index from {origin} ({} tools)", tools.len());
+    Arc::new(tools)
+}
+
+/// The shared list with this person's own layers on top: their On your PC
+/// marks and their own shelf. Both are small local files, so each new
+/// session reads them as they are now, and a tool added or removed in the
+/// app shows up in the next session without a restart.
+pub fn with_own_layers(base: &[Tool]) -> Arc<Vec<Tool>> {
+    let mut tools = base.to_vec();
     if let Some(mine) = read_text(&on_pc_path()) {
         mark_on_pc(&mut tools, &mine);
     }
     if let Some(own) = read_text(&own_path()) {
         merge_own(&mut tools, &own);
     }
-    tracing::info!("router index from {origin} ({} tools)", tools.len());
     Arc::new(tools)
+}
+
+/// The shared list and this person's own layers, read once.
+pub fn load_index() -> Arc<Vec<Tool>> {
+    with_own_layers(&load_base())
 }

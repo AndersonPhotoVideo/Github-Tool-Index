@@ -25,7 +25,9 @@ pub use own::{
     TRENDING_URL,
 };
 pub use mcpconfig::{mcp_launch, render_mcp_config, McpLaunch};
-pub use plan::{asks_for_database, plan_stack, relevant_order, relevant_order_for_cost, route_order};
+pub use plan::{
+    asks_for_database, plan_stack, relevant_order, relevant_order_for_cost, route_order, usable,
+};
 
 fn string_or_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())

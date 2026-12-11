@@ -9,7 +9,8 @@ use rmcp::transport::streamable_http_server::{
 };
 use rmcp::{transport::stdio, ServiceExt};
 use server::Shelf;
-use std::sync::Once;
+use shelf_core::Tool;
+use std::sync::{Arc, Once};
 use tracing_subscriber::EnvFilter;
 
 pub const PORT: u16 = 8792;
@@ -55,11 +56,21 @@ async fn serve_stdio() -> Result<()> {
     Ok(())
 }
 
+/// Every HTTP session answers from the shared list this process loaded once,
+/// so a new session does not fetch it again; a newer list needs a restart.
+/// The person's own shelf and On your PC marks are read again for each
+/// session, so a change made in the app reaches the next session.
+fn session_factory(
+    base: Arc<Vec<Tool>>,
+) -> impl Fn() -> std::io::Result<Shelf> + Send + Sync + 'static {
+    move || Ok(Shelf::with_tools(catalog::with_own_layers(&base)))
+}
+
 async fn serve_http(port: u16) -> Result<()> {
     let address = format!("127.0.0.1:{port}");
     let token = tokio_util::sync::CancellationToken::new();
     let service = StreamableHttpService::new(
-        || Ok(Shelf::new()),
+        session_factory(catalog::load_base()),
         LocalSessionManager::default().into(),
         StreamableHttpServerConfig::default().with_cancellation_token(token.child_token()),
     );
@@ -74,3 +85,4 @@ async fn serve_http(port: u16) -> Result<()> {
         .await?;
     Ok(())
 }
+

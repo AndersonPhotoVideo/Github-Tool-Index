@@ -13,7 +13,7 @@ unchanged. A consumer that only knows the old fields can ignore the new ones.
 | `name` | string | yes | The name on the shelf |
 | `repo` | string | yes | `owner/name`, or `""` when there is no public repo |
 | `shelf` | string or null | yes | Letter A–N from the inventory. Null for the four design entries that never got a letter |
-| `category` | string or null | yes | The original shelf title. Not rewritten. Null on those same four |
+| `category` | string | yes | The shelf title. One spelling per shelf letter. The four design entries with no letter are filed under `Learning, research & knowledge`, where the inventory filed GSAP from the same design reel |
 | `summary` | string | yes | One line |
 | `description` | string | yes | The researched description |
 | `how_used` | string | yes | How a person uses it |
