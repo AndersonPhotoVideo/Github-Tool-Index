@@ -1,6 +1,6 @@
 use shelf_core::{
-    cache_dir, choose_tools, filter_entries, group_entries, mcp_launch, parse_jsonl,
-    render_mcp_config, Tool, REFRESH_URL,
+    cache_dir, choose_tools, filter_entries, group_entries, mark_on_pc, mcp_launch, on_pc_path,
+    parse_jsonl, render_mcp_config, Tool, REFRESH_URL,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -80,13 +80,16 @@ fn resolve_index(allow_network: bool) -> Result<Vec<Tool>, String> {
         None
     };
     let cache_text = read_text(&cache_dir().join("tools.jsonl"));
-    let (tools, origin) = choose_tools(
+    let (mut tools, origin) = choose_tools(
         BUNDLED,
         env_text.as_deref(),
         beside_text.as_deref(),
         remote_text.as_deref(),
         cache_text.as_deref(),
     );
+    if let Some(mine) = read_text(&on_pc_path()) {
+        mark_on_pc(&mut tools, &mine);
+    }
     if origin == "remote" {
         if let Some(text) = &remote_text {
             write_cache(text);

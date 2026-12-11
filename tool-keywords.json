@@ -1,6 +1,6 @@
 {
  "generated": "2026-11-28",
- "purpose": "Embedding source for the mini semantic vector search over Tyler's tools inventory. Keys are inventory tool names (257).",
+ "purpose": "Embedding source for the mini semantic vector search over the Tool Shelf inventory. Keys are inventory tool names (257).",
  "tools": {
   "Book to Skill": {
    "repo": "virgiliojr94/book-to-skill",
@@ -3402,7 +3402,7 @@
     "model editing"
    ],
    "source": "github",
-   "note": "Repo is archived upstream (confirmed via GitHub search: archived=true). Per task context, Tyler has a local clone that has not been run."
+   "note": "Repo is archived upstream (confirmed via GitHub search: archived=true)."
   },
   "Interactsh": {
    "repo": "projectdiscovery/interactsh",

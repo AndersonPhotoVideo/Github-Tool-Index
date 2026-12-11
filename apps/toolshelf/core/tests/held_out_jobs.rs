@@ -95,6 +95,8 @@ const PLAN: &[(&str, &[&str])] = &[
     ("build a windows desktop app", &["Tauri"]),
     ("newsletter business with a landing page", &["listmonk"]),
     ("local private ai assistant on my pc", &["agenticSeek", "Ollama", "Open WebUI", "LM Studio", "llama.cpp"]),
+    // The site is the wrapper. The job is the cutout, so the plan must name a cutout tool.
+    ("build a website that removes the background from product photos", &["rembg"]),
 ];
 
 #[test]
@@ -125,7 +127,7 @@ fn held_out_jobs_find_the_right_tool() {
     for miss in &misses {
         println!("  MISS {miss}");
     }
-    // At least 90% of single-tool jobs and 11 of 12 whole jobs.
+    // At least 90% of single-tool jobs and all but one of the whole jobs.
     assert!(route_hits * 10 >= ROUTE.len() * 9, "route top-1 {route_hits}/{}", ROUTE.len());
-    assert!(plan_hits >= 11, "plan {plan_hits}/{}", PLAN.len());
+    assert!(plan_hits + 1 >= PLAN.len(), "plan {plan_hits}/{}", PLAN.len());
 }

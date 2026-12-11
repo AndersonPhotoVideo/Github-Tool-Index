@@ -27,6 +27,29 @@ pub fn cache_dir() -> PathBuf {
     std::env::temp_dir().join("toolshelf")
 }
 
+/// Each person's own list of tools they have on their computer: one tool name
+/// per line, `#` for a comment. It sits in their own folder, never in the
+/// shared list, so the shelf does not tell a stranger a tool is on their PC.
+pub fn on_pc_path() -> PathBuf {
+    cache_dir().join("on-this-pc.txt")
+}
+
+/// Mark the tools named in a person's own file as on this PC. Names match
+/// without regard to case. A name that is not on the shelf is ignored.
+pub fn mark_on_pc(tools: &mut [Tool], names: &str) {
+    let mine: Vec<String> = names
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(str::to_lowercase)
+        .collect();
+    for tool in tools.iter_mut() {
+        if mine.contains(&tool.name.to_lowercase()) {
+            tool.on_pc = true;
+        }
+    }
+}
+
 fn usable(text: &str) -> Option<Vec<Tool>> {
     let tools = parse_jsonl(text).ok()?;
     if tools.is_empty() {
@@ -108,6 +131,27 @@ mod tests {
         let (tools, origin) = choose_tools(&bundled, None, None, None, None);
         assert_eq!(origin, "bundled");
         assert_eq!(tools[0].name, "Bundled");
+    }
+
+    #[test]
+    fn a_personal_file_marks_tools_on_this_pc_and_the_shared_list_marks_none() {
+        let text = format!("{}\n{}\n{}\n", line("Strata"), line("Ollama"), line("Whisper"));
+        let mut tools = parse_jsonl(&text).unwrap();
+        assert!(tools.iter().all(|tool| !tool.on_pc));
+
+        mark_on_pc(&mut tools, "# my tools\n  strata  \n\nWhisper\nNot On The Shelf\n");
+
+        let marked: Vec<&str> = tools
+            .iter()
+            .filter(|tool| tool.on_pc)
+            .map(|tool| tool.name.as_str())
+            .collect();
+        assert_eq!(marked, ["Strata", "Whisper"]);
+    }
+
+    #[test]
+    fn the_personal_file_lives_in_the_users_own_folder() {
+        assert_eq!(on_pc_path(), cache_dir().join("on-this-pc.txt"));
     }
 
     #[test]

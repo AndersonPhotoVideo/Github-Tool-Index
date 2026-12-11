@@ -1,0 +1,53 @@
+name: Suggest a tool
+description: Propose a tool, skill, MCP server, model, or app for the shelf.
+title: "Add: "
+labels: ["suggest-a-tool"]
+body:
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: The GitHub repo, or the product page when there is no repo.
+      placeholder: https://github.com/owner/name
+    validations:
+      required: true
+  - type: textarea
+    id: job
+    attributes:
+      label: What job does it do?
+      description: One or two plain sentences. What would a person ask for when this is the right pick?
+      placeholder: Removes the background from a photo, on your own computer.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - tool
+        - app
+        - library
+        - skill
+        - mcp
+        - model
+    validations:
+      required: true
+  - type: dropdown
+    id: cost
+    attributes:
+      label: Cost
+      description: Free means usable at no cost. Freemium means a free plan or a free self-hosted core, with paid tiers.
+      options:
+        - free
+        - freemium
+        - paid
+        - not sure
+    validations:
+      required: true
+  - type: textarea
+    id: used
+    attributes:
+      label: Have you used it?
+      description: Optional. What worked, what did not, and what it pairs well with.
+    validations:
+      required: false

@@ -11,6 +11,8 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -42,6 +44,23 @@ jobs:
         run: |
           Copy-Item apps/toolshelf/target/release/ToolShelf.exe ToolShelf.exe
           Copy-Item apps/toolshelf/target/release/ToolShelfRouter.exe ToolShelfRouter.exe
+      - name: Write SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $lines = foreach ($name in "ToolShelf.exe", "ToolShelfRouter.exe", "Tool Shelf Router.cmd") {
+            $hash = (Get-FileHash -Path $name -Algorithm SHA256).Hash.ToLower()
+            # GitHub serves a release file with dots where the name has spaces.
+            "$hash  $($name -replace ' ', '.')"
+          }
+          $lines | Set-Content -Path SHA256SUMS.txt -Encoding ascii
+          Get-Content SHA256SUMS.txt
+      - name: Attest that this repo built the files
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            ToolShelf.exe
+            ToolShelfRouter.exe
       - uses: actions/upload-artifact@v4
         with:
           name: ToolShelf-exe
@@ -49,6 +68,7 @@ jobs:
             ToolShelf.exe
             ToolShelfRouter.exe
             Tool Shelf Router.cmd
+            SHA256SUMS.txt
           if-no-files-found: error
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -64,6 +84,10 @@ jobs:
           - **ToolShelfRouter.exe** and **Tool Shelf Router.cmd** - the optional MCP router that plans a stack for any goal.
 
           Windows only. If Windows SmartScreen warns you, choose More info, then Run anyway.
+          No download needed to look around: https://andersonphotovideo.github.io/Github-Tool-Index/
+
+          Check your download: compare ``Get-FileHash .\ToolShelf.exe`` with **SHA256SUMS.txt**, or run
+          ``gh attestation verify .\ToolShelf.exe --repo AndersonPhotoVideo/Github-Tool-Index``. Details are in SECURITY.md.
           "@
           $notes | Set-Content -Path notes.md -Encoding utf8
-          gh release create $tag ToolShelf.exe ToolShelfRouter.exe "Tool Shelf Router.cmd" --title "Tool Shelf $tag" --notes-file notes.md --verify-tag
+          gh release create $tag ToolShelf.exe ToolShelfRouter.exe "Tool Shelf Router.cmd" SHA256SUMS.txt --title "Tool Shelf $tag" --notes-file notes.md --verify-tag

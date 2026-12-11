@@ -280,10 +280,61 @@ def main() -> None:
             failures.append(f"{name} does not use port 8790")
         if "already taken" not in body:
             failures.append(f"{name} does not say when the port is taken")
-        if "Winston" not in body or "8765" not in body:
-            failures.append(f"{name} does not warn that 8765 belongs to Winston")
         if "http.server 8765" in body or "localhost:8765" in body:
             failures.append(f"{name} still starts on port 8765")
+
+    # The shelf is shared. Nothing a stranger or their agent reads may describe
+    # one person's computer, rules, or other apps.
+    for entry in entries:
+        if entry.get("on_pc"):
+            failures.append(f"{entry['name']} is marked on_pc in the shared list; that belongs in a person's own on-this-pc.txt")
+        if "tyler" in json.dumps(entry, ensure_ascii=False).lower():
+            failures.append(f"{entry['name']} mentions the maker's own setup")
+    shared = (
+        "README.md",
+        "AGENTS.md",
+        "SCHEMA.md",
+        "open-shelf.sh",
+        "open-shelf.cmd",
+        "Tool Shelf Router.cmd",
+        "apps/toolshelf/router/src/server.rs",
+    )
+    for name in shared:
+        body = (ROOT / name).read_text(encoding="utf-8")
+        for word in ("Tyler's", "Tyler has", "Winston", "Muse"):
+            if word in body:
+                failures.append(f"{name} still says {word!r}, which only fits the maker's own PC")
+    # Pages a visitor sees, and the files the page is built from.
+    pages = (
+        "Tool Shelf.html",
+        "viewer/app.js",
+        "viewer/index.html",
+        "design/DESIGN.md",
+        "apps/toolshelf/ui/app.js",
+        "apps/toolshelf/ui/index.html",
+        "SECURITY.md",
+        "docs/YOUR-OWN-SHELF.md",
+    )
+    for name in pages:
+        body = (ROOT / name).read_text(encoding="utf-8")
+        for word in ("Tyler's", "Winston", "Private index", "Not checked yet"):
+            if word in body:
+                failures.append(f"{name} still says {word!r}, which is wrong on a shared shelf")
+    # Notes and ideas in the list must fit any reader, not one desk.
+    personal = ("shelf's maker", "shelf maker", "photo-desk", "photo-business", "not installed", "on the pc", "the windows pc")
+    for entry in entries:
+        text = json.dumps(entry, ensure_ascii=False).lower()
+        for phrase in personal:
+            if phrase in text:
+                failures.append(f"{entry['name']} says {phrase!r}, which describes one person's setup")
+    for name in ("README.md", "AGENTS.md"):
+        if "github-tools-inventory.md" in (ROOT / name).read_text(encoding="utf-8"):
+            failures.append(f"{name} points readers at github-tools-inventory.md, a personal working file")
+    if (ROOT / "github-tools-inventory.md").exists():
+        failures.append("github-tools-inventory.md is back in the repo; it is the maker's personal working file")
+    license_file = ROOT / "LICENSE"
+    if not license_file.exists() or "Apache License" not in license_file.read_text(encoding="utf-8"):
+        failures.append("LICENSE is missing or is not Apache 2.0")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     design = (ROOT / "design" / "DESIGN.md").read_text(encoding="utf-8")
     viewer = (ROOT / "viewer" / "app.js").read_text(encoding="utf-8")
