@@ -87,15 +87,19 @@ An agent should call `plan_stack` first for any new build or job, then `route_to
 
 `call_tool` stays off. Set `TOOLSHELF_ROUTER_PROXY=1` for a read-only handoff of an MCP entry's connection details. Writes and deletes stay off unless `TOOLSHELF_ROUTER_PROXY_WRITE=1`. Learn how to run a tool with `install_guide` instead.
 
-Inside the app, the menu next to **Copy MCP config** is Codex, Claude Desktop, Claude Code, or Cursor. Codex copies TOML with the full path. The others copy JSON with the full path. If only `ToolShelf.exe` is in the folder, the command is that exe and the args are `--router`.
+Inside the app, the menu next to **Copy MCP config** is Claude Code (the default), Claude Desktop, Codex, or Cursor.
 
-### Codex
+**Add to Claude** sets up Claude for you, with no file to edit:
 
-`~/.codex/config.toml`
+- **Claude Code**: runs `claude mcp add-json --scope user tool-shelf ...`, so every project has it. Start a new Claude Code session to use it.
+- **Claude Desktop**: adds `tool-shelf` to `claude_desktop_config.json`, keeps every other server and setting, and saves the old file as `claude_desktop_config.json.bak-<time>` first. The Store version of Claude Desktop keeps that file in `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude`, not `%APPDATA%\Claude`; the button finds both. Quit and reopen Claude Desktop to use it.
 
-```toml
-[mcp_servers.tool-shelf]
-command = 'C:\Path\To\ToolShelfRouter.exe'
+**Copy MCP config** still copies the snippet for any app: TOML for Codex, JSON for the others, with the full path. If only `ToolShelf.exe` is in the folder, the command is that exe and the args are `--router`.
+
+### Claude Code by hand
+
+```powershell
+claude mcp add-json --scope user tool-shelf '{"type":"stdio","command":"C:\\Path\\To\\ToolShelfRouter.exe"}'
 ```
 
 ### Claude Desktop
@@ -110,17 +114,13 @@ command = 'C:\Path\To\ToolShelfRouter.exe'
 }
 ```
 
-### Claude Code
+### Codex
 
-```json
-{
-  "mcpServers": {
-    "tool-shelf": {
-      "type": "stdio",
-      "command": "C:\\Path\\To\\ToolShelfRouter.exe"
-    }
-  }
-}
+`~/.codex/config.toml`
+
+```toml
+[mcp_servers.tool-shelf]
+command = 'C:\Path\To\ToolShelfRouter.exe'
 ```
 
 ### Cursor

@@ -153,8 +153,7 @@ fn refresh_tools() -> Result<Vec<Tool>, String> {
     Ok(remember(tools))
 }
 
-#[tauri::command]
-fn mcp_config(client: String) -> Result<String, String> {
+fn current_launch() -> Result<shelf_core::McpLaunch, String> {
     let exe = std::env::current_exe().map_err(|err| err.to_string())?;
     let dir = exe.parent().ok_or("The app folder could not be found.")?;
     let router = ["ToolShelfRouter.exe", "ToolShelfRouter"]
@@ -162,8 +161,69 @@ fn mcp_config(client: String) -> Result<String, String> {
         .map(|name| dir.join(name))
         .find(|path| path.exists())
         .map(|path| path.display().to_string());
-    let launch = mcp_launch(router, exe.display().to_string());
-    Ok(render_mcp_config(&client, &launch))
+    Ok(mcp_launch(router, exe.display().to_string()))
+}
+
+#[tauri::command]
+fn mcp_config(client: String) -> Result<String, String> {
+    Ok(render_mcp_config(&client, &current_launch()?))
+}
+
+/// The claude CLI: on PATH, or where its installer puts it.
+fn claude_cli() -> std::path::PathBuf {
+    let home = std::env::var_os("USERPROFILE").map(std::path::PathBuf::from);
+    if let Some(local) = home.map(|home| home.join(".local").join("bin").join("claude.exe")) {
+        if local.exists() {
+            return local;
+        }
+    }
+    std::path::PathBuf::from("claude")
+}
+
+fn run_claude(args: &[String]) -> Result<std::process::Output, String> {
+    let mut cmd = std::process::Command::new(claude_cli());
+    cmd.args(args);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // no console window
+    }
+    cmd.output()
+        .map_err(|err| format!("Claude Code was not found on this PC ({err}). Install it, or use Copy MCP config."))
+}
+
+/// Connect the router to Claude in one click. "claude-code" registers it at
+/// user scope through the claude CLI. "claude-desktop" backs up and updates
+/// claude_desktop_config.json, keeping every other server.
+#[tauri::command]
+fn add_to_claude(target: String) -> Result<String, String> {
+    let launch = current_launch()?;
+    match target.as_str() {
+        "claude-code" => {
+            let _ = run_claude(&shelf_core::claude_setup::claude_code_remove_args());
+            let out = run_claude(&shelf_core::claude_setup::claude_code_add_args(&launch))?;
+            if !out.status.success() {
+                let err = String::from_utf8_lossy(&out.stderr);
+                return Err(format!("Claude Code said: {}", err.trim()));
+            }
+            Ok("Added to Claude Code for every project. Start a new Claude Code session to use it.".into())
+        }
+        "claude-desktop" => {
+            let appdata = std::env::var_os("APPDATA").map(std::path::PathBuf::from);
+            let local = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from);
+            let dirs = shelf_core::claude_setup::desktop_config_dirs(appdata.as_deref(), local.as_deref());
+            let stamp = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let written = shelf_core::claude_setup::write_desktop_configs(&dirs, &launch, stamp)?;
+            Ok(format!(
+                "Added to Claude Desktop ({} file, old copy backed up). Quit and reopen Claude Desktop to use it.",
+                written.len()
+            ))
+        }
+        _ => Err("Pick Claude Code or Claude Desktop.".into()),
+    }
 }
 
 fn router_binary() -> Result<std::path::PathBuf, String> {
@@ -301,6 +361,7 @@ pub fn run() {
             group_tools,
             refresh_tools,
             mcp_config,
+            add_to_claude,
             router_start,
             router_stop,
             window_minimize,

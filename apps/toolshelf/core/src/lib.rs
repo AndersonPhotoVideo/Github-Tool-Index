@@ -15,6 +15,7 @@ pub use meaning::{
 };
 
 pub mod catalog;
+pub mod claude_setup;
 pub mod mcpconfig;
 pub mod plan;
 pub use catalog::{cache_dir, choose_tools, REFRESH_URL};

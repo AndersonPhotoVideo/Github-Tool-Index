@@ -644,7 +644,7 @@ async function boot() {
   const setupPrompt = `Set up the Tool Shelf MCP connection for me.
 
 1. Get ToolShelfRouter.exe from the latest release of AndersonPhotoVideo/Github-Tool-Index: https://github.com/AndersonPhotoVideo/Github-Tool-Index/releases/latest/download/ToolShelfRouter.exe . If I already have it on this PC, use that copy instead of downloading again.
-2. Add it to your MCP config as a stdio server named "tool-shelf" with the command set to the full path of ToolShelfRouter.exe. Example:
+2. Add it to your MCP config as a stdio server named "tool-shelf" with the command set to the full path of ToolShelfRouter.exe. In Claude Code, use "claude mcp add-json --scope user tool-shelf" with a stdio entry, so every project sees it. Other apps use this shape:
 {"mcpServers":{"tool-shelf":{"command":"ToolShelfRouter.exe"}}}
 3. Before you change anything, make a backup copy of the config file, then show me the exact change and wait for my yes before saving it.
 4. Do not touch any other MCP server in the config.
@@ -685,9 +685,37 @@ async function boot() {
   };
   wireCopy("copy-setup", setupPrompt);
   wireCopy("copy-use", usePrompt);
+  const clientPick = document.getElementById("mcp-client");
+  const addClaude = document.getElementById("add-claude");
+  const syncAddClaude = () => {
+    const client = clientPick ? clientPick.value : "claude-code";
+    addClaude.hidden = !(client === "claude-code" || client === "claude-desktop") || !window.__TAURI_INTERNALS__;
+    addClaude.textContent = client === "claude-desktop" ? "Add to Claude Desktop" : "Add to Claude Code";
+  };
+  if (clientPick) clientPick.addEventListener("change", syncAddClaude);
+  syncAddClaude();
+  addClaude.addEventListener("click", async () => {
+    const target = clientPick ? clientPick.value : "claude-code";
+    const label = addClaude.textContent;
+    const note = document.getElementById("showing");
+    addClaude.disabled = true;
+    addClaude.textContent = "Adding…";
+    try {
+      const message = await window.__TAURI_INTERNALS__.invoke("add_to_claude", { target });
+      addClaude.textContent = "Added";
+      addClaude.dataset.copied = "yes";
+      if (note) note.textContent = message;
+    } catch (err) {
+      addClaude.textContent = "Did not work";
+      addClaude.dataset.copied = "no";
+      if (note) note.textContent = String(err);
+    }
+    addClaude.disabled = false;
+    setTimeout(() => { addClaude.textContent = label; }, 2500);
+  });
   document.getElementById("copy-mcp").addEventListener("click", async () => {
     const button = document.getElementById("copy-mcp");
-    const client = (document.getElementById("mcp-client") || {}).value || "codex";
+    const client = (document.getElementById("mcp-client") || {}).value || "claude-code";
     let text = fallbackMcp(client);
     if (window.__TAURI_INTERNALS__) {
       try {
