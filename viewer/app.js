@@ -609,7 +609,7 @@ async function boot() {
     const message = document.createElement("div");
     message.className = "banner-error";
     message.textContent =
-      "Double-click Tool Shelf.html in this folder. It opens in Chrome or Edge with no setup. The optional developer server is open-shelf.cmd on Windows, then http://localhost:8790/viewer/ . Do not use port 8765. That one belongs to Winston.";
+      "Double-click Tool Shelf.html in this folder. It opens in Chrome or Edge with no setup. The optional developer server is open-shelf.cmd on Windows, then http://localhost:8790/viewer/";
     toolsEl.replaceChildren(message);
   }
 }

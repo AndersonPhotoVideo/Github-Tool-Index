@@ -304,6 +304,32 @@ def main() -> None:
         for word in ("Tyler's", "Tyler has", "Winston", "Muse"):
             if word in body:
                 failures.append(f"{name} still says {word!r}, which only fits the maker's own PC")
+    # Pages a visitor sees, and the files the page is built from.
+    pages = (
+        "Tool Shelf.html",
+        "viewer/app.js",
+        "viewer/index.html",
+        "design/DESIGN.md",
+        "apps/toolshelf/ui/app.js",
+        "apps/toolshelf/ui/index.html",
+        "SECURITY.md",
+        "docs/YOUR-OWN-SHELF.md",
+    )
+    for name in pages:
+        body = (ROOT / name).read_text(encoding="utf-8")
+        for word in ("Tyler's", "Winston", "Private index", "Not checked yet"):
+            if word in body:
+                failures.append(f"{name} still says {word!r}, which is wrong on a shared shelf")
+    # Notes and ideas in the list must fit any reader, not one desk.
+    personal = ("shelf's maker", "shelf maker", "photo-desk", "photo-business", "not installed", "on the pc", "the windows pc")
+    for entry in entries:
+        text = json.dumps(entry, ensure_ascii=False).lower()
+        for phrase in personal:
+            if phrase in text:
+                failures.append(f"{entry['name']} says {phrase!r}, which describes one person's setup")
+    for name in ("README.md", "AGENTS.md"):
+        if "github-tools-inventory.md" in (ROOT / name).read_text(encoding="utf-8"):
+            failures.append(f"{name} points readers at github-tools-inventory.md, a personal working file")
     license_file = ROOT / "LICENSE"
     if not license_file.exists() or "Apache License" not in license_file.read_text(encoding="utf-8"):
         failures.append("LICENSE is missing or is not Apache 2.0")

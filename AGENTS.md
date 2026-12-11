@@ -29,8 +29,6 @@ If the Tool Shelf router is connected (MCP server `tool-shelf`), use it:
 - `Tool Shelf.html` — the shelf for people, as one file.
 - `tool-keywords.json` — the source data behind `tools.jsonl`, plus identity
   verdicts for ambiguous names.
-- `github-tools-inventory.md` — the first write-up, with verification history
-  and dead or dormant flags.
 
 How to find tools for a job:
 

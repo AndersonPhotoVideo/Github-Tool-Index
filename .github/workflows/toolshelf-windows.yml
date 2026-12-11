@@ -49,7 +49,8 @@ jobs:
         run: |
           $lines = foreach ($name in "ToolShelf.exe", "ToolShelfRouter.exe", "Tool Shelf Router.cmd") {
             $hash = (Get-FileHash -Path $name -Algorithm SHA256).Hash.ToLower()
-            "$hash  $name"
+            # GitHub serves a release file with dots where the name has spaces.
+            "$hash  $($name -replace ' ', '.')"
           }
           $lines | Set-Content -Path SHA256SUMS.txt -Encoding ascii
           Get-Content SHA256SUMS.txt

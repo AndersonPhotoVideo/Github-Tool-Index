@@ -145,7 +145,7 @@ An agent should call `plan_stack` first for any new build or job, then `route_to
 - `apps/toolshelf/` — the Windows app and the router (Rust and Tauri).
 - `viewer/` — the same shelf split into files, for people changing the page.
 - `design/` — color, type, spacing, and the card, chip, and section styles.
-- `tool-keywords.json` and `github-tools-inventory.md` — the first research pass the list was built from.
+- `tool-keywords.json` — the first research pass the list was built from.
 - `PROPOSALS.md` — later ideas, and repos that are not in the list yet.
 
 </details>

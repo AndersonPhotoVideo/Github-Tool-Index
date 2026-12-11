@@ -45,7 +45,7 @@ let ownHash = "";
 function kindLabel(kind) { return KIND_LABEL[kind] || ""; }
 function face(kind) { return KIND_FACE[kind] || "Tool"; }
 function statusTag(tool) {
-  return tool.on_pc ? `<span class="tag pc">On your PC</span>` : `<span class="tag unv">Not checked yet</span>`;
+  return tool.on_pc ? `<span class="tag pc">On your PC</span>` : "";
 }
 function costLabel(cost) {
   const key = String(cost || "").toLowerCase();
