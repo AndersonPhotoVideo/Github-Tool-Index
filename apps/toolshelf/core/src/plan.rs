@@ -1,4 +1,4 @@
-use crate::{fits_query, fused_ranked, mentions_query, shares_any_term, Tool};
+use crate::{does_other_job, fits_query, fused_ranked, mentions_query, shares_any_term, Tool};
 
 /// A role in a stack or toolkit. Every pick is a tool already on the shelf.
 #[derive(Clone, Debug)]
@@ -318,6 +318,24 @@ const HINTS: &[Hint] = &[
         accept: &[],
         also_focus: &[],
         reject: &[],
+        unless: &[],
+        security_only: false,
+    },
+    Hint {
+        any: &[
+            "shorts",
+            "short clips",
+            "clips",
+            "highlights",
+            "reels",
+            "tiktok",
+        ],
+        also: &[],
+        search: "turn long videos into short clips and highlights",
+        label: "Short clips",
+        accept: &["clipping", "clips", "highlight", "repurposing"],
+        also_focus: &["video"],
+        reject: &["face swap", "deepfake", "lora"],
         unless: &[],
         security_only: false,
     },
@@ -1246,11 +1264,13 @@ fn prefer_subject(
             continue;
         }
         let score = hint_score(&focus[index], "", hint, goal);
-        let fetcher = word_in_focus(&focus[index], "api")
+        // A fetcher pulls data in: a scraper, crawler, downloader, or API
+        // wrapper. A backend that merely has an API is not one.
+        let fetcher = focus[index].contains("scrap")
+            || focus[index].contains("crawl")
             || focus[index].contains("download")
             || word_in_focus(&focus[index], "fetch")
-            || word_in_focus(&focus[index], "posts")
-            || word_in_focus(&focus[index], "media");
+            || word_in_focus(&focus[index], "wrapper");
         let mut bonus = 0;
         if hint.label == "Scraper" {
             if focus[index].contains("scrap")
@@ -1904,9 +1924,24 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
     }
 }
 
-/// Order for a one-tool search. A job with more than one real word leads
-/// with the same picks `plan_stack` would use, then the rest of the meaning
-/// search. A single name, such as "Blender", stays a name search.
+/// How far down the meaning search a tool can sit and still pass the
+/// relevance check with only one shared word.
+const AGREE: usize = 5;
+/// How far down the meaning search a plan pick can sit and still move up.
+const PLAN_AGREE: usize = 8;
+/// Words that make a query a security job.
+const SECURITY_WORDS: &[&str] = &[
+    "red team", "pentest", "pen test", "security", "audit", "vuln", "vulnerability",
+    "vulnerabilities", "exploit", "hack", "hacking", "leak", "leaked", "secret", "secrets",
+    "password", "passwords", "credential", "credentials", "port", "ports", "intercept",
+    "traffic", "reverse engineer", "binary", "phishing", "malware", "osint", "wifi",
+];
+
+/// Order for a one-tool search. The meaning search's first choice stays
+/// first. Plan picks the search also ranks near the top come right after it,
+/// so a whole job ("3D racing game") still shows the parts it needs, then the
+/// rest of the meaning search. A single name, such as "Blender", stays a
+/// name search.
 pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
     let ranked = fused_ranked(tools, query);
     let mut order: Vec<usize> = ranked.iter().map(|row| row.index).collect();
@@ -1920,19 +1955,45 @@ pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
     let mut plan_picks: Vec<usize> = Vec::new();
     let plan = plan_stack(tools, query, None);
     if !plan.roles.is_empty() {
+        // A job with several parts ("3D racing game") shows each part. For a
+        // single need, a plan pick moves up only when the search agrees it
+        // fits: a word like "video" or "agent" can fire a role whose pick
+        // does a different job.
+        let whole_job = plan.roles.len() >= 2;
         let mut front: Vec<(i32, usize)> = Vec::new();
         for role in &plan.roles {
             if let Some(index) = tools.iter().position(|tool| tool.name == role.pick) {
                 if front.iter().any(|(_, seen)| *seen == index) {
                     continue;
                 }
+                if !whole_job && !order.iter().take(PLAN_AGREE).any(|seen| *seen == index) {
+                    continue;
+                }
                 front.push((query_fit(&focus_blob(&tools[index]), query), index));
             }
         }
         front.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        // The search's first choice stays first unless a plan pick matches
+        // the query's own words better. A security tool does not hold the
+        // lead on a job that is not about security, the same rule the
+        // planner uses.
+        let security_job = goal_has(&normalize_goal(query), SECURITY_WORDS);
+        let lead_fit = order
+            .first()
+            .map(|index| {
+                if security_topic(&tools[*index]) && !security_job {
+                    -1
+                } else {
+                    query_fit(&focus_blob(&tools[*index]), query)
+                }
+            })
+            .unwrap_or(0);
+        let beats_lead = front.first().is_some_and(|(fit, _)| *fit > lead_fit);
         plan_picks = front.into_iter().map(|(_, index)| index).collect();
-        order.retain(|index| !plan_picks.contains(index));
-        let mut merged = plan_picks.clone();
+        let lead = if beats_lead { None } else { order.first().copied() };
+        order.retain(|index| !plan_picks.contains(index) && Some(*index) != lead);
+        let mut merged: Vec<usize> = lead.into_iter().collect();
+        merged.extend(plan_picks.iter().filter(|index| Some(**index) != lead));
         merged.append(&mut order);
         order = merged;
     }
@@ -2063,17 +2124,13 @@ fn keep_relevant(
     if !any_mention {
         return order;
     }
+    // Keep the order route_order already set; only drop what does not fit.
     let mut kept = Vec::new();
-    for index in plan_picks {
-        if !kept.contains(index) {
-            kept.push(*index);
-        }
-    }
     for index in &order {
         if kept.contains(index) {
             continue;
         }
-        if mentions_query(&tools[*index], query) {
+        if plan_picks.contains(index) || mentions_query(&tools[*index], query) {
             kept.push(*index);
         }
     }
@@ -2087,7 +2144,7 @@ fn keep_relevant(
 fn query_fit(focus: &str, query: &str) -> i32 {
     distinctive_words(&normalize_goal(query))
         .into_iter()
-        .filter(|word| word_in_focus(focus, word))
+        .filter(|word| word_in_focus(focus, word) || crate::meaning::shares_root(focus, word))
         .map(|word| {
             let mut score = if word.len() >= 6 { 3 } else { 1 };
             if !matches!(
@@ -2106,8 +2163,27 @@ fn query_fit(focus: &str, query: &str) -> i32 {
 /// image-to-3D tool even though the verb "turn" is not in its text. A plan
 /// role that shares none of the words is dropped, and so is every other tool.
 /// When nothing qualifies, the list is empty.
+/// `relevant_order` for a cost filter. Relevance is judged against the whole
+/// shelf first, then the filter drops what does not match. Ranking only the
+/// filtered tools would make the closest leftover look like a fit.
+pub fn relevant_order_for_cost(tools: &[Tool], query: &str, cost: &str) -> Vec<usize> {
+    let order = relevant_order(tools, query);
+    if !crate::cost_filter_active(cost) {
+        return order;
+    }
+    order
+        .into_iter()
+        .filter(|index| crate::cost_match(&tools[*index], cost))
+        .collect()
+}
+
 pub fn relevant_order(tools: &[Tool], query: &str) -> Vec<usize> {
     let order = route_order(tools, query);
+    let top: Vec<usize> = fused_ranked(tools, query)
+        .iter()
+        .take(AGREE)
+        .map(|row| row.index)
+        .collect();
     let plan = plan_stack(tools, query, None);
     let mut role_names: Vec<String> = Vec::new();
     for role in &plan.roles {
@@ -2125,6 +2201,12 @@ pub fn relevant_order(tools: &[Tool], query: &str) -> Vec<usize> {
         .filter(|index| {
             let tool = &tools[*index];
             if fits_query(tool, query) {
+                return true;
+            }
+            // Plain wording rarely repeats every word of a tool's text. A
+            // tool the meaning search ranks near the top stays when it shares
+            // at least one real word with the query.
+            if top.contains(index) && shares_any_term(tool, query) && !does_other_job(tool, query) {
                 return true;
             }
             role_names.iter().any(|name| name == &tool.name) && shares_any_term(tool, query)
@@ -3283,13 +3365,8 @@ mod tests {
             ("discord bot", "freemium"),
             ("file backup", "freemium"),
         ] {
-            let subset: Vec<_> = tools
-                .iter()
-                .filter(|tool| crate::cost_match(tool, cost))
-                .cloned()
-                .collect();
-            let order = relevant_order(&subset, query);
-            let names: Vec<_> = order.iter().map(|i| subset[*i].name.as_str()).collect();
+            let order = relevant_order_for_cost(&tools, query, cost);
+            let names: Vec<_> = order.iter().map(|i| tools[*i].name.as_str()).collect();
             eprintln!("ROUTE {query} cost={cost}: {names:?}");
             assert!(names.is_empty(), "{query} cost={cost}: {names:?}");
         }

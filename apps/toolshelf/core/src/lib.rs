@@ -10,7 +10,8 @@ mod meaning;
 use serde::{Deserialize, Deserializer, Serialize};
 
 pub use meaning::{
-    fits_query, fused_ranked, fused_search, mentions_query, shares_any_term, Ranked,
+    does_other_job, fits_query, fused_ranked, fused_ranked_mode, fused_search, mentions_query,
+    shares_any_term, Ranked,
 };
 
 pub mod catalog;
@@ -18,7 +19,7 @@ pub mod mcpconfig;
 pub mod plan;
 pub use catalog::{cache_dir, choose_tools, REFRESH_URL};
 pub use mcpconfig::{mcp_launch, render_mcp_config, McpLaunch};
-pub use plan::{asks_for_database, plan_stack, relevant_order, route_order};
+pub use plan::{asks_for_database, plan_stack, relevant_order, relevant_order_for_cost, route_order};
 
 fn string_or_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())

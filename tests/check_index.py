@@ -165,7 +165,7 @@ def project(entry: dict) -> dict:
 
 def load() -> list[dict]:
     entries = []
-    for line in (ROOT / "tools.jsonl").read_text().splitlines():
+    for line in (ROOT / "tools.jsonl").read_text(encoding="utf-8").splitlines():
         if line.strip():
             entries.append(json.loads(line))
     return entries
@@ -194,7 +194,7 @@ def main() -> None:
 
     if "--write-baseline" in sys.argv:
         baseline = {entry["name"]: entry_hash(entry) for entry in entries}
-        BASELINE.write_text(json.dumps(baseline, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        BASELINE.write_text(json.dumps(baseline, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
         print(f"wrote {len(baseline)} baseline hashes")
         return
 
@@ -228,7 +228,7 @@ def main() -> None:
         if not source.startswith("http"):
             failures.append(f"{entry['name']} has no cost source")
 
-    topics = {item["id"] for item in json.loads((ROOT / "design" / "topics.json").read_text())}
+    topics = {item["id"] for item in json.loads((ROOT / "design" / "topics.json").read_text(encoding="utf-8"))}
     kinds = {"skill", "tool", "app", "model", "mcp", "library"}
 
     for entry in entries:

@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use shelf_core::{
     asks_for_database, cost_filter_active, cost_match, fits_query, fused_ranked, mentions_query,
-    plan_stack, relevant_order, route_order, Tool,
+    plan_stack, relevant_order_for_cost, route_order, Tool,
 };
 use std::sync::Arc;
 
@@ -258,7 +258,9 @@ impl Shelf {
         &self,
         Parameters(args): Parameters<RouteArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let tools = scoped(&self.tools, args.cost.as_deref());
+        // Rank on the whole shelf, then apply the cost filter, so a filter
+        // can only remove tools and never makes a leftover look like a fit.
+        let tools: &[Tool] = &self.tools;
         let mut query = args.query.clone();
         if let Some(extra) = args
             .constraints
@@ -269,9 +271,9 @@ impl Shelf {
             query.push(' ');
             query.push_str(extra);
         }
-        let ranked = fused_ranked(&tools, &query);
-        let order = relevant_order(&tools, &query);
         let filter = args.cost.as_deref().unwrap_or("").trim();
+        let ranked = fused_ranked(tools, &query);
+        let order = relevant_order_for_cost(tools, &query, filter);
         let unknown = unknown_cost(&self.tools, &query, args.cost.as_deref());
         if order.is_empty() {
             let note = if asks_for_database(&query) {
@@ -302,7 +304,7 @@ impl Shelf {
                     .unwrap_or(0.0);
                 let alts: Vec<usize> = order.iter().skip(place + 1).take(2).copied().collect();
                 pick_json(
-                    &tools,
+                    tools,
                     *index,
                     score.max(best * 0.01),
                     best.max(score),
