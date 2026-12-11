@@ -81,7 +81,7 @@ pub struct CallArgs {
 
 #[derive(Clone)]
 pub struct Shelf {
-    tools: Arc<Vec<Tool>>,
+    pub(crate) tools: Arc<Vec<Tool>>,
     tool_router: ToolRouter<Shelf>,
     prompt_router: PromptRouter<Shelf>,
 }
@@ -202,8 +202,14 @@ fn text_result(value: Value) -> Result<CallToolResult, McpError> {
 #[tool_router]
 impl Shelf {
     pub fn new() -> Self {
+        Self::with_tools(load_index())
+    }
+
+    /// A shelf that answers from a list already loaded, so several sessions
+    /// can share one list.
+    pub fn with_tools(tools: Arc<Vec<Tool>>) -> Self {
         Self {
-            tools: load_index(),
+            tools,
             tool_router: Self::tool_router(),
             prompt_router: Self::prompt_router(),
         }

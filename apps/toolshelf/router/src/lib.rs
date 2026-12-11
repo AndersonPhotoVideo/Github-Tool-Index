@@ -9,7 +9,8 @@ use rmcp::transport::streamable_http_server::{
 };
 use rmcp::{transport::stdio, ServiceExt};
 use server::Shelf;
-use std::sync::Once;
+use shelf_core::Tool;
+use std::sync::{Arc, Once};
 use tracing_subscriber::EnvFilter;
 
 pub const PORT: u16 = 8792;
@@ -55,11 +56,19 @@ async fn serve_stdio() -> Result<()> {
     Ok(())
 }
 
+/// Every HTTP session answers from the one list this process loaded, so a
+/// new session does not read or fetch the list again. A restart loads it anew.
+fn session_factory(
+    tools: Arc<Vec<Tool>>,
+) -> impl Fn() -> std::io::Result<Shelf> + Send + Sync + 'static {
+    move || Ok(Shelf::with_tools(tools.clone()))
+}
+
 async fn serve_http(port: u16) -> Result<()> {
     let address = format!("127.0.0.1:{port}");
     let token = tokio_util::sync::CancellationToken::new();
     let service = StreamableHttpService::new(
-        || Ok(Shelf::new()),
+        session_factory(catalog::load_index()),
         LocalSessionManager::default().into(),
         StreamableHttpServerConfig::default().with_cancellation_token(token.child_token()),
     );
@@ -73,4 +82,19 @@ async fn serve_http(port: u16) -> Result<()> {
         })
         .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_http_session_shares_the_one_loaded_list() {
+        let tools = Arc::new(shelf_core::bundled_tools());
+        let factory = session_factory(tools.clone());
+        let first = factory().expect("first session");
+        let second = factory().expect("second session");
+        assert!(Arc::ptr_eq(&first.tools, &tools));
+        assert!(Arc::ptr_eq(&second.tools, &tools));
+    }
 }
