@@ -31,7 +31,7 @@ unchanged. A consumer that only knows the old fields can ignore the new ones.
 | `build_ideas` | array of strings | yes | Project ideas that stay inside the jobs the entry already lists |
 | `pairs_with` | array of strings | yes | Names of other entries in this file that share a topic |
 | `content_status` | string | yes | `full` when the repo README was read for this pass, `partial` when it was not |
-| `on_pc` | boolean | no | `true` when Tyler has said this one is on his PC. The shelf then says "On your PC" |
+| `on_pc` | boolean | no | Not stored in the shared list. Each person keeps their own `on-this-pc.txt` (one tool name per line) in `%LOCALAPPDATA%\ToolShelf`, and the shelf then says "On your PC" for those tools. See `docs/YOUR-OWN-SHELF.md` |
 | `link` | string | no | A page when the entry is not a GitHub `owner/name`, such as a Hugging Face model or a product site |
 | `outcomes` | array of strings | no | Plain-language jobs the entry delivers, such as `game physics` or `website builder`. Routing uses these. The shelf does not browse by them |
 | `cost` | string | yes | What it costs to use. One of `free`, `freemium`, `paid`, `unknown` |
@@ -104,4 +104,4 @@ the count check. Removing one does.
 
 Search `keywords`, `description`, and `how_used` first, as `AGENTS.md` says.
 `topics` is a browse aid, not a reason to skip a keyword match. Do not invent
-entries. Do not install anything from this list without Tyler's go.
+entries. Do not install anything from this list until the person you are working for says yes.

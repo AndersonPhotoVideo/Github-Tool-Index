@@ -18,7 +18,7 @@ pub mod catalog;
 pub mod claude_setup;
 pub mod mcpconfig;
 pub mod plan;
-pub use catalog::{cache_dir, choose_tools, REFRESH_URL};
+pub use catalog::{cache_dir, choose_tools, mark_on_pc, on_pc_path, REFRESH_URL};
 pub use mcpconfig::{mcp_launch, render_mcp_config, McpLaunch};
 pub use plan::{asks_for_database, plan_stack, relevant_order, relevant_order_for_cost, route_order};
 

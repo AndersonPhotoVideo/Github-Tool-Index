@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build Tool Shelf.html, one file Tyler can double-click on Windows.
+"""Build Tool Shelf.html, one file anyone can double-click.
 
 The page inlines the CSS, the scripts, the fonts, and tools.jsonl.
 It does not fetch local files and it does not use ES module imports,
 because Chrome and Edge block both of those from file:// paths
-(including paths like C:\\Users\\Tyler Anderson\\...).
+(including paths with spaces, such as C:\\Users\\First Last\\...).
 
 Run with no arguments to write the file.
 Run with --check to fail when the file is missing or out of date.

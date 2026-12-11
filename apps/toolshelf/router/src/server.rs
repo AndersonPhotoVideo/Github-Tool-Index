@@ -19,12 +19,12 @@ use shelf_core::{
 };
 use std::sync::Arc;
 
-const INSTRUCTIONS: &str = "Tool Shelf is Tyler's index of tools, skills, models, and MCP servers. \
+const INSTRUCTIONS: &str = "Tool Shelf is a checked index of tools, skills, models, and MCP servers. \
 Call plan_stack FIRST whenever a person starts a new build or a job (a website, a desktop app, a game, a red team, a scraper, a video, a trading bot, anything). \
 Call route_tool before you write a helper script, pick a library, or build a tool from scratch: a tool on the shelf may already do it. \
 Call route_tool when they need one tool for one query. Describe the need in plain words, such as 'remove the background from a photo'. \
 Call read_skill to load a skill's SKILL.md before following it. \
-Call install_guide to learn how to install and run a picked tool. It does not install anything. \
+Call install_guide to learn how to install and run a picked tool. It does not install anything. Ask the person before you download or install a tool. \
 Do not invent tools that are not in the results. \
 A security plan is only for apps and targets the person owns or is allowed to test.";
 

@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-rem Port 8790 on purpose. 8765 belongs to Winston on this PC.
+rem Port 8790 on purpose. It is rarely used by other programs.
 set PORT=8790
 
 where py >nul 2>&1
@@ -17,7 +17,6 @@ if %ERRORLEVEL%==0 (
 if not defined PY (
   echo Python was not found, so the shelf did not start.
   echo Install Python from https://www.python.org/downloads/ and run this file again.
-  echo Do not switch this to port 8765. That one belongs to Winston.
   pause
   exit /b 1
 )
@@ -26,7 +25,6 @@ if not defined PY (
 if %ERRORLEVEL%==0 (
   echo Port %PORT% is already taken, so the shelf did not start.
   echo Something else on this computer is using it. Close that program, then double-click this file again.
-  echo Do not switch this to port 8765. That one belongs to Winston.
   pause
   exit /b 1
 )
@@ -38,7 +36,6 @@ if errorlevel 1 (
   echo.
   echo Port %PORT% is already taken, so the shelf did not start.
   echo Something else on this computer is using it. Close that program, then double-click this file again.
-  echo Do not switch this to port 8765. That one belongs to Winston.
   pause
   exit /b 1
 )

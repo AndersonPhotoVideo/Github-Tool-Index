@@ -1,4 +1,6 @@
-use shelf_core::{cache_dir, choose_tools, parse_jsonl, Tool, REFRESH_URL};
+use shelf_core::{
+    cache_dir, choose_tools, mark_on_pc, on_pc_path, parse_jsonl, Tool, REFRESH_URL,
+};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -49,7 +51,7 @@ pub fn load_index() -> Arc<Vec<Tool>> {
     let local_override = env_text.is_some() || beside_text.is_some();
     let remote_text = if local_override { None } else { fetch_remote() };
     let cache_text = read_text(&cache_dir().join("tools.jsonl"));
-    let (tools, origin) = choose_tools(
+    let (mut tools, origin) = choose_tools(
         BUNDLED,
         env_text.as_deref(),
         beside_text.as_deref(),
@@ -60,6 +62,9 @@ pub fn load_index() -> Arc<Vec<Tool>> {
         if let Some(text) = &remote_text {
             write_cache(text);
         }
+    }
+    if let Some(mine) = read_text(&on_pc_path()) {
+        mark_on_pc(&mut tools, &mine);
     }
     tracing::info!("router index from {origin} ({} tools)", tools.len());
     Arc::new(tools)

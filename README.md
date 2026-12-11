@@ -1,108 +1,107 @@
 # Tool Shelf
 
-## [Download ToolShelf.exe for Windows](https://github.com/AndersonPhotoVideo/Github-Tool-Index/releases/latest/download/ToolShelf.exe)
+**A shelf of 290+ checked AI tools that your agent asks before it builds something from scratch.**
 
-Click the link, then double-click the file. Nothing to install. All downloads, including the optional router, are on the [Releases page](https://github.com/AndersonPhotoVideo/Github-Tool-Index/releases/latest).
+Skills, MCP servers, CLIs, models, apps, and libraries. Each one has a plain description, what it is used for, and a free / freemium / paid tag. People browse it. Agents search it.
+
+![Tool Shelf showing every tool, with boxes for 3D, Animation, Video and more](docs/img/tool-shelf-app.png)
+
+## Try it now, with nothing to download
+
+### [Open the live shelf](https://andersonphotovideo.github.io/Github-Tool-Index/)
+
+It works on any computer or phone. Tap a box such as **3D** or **Video** to see only those tools. Type what you want to make in the search bar.
+
+## Three ways in
+
+| I want to | Do this | Time |
+|---|---|---|
+| **Look around** | Open the [live shelf](https://andersonphotovideo.github.io/Github-Tool-Index/) | 10 seconds |
+| **Use it on Windows, offline too** | Download [ToolShelf.exe](https://github.com/AndersonPhotoVideo/Github-Tool-Index/releases/latest/download/ToolShelf.exe) and double-click it. Nothing to install | 1 minute |
+| **Give it to my AI agent** | In the app, click **Add to Claude Code** (or pick your agent and click **Copy MCP config**) | 2 minutes |
 
 Please don't use the green **Code > Download ZIP** button to get the app. That zip is only the source code.
 
----
+Windows shows a blue SmartScreen box the first time, because the app is not code-signed yet. Choose **More info**, then **Run anyway**. [SECURITY.md](SECURITY.md) shows how to check your download first.
 
-Double-click ToolShelf.exe
+## Your first job
 
-On Windows, download ToolShelf.exe from the link at the top and double-click it. No install, and no command window.
+1. Open **ToolShelf.exe** and click **Add to Claude Code**.
+2. Start a new Claude Code session.
+3. Ask for something you want to build:
 
-`Tool Shelf.html` in this folder is the same list as a page, if you do not have the exe yet.
+   > Plan a stack for a web scraper that saves to a database.
 
-On Windows, open this folder and double-click **Tool Shelf.html**.
-It opens in Chrome or Edge. Nothing to install, no command to type,
-and no server to start. A folder name with spaces, such as
-`C:\Users\Tyler Anderson\...`, is fine.
+Your agent calls the shelf, gets a stack made only of tools that exist, the order to build in, and what is still missing. Then ask it how to install any tool it picked.
 
-On a Mac or Linux, double-click the same file.
+No agent yet? Type the same sentence into the search bar on the shelf.
 
-Tap a box to hide everything else. **3D**, **Animation**, **Video**,
-**Voice**, **Memory**, **Coding**, and **Connectors** all work that way.
-Tap a second box to add it. **Open all** and **Fold all** open or shut
-the groups. Search works with the file closed off from the internet.
-The address bar keeps the choice, so you can bookmark a view.
+## What your agent gets
 
-This folder is Tyler's index of AI tools, MCP servers, CLIs, skills,
-frameworks, and repos — 278 tools, each with a researched description,
-how it's used, and keywords.
+The router is a small MCP server (the standard way agents plug in tools). It gives an agent four things:
 
-`tools.jsonl` is still the list the page is built from.
-Colors, type, and the card, chip, and section pieces are in `design/DESIGN.md`.
-The fields are documented in `SCHEMA.md`.
+| Tool | What it does |
+|---|---|
+| `plan_stack` | Plans a full stack for a job, with a build order and the gaps |
+| `route_tool` | Picks one tool for one need, in plain words |
+| `read_skill` | Loads a skill's instructions |
+| `install_guide` | Returns the docs link and install steps. It installs nothing |
 
-## What's in here
+Add `cost: free` to any request to get only tools you can use at no cost.
 
-- `Tool Shelf.html` — the page to double-click.
-- `github-tools-inventory.md` — the earlier write-up: tools grouped by shelf
-  (A–N), with descriptions, how-used notes, keywords, repo links, and
-  installed/active tracking status.
-- `tool-keywords.json` — the same data as structured JSON: repo, description,
-  how_used, keywords, and source per tool. Built for semantic search over the
-  index.
-- `tools.jsonl` — **the agent-readable index.** One tool per line: name,
-  repo, shelf, one-line summary, full description, full how-used, and
-  keywords, plus `kind` and `topics` for the shelf page. Built for grep
-  and for embedding — one line per tool, full text on every line, no
-  entry missing a description, use case, or keywords. `AGENTS.md` tells
-  any agent landing here how to search it. `SCHEMA.md` documents the fields.
-- `viewer/` — the same shelf split into files, for people changing the page.
-- `design/` — color, type, spacing, and the card, chip, and section styles.
-- `PROPOSALS.md` — later ideas, and repos that are not in the list yet.
+## How well it picks
 
-## For agents
+Checked on jobs the router was never tuned on (Dec 10, 2026):
 
-Fetch `tools.jsonl` raw and grep it:
-`https://raw.githubusercontent.com/AndersonPhotoVideo/Github-Tool-Index/main/tools.jsonl`
-`AGENTS.md` in this repo has the search and recommendation rules. Short
-version: recommend from the index, never install without Tyler's go, and
-check here before building a new tool from scratch.
+| Test | Score |
+|---|---|
+| Right tool is the first pick | **65 of 72** jobs |
+| Right tool is in the top three | 71 of 72 jobs |
+| Stack plan names a tool that fits | **12 of 12** jobs |
 
-## Source
+Run it yourself: `cargo test -p shelf-core --test held_out_jobs --manifest-path apps/toolshelf/Cargo.toml -- --nocapture`. It prints every miss.
 
-Built from Tyler's saved "github" Instagram collection on @andersonphotovideo,
-verified repo-by-repo against GitHub on Nov 28, 2026, with a description and
-keyword research pass the same day. Descriptions are what the repos and their
-docs say — not endorsements, and install status is "none until used" unless
-a tool is tracked as installed. Rust Anything was added later from its README
-at https://github.com/erkamyaman/rust-anything and https://rustanything.ai.
+## What it touches on your computer
 
-## The dashboard
+- It reads the tool list, and a tool's README when an agent asks for install steps, from GitHub. Nothing else goes over the internet.
+- It sends no searches, files, or usage data anywhere. There is no account and no tracking.
+- It never installs or runs a tool from the list.
+- It changes your Claude settings only when you click **Add to Claude**, and backs up Claude Desktop's file first.
+- The router listens on `127.0.0.1` only. Other computers cannot reach it.
 
-`Tool Shelf.html` is the page for this repo. An older interactive dashboard,
-the GitHub Tools Dashboard in Muse, is a separate place. This repo holds the
-underlying data, and the shelf is built from that data.
+The full list, and how to check a download, is in [SECURITY.md](SECURITY.md).
 
-## Router for other agents
+## Make it yours
 
-Double-click **Tool Shelf Router.cmd** on Windows. That turns the router on. You do not type a port. It listens at `http://127.0.0.1:8792/mcp`. The same `ToolShelfRouter.exe` with no arguments is the stdio server desktop apps launch themselves.
+- **Mark what you already have.** A small text file makes those tools say **On your PC**.
+- **Add your own tools, or use your own list.** Put a `tools.jsonl` next to the exe.
+- **Suggest a tool for everyone.** Open a [Suggest a tool](https://github.com/AndersonPhotoVideo/Github-Tool-Index/issues/new?template=suggest-a-tool.yml) issue.
 
-Inside Tool Shelf, **Router: off** starts that program when `ToolShelfRouter.exe` is in the same folder. **Copy MCP config** copies the snippet below.
+The steps are in [docs/YOUR-OWN-SHELF.md](docs/YOUR-OWN-SHELF.md).
 
-An agent should call `plan_stack` first for any new build or job, then `route_tool` for one tool. `read_skill` returns a skill's SKILL.md. `install_guide` returns the docs link and install steps and does not install anything. The router reads the same index that is built into the app. A `tools.jsonl` next to the exe, or `TOOLSHELF_JSONL`, replaces it. Otherwise it fetches `main` on GitHub, then the last cached copy, then the built-in list. A newer or older list does not crash search.
+## Mac and Linux
 
-`call_tool` stays off. Set `TOOLSHELF_ROUTER_PROXY=1` for a read-only handoff of an MCP entry's connection details. Writes and deletes stay off unless `TOOLSHELF_ROUTER_PROXY_WRITE=1`. Learn how to run a tool with `install_guide` instead.
+The [live shelf](https://andersonphotovideo.github.io/Github-Tool-Index/) and `Tool Shelf.html` work everywhere. The app and the router are Windows only for now. An agent on a Mac or Linux can still use the list by reading [`tools.jsonl`](https://raw.githubusercontent.com/AndersonPhotoVideo/Github-Tool-Index/main/tools.jsonl) the way [AGENTS.md](AGENTS.md) describes.
 
-Inside the app, the menu next to **Copy MCP config** is Claude Code (the default), Claude Desktop, Codex, or Cursor.
+<details>
+<summary><b>Set up the router by hand</b> (Claude Code, Claude Desktop, Codex, Cursor, Open WebUI)</summary>
+
+Download **ToolShelfRouter.exe** from the [Releases page](https://github.com/AndersonPhotoVideo/Github-Tool-Index/releases/latest) and keep it in the same folder as ToolShelf.exe.
+
+Inside the app, the menu next to **Copy MCP config** is Claude Code (the default), Claude Desktop, Codex, or Cursor. **Copy MCP config** copies the right snippet with the full path filled in. If only `ToolShelf.exe` is in the folder, the command is that exe and the args are `--router`.
 
 **Add to Claude** sets up Claude for you, with no file to edit:
 
 - **Claude Code**: runs `claude mcp add-json --scope user tool-shelf ...`, so every project has it. Start a new Claude Code session to use it.
 - **Claude Desktop**: adds `tool-shelf` to `claude_desktop_config.json`, keeps every other server and setting, and saves the old file as `claude_desktop_config.json.bak-<time>` first. The Store version of Claude Desktop keeps that file in `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude`, not `%APPDATA%\Claude`; the button finds both. Quit and reopen Claude Desktop to use it.
 
-**Copy MCP config** still copies the snippet for any app: TOML for Codex, JSON for the others, with the full path. If only `ToolShelf.exe` is in the folder, the command is that exe and the args are `--router`.
-
-### Claude Code by hand
+### Claude Code
 
 ```powershell
 claude mcp add-json --scope user tool-shelf '{"type":"stdio","command":"C:\\Path\\To\\ToolShelfRouter.exe"}'
 ```
 
-### Claude Desktop
+### Claude Desktop and Cursor
 
 ```json
 {
@@ -123,29 +122,38 @@ claude mcp add-json --scope user tool-shelf '{"type":"stdio","command":"C:\\Path
 command = 'C:\Path\To\ToolShelfRouter.exe'
 ```
 
-### Cursor
+### Open WebUI and other HTTP agents
 
-```json
-{
-  "mcpServers": {
-    "tool-shelf": {
-      "command": "C:\\Path\\To\\ToolShelfRouter.exe"
-    }
-  }
-}
-```
-
-### Open WebUI
-
-Use the Streamable HTTP URL after the router is on:
+Double-click **Tool Shelf Router.cmd**, or click **Router: off** in the app. That turns the router on at:
 
 `http://127.0.0.1:8792/mcp`
 
-## For developers
+### How the router behaves
 
-People open `Tool Shelf.html`. This part is only for someone changing the page.
+An agent should call `plan_stack` first for any new build or job, then `route_tool` for one tool. The router reads the same list that is built into the app. A `tools.jsonl` next to the exe, or `TOOLSHELF_JSONL`, replaces it. Otherwise it fetches `main` on GitHub, then the last saved copy, then the built-in list. A newer or older list does not crash search.
 
-After you edit `tools.jsonl` or the shelf scripts, rebuild the file:
+`call_tool` stays off. Set `TOOLSHELF_ROUTER_PROXY=1` for a read-only handoff of an MCP entry's connection details. Writes and deletes stay off unless `TOOLSHELF_ROUTER_PROXY_WRITE=1`.
+
+</details>
+
+<details>
+<summary><b>What's in this repo</b></summary>
+
+- `Tool Shelf.html` — the whole shelf as one page. Double-click it. It opens in any browser with no server, also from a folder name with spaces.
+- `tools.jsonl` — **the list.** One tool per line: name, repo, summary, full description, how it is used, keywords, kind, topics, and cost. Built for grep and for search. [SCHEMA.md](SCHEMA.md) documents the fields.
+- `AGENTS.md` — how an agent should search the list and what it must not do.
+- `apps/toolshelf/` — the Windows app and the router (Rust and Tauri).
+- `viewer/` — the same shelf split into files, for people changing the page.
+- `design/` — color, type, spacing, and the card, chip, and section styles.
+- `tool-keywords.json` and `github-tools-inventory.md` — the first research pass the list was built from.
+- `PROPOSALS.md` — later ideas, and repos that are not in the list yet.
+
+</details>
+
+<details>
+<summary><b>For developers</b></summary>
+
+After you edit `tools.jsonl` or the shelf scripts, rebuild the page:
 
 ```bash
 python3 scripts/build_shelf_html.py
@@ -157,18 +165,33 @@ A check fails when `Tool Shelf.html` is out of date:
 python3 scripts/build_shelf_html.py --check
 ```
 
-There is also an optional local server, if you want the split files in `viewer/`
-instead of the single file. It uses port **8790**. Port 8765 belongs to Winston.
-
-On Windows, double-click `open-shelf.cmd`.
-
-On a Mac or Linux:
+Run the list checks and the app tests:
 
 ```bash
-./open-shelf.sh
+python3 tests/check_index.py
+cargo test --manifest-path apps/toolshelf/Cargo.toml
 ```
 
-Then open http://localhost:8790/viewer/
+Build the app and the router:
 
-If 8790 is already taken, the launcher stops and says so. Close whatever
-is using that port, then start it again. Do not point it at 8765.
+```bash
+cargo build --release --manifest-path apps/toolshelf/Cargo.toml -p toolshelf -p toolshelf-router
+```
+
+There is also an optional local server, if you want the split files in `viewer/` instead of the single file. It uses port **8790**. On Windows, double-click `open-shelf.cmd`. On a Mac or Linux, run `./open-shelf.sh`. Then open http://localhost:8790/viewer/
+
+If 8790 is already taken, the launcher stops and says so. Close whatever is using that port, then start it again.
+
+</details>
+
+## Where the list came from
+
+The list started as a saved collection of GitHub tools on Instagram ([@andersonphotovideo](https://www.instagram.com/andersonphotovideo/)). Every repo was checked against GitHub on Nov 28, 2026, with a description and keyword pass the same day, and tools have been added since. Cost tags come from each maker's own pricing page.
+
+Descriptions are what the repos and their docs say. They are not endorsements. Check a tool's own license and pricing before you rely on it.
+
+## License
+
+[Apache 2.0](LICENSE). Use it, change it, and share it. Keep the license notice.
+
+Made by Tyler Anderson.
