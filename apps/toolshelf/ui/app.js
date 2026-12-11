@@ -36,7 +36,7 @@ const CATS = [
 const KIND_LABEL = { skill: "Skill", tool: "Tool", app: "App", model: "Model", mcp: "Connector", library: "Library" };
 const KIND_FACE = { skill: "Skill", tool: "Tool", app: "App", model: "AI model", mcp: "Add-on (MCP)", library: "Library" };
 
-const state = { tools: [], cat: "", q: "", cost: "", shut: new Set(), allShut: false, active: "", meaning: null, view: "shelf", trend: { data: null, error: "", loading: false, scope: "ai", period: "week" } };
+const state = { tools: [], unusable: new Set(), cat: "", q: "", cost: "", shut: new Set(), allShut: false, active: "", meaning: null, view: "shelf", trend: { data: null, error: "", loading: false, scope: "ai", period: "week" } };
 const TREND_PERIODS = [
   ["week", "This week", "Stars gained in the last 7 days"],
   ["month", "This month", "Stars gained in the last 30 days"],
@@ -129,21 +129,10 @@ function whyLine(tool) {
 }
 
 function recommendation(rows) {
-  if (!isDescription(state.q) || !rows.length) return null;
-  const best = rows[0];
-  const known = new Map(state.tools.map((tool) => [tool.name, tool]));
-  const picks = [];
-  for (const name of best.pairs_with || []) {
-    const tool = known.get(name);
-    if (tool && tool.name !== best.name && !picks.some((item) => item.name === tool.name)) picks.push(tool);
-    if (picks.length === 3) break;
-  }
-  for (const tool of rows.slice(1)) {
-    if (picks.length >= 3) break;
-    const other = (tool.category || "") !== (best.category || "");
-    if (other && !picks.some((item) => item.name === tool.name)) picks.push(tool);
-  }
-  return { best, why: whyLine(best), picks: picks.slice(0, 3) };
+  if (!isDescription(state.q)) return null;
+  const choice = bestPick.choose(rows, state.tools, state.unusable);
+  if (!choice) return null;
+  return { best: choice.best, why: whyLine(choice.best), picks: choice.picks };
 }
 
 function icon(name) {
@@ -727,6 +716,17 @@ async function loadTools() {
   throw new Error("no tools");
 }
 
+// Names the router's usable() check rejects. The Best pick card skips them.
+async function loadUnusable() {
+  if (!window.__TAURI_INTERNALS__) return;
+  try {
+    const names = await window.__TAURI_INTERNALS__.invoke("unusable_tools");
+    state.unusable = new Set(Array.isArray(names) ? names : []);
+  } catch (err) {
+    console.error(err);
+  }
+}
+
 async function boot() {
   let saved = "dark";
   try { saved = localStorage.getItem("toolshelf-mode") || "dark"; } catch (err) { saved = "dark"; }
@@ -737,6 +737,7 @@ async function boot() {
     console.error(err);
     state.tools = [];
   }
+  await loadUnusable();
   readUrl();
   render();
   if (window.__TAURI_INTERNALS__) {
@@ -747,6 +748,7 @@ async function boot() {
         const after = fresh.map((tool) => tool.name).join("\n");
         if (before !== after) {
           state.tools = fresh;
+          await loadUnusable();
           render();
         }
       }

@@ -141,6 +141,18 @@ fn search_tools(q: String) -> Result<Vec<String>, String> {
         .collect())
 }
 
+/// Names the router's usable() check rejects (a deleted repo). The app's
+/// Best pick card never shows them; the plain list still does, with the note.
+#[tauri::command]
+fn unusable_tools() -> Result<Vec<String>, String> {
+    let tools = current_tools()?;
+    Ok(tools
+        .iter()
+        .filter(|tool| !shelf_core::usable(tool))
+        .map(|tool| tool.name.clone())
+        .collect())
+}
+
 #[tauri::command]
 fn group_tools(cats: Vec<String>) -> Result<Vec<shelf_core::Group>, String> {
     let tools = current_tools()?;
@@ -439,6 +451,7 @@ pub fn run() {
             load_tools,
             filter_tools,
             search_tools,
+            unusable_tools,
             group_tools,
             refresh_tools,
             load_trending,

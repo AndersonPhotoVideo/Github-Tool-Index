@@ -23,5 +23,7 @@ jobs:
         run: node tests/shelf-nav.test.mjs
       - name: Trending rows are drawn right
         run: node tests/trending-view.test.mjs
+      - name: Best pick never shows a deleted repo
+        run: node tests/best-pick.test.mjs
       - name: Trending job reads GitHub's page
         run: python3 tests/trending_test.py
