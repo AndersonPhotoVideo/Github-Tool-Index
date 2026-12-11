@@ -14,8 +14,8 @@ use rmcp::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 use shelf_core::{
-    cost_filter_active, cost_match, fits_query, fused_ranked, mentions_query, plan_stack,
-    relevant_order, route_order, Tool,
+    asks_for_database, cost_filter_active, cost_match, fits_query, fused_ranked, mentions_query,
+    plan_stack, relevant_order, route_order, Tool,
 };
 use std::sync::Arc;
 
@@ -274,7 +274,9 @@ impl Shelf {
         let filter = args.cost.as_deref().unwrap_or("").trim();
         let unknown = unknown_cost(&self.tools, &query, args.cost.as_deref());
         if order.is_empty() {
-            let note = if cost_filter_active(filter) {
+            let note = if asks_for_database(&query) {
+                "No database on this shelf matches that cost. A link list or a security scanner is not a database."
+            } else if cost_filter_active(filter) {
                 "No tool with that cost matches this query."
             } else {
                 "No tool on the shelf matches this query."
@@ -351,7 +353,9 @@ impl Shelf {
             "tools": names,
             "unknown_cost": unknown_cost(&self.tools, &args.query, args.cost.as_deref()),
         });
-        if empty && cost_filter_active(filter) {
+        if empty && asks_for_database(&args.query) {
+            payload["note"] = json!("No database on this shelf matches that cost. A link list or a security scanner is not a database.");
+        } else if empty && cost_filter_active(filter) {
             payload["note"] = json!("No tool with that cost matches this query.");
         }
         text_result(payload)

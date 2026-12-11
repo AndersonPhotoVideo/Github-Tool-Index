@@ -346,6 +346,8 @@ const HINTS: &[Hint] = &[
             "color grading",
             "grade the color",
             "old photo",
+            "sharper",
+            "low resolution",
             "detect face",
             "faces in",
             "face detection",
@@ -721,6 +723,31 @@ const HINTS: &[Hint] = &[
         also_focus: &[],
         reject: &["framework"],
         unless: &["logo", "svg", "vectorize", "into a vector"],
+        security_only: false,
+    },
+    Hint {
+        any: &["database", "postgres", "sqlite", "mysql"],
+        also: &[],
+        search: "application database",
+        label: "Database",
+        accept: &[
+            "postgres",
+            "backend as a service",
+            "vector database",
+            "embedding database",
+            "relational database",
+        ],
+        also_focus: &[],
+        reject: &[
+            "sql injection",
+            "database takeover",
+            "curated lists",
+            "learn by building",
+            "interview prep",
+            "code review",
+            "context database",
+        ],
+        unless: &["vector store", "embeddings"],
         security_only: false,
     },
     Hint {
@@ -1880,7 +1907,43 @@ pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
         merged.append(&mut order);
         order = merged;
     }
+    if asks_for_database(query) {
+        order.retain(|index| is_app_database(&tools[*index]));
+        return order;
+    }
     keep_relevant(tools, query, order, &plan_picks)
+}
+
+pub fn asks_for_database(query: &str) -> bool {
+    let goal = normalize_goal(query);
+    goal_has(&goal, &["database", "postgres", "sqlite", "mysql"])
+}
+
+/// A tool you add to an app as its database. A list that mentions the word,
+/// or a scanner that attacks one, is not a database.
+fn is_app_database(tool: &Tool) -> bool {
+    let focus = focus_blob(tool);
+    let reject = [
+        "sql injection",
+        "database takeover",
+        "curated lists",
+        "learn by building",
+        "interview prep",
+        "code review",
+        "context database",
+    ];
+    if reject.iter().any(|phrase| contains_phrase(&focus, phrase)) {
+        return false;
+    }
+    [
+        "postgres",
+        "backend as a service",
+        "vector database",
+        "embedding database",
+        "relational database",
+    ]
+    .iter()
+    .any(|phrase| contains_phrase(&focus, phrase))
 }
 
 /// Plan picks stay. Everything else has to share a real query word.
@@ -1952,7 +2015,7 @@ pub fn relevant_order(tools: &[Tool], query: &str) -> Vec<usize> {
             }
         }
     }
-    order
+    let matched: Vec<usize> = order
         .into_iter()
         .filter(|index| {
             let tool = &tools[*index];
@@ -1961,7 +2024,21 @@ pub fn relevant_order(tools: &[Tool], query: &str) -> Vec<usize> {
             }
             role_names.iter().any(|name| name == &tool.name) && shares_any_term(tool, query)
         })
-        .collect()
+        .collect();
+    if !matched.is_empty() || plan.roles.is_empty() {
+        return matched;
+    }
+    // The job matcher already chose a tool. Keep that pick when the wording
+    // does not share a word with the tool's own text.
+    let mut picks = Vec::new();
+    for role in &plan.roles {
+        if let Some(index) = tools.iter().position(|tool| tool.name == role.pick) {
+            if !picks.contains(&index) {
+                picks.push(index);
+            }
+        }
+    }
+    picks
 }
 
 #[cfg(test)]
@@ -3110,6 +3187,66 @@ mod tests {
             let names: Vec<_> = order.iter().map(|i| subset[*i].name.as_str()).collect();
             eprintln!("ROUTE {query} cost={cost}: {names:?}");
             assert!(names.is_empty(), "{query} cost={cost}: {names:?}");
+        }
+        let sharper = plan_stack(&tools, "make a low resolution photo sharper", None);
+        let sharper_names = names_of(&sharper);
+        eprintln!("PLAN sharper: {sharper_names:?}");
+        assert_eq!(
+            sharper_names.first().map(String::as_str),
+            Some("Real-ESRGAN"),
+            "{sharper_names:?}"
+        );
+        for (query, want) in [
+            ("build a CRM for a small business", "trycompai/crm"),
+            ("automate tasks between apps", "n8n"),
+            ("build a website with 3D", "three.js"),
+        ] {
+            let order = relevant_order(&tools, query);
+            let names: Vec<_> = order
+                .iter()
+                .take(6)
+                .map(|i| tools[*i].name.as_str())
+                .collect();
+            eprintln!("ROUTE job {query}: {names:?}");
+            assert!(names.contains(&want), "{query}: {names:?}");
+        }
+        let strict: Vec<_> = tools
+            .iter()
+            .filter(|tool| crate::cost_match(tool, "free_only"))
+            .cloned()
+            .collect();
+        for query in [
+            "add a database to my app",
+            "database",
+            "postgres database",
+            "sqlite",
+        ] {
+            let plan = plan_stack(&strict, query, None);
+            let names = names_of(&plan);
+            eprintln!("PLAN free_only {query}: {names:?} gaps={:?}", plan.gaps);
+            assert!(
+                names.iter().all(|name| {
+                    strict
+                        .iter()
+                        .any(|tool| tool.name == *name && is_app_database(tool))
+                }),
+                "{query}: {names:?}"
+            );
+            let order = relevant_order(&strict, query);
+            let found: Vec<_> = order
+                .iter()
+                .take(5)
+                .map(|i| strict[*i].name.as_str())
+                .collect();
+            eprintln!("ROUTE free_only {query}: {found:?}");
+            assert!(
+                found.iter().all(|name| {
+                    strict
+                        .iter()
+                        .any(|tool| tool.name == *name && is_app_database(tool))
+                }),
+                "{query}: {found:?}"
+            );
         }
         let crm = plan_stack(&tools, "build a CRM for a small business", None);
         let crm_names = names_of(&crm);
