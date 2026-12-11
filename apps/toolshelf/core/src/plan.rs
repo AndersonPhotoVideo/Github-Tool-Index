@@ -3786,7 +3786,14 @@ mod tests {
     #[test]
     fn a_deleted_repo_is_not_a_route_pick() {
         let tools = bundled_tools();
-        let order = relevant_order(&tools, "collect suggestions from the public with a form");
+        let query = "collect suggestions from the public with a form";
+        // The search itself still ranks it, so this test checks the filter.
+        let ranked: Vec<&str> = route_order(&tools, query)
+            .iter()
+            .map(|index| tools[*index].name.as_str())
+            .collect();
+        assert!(ranked.contains(&"instagram-scraper"), "{ranked:?}");
+        let order = relevant_order(&tools, query);
         let names: Vec<&str> = order.iter().map(|index| tools[*index].name.as_str()).collect();
         assert!(!names.contains(&"instagram-scraper"), "{names:?}");
     }
@@ -3795,6 +3802,11 @@ mod tests {
     fn a_deleted_repo_is_not_a_pick_when_the_plan_has_roles() {
         let goal = "scrape instagram";
         let tools = bundled_tools();
+        let ranked: Vec<&str> = route_order(&tools, goal)
+            .iter()
+            .map(|index| tools[*index].name.as_str())
+            .collect();
+        assert!(ranked.contains(&"instagram-scraper"), "{ranked:?}");
         let plan = plan_stack(&tools, goal, None);
         assert!(!plan.roles.is_empty(), "the plan has roles");
         for role in &plan.roles {

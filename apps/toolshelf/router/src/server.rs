@@ -632,10 +632,11 @@ mod tests {
     #[test]
     fn search_tools_shows_the_note_of_a_deleted_repo() {
         let shelf = Shelf::with_tools(Arc::new(bundled_tools()));
+        // A search for its own name lists it first, whatever the ranking does.
         let got = payload(shelf.search_tools(Parameters(SearchArgs {
-            query: "scrape instagram".into(),
+            query: "instagram-scraper".into(),
             topic: None,
-            top_k: Some(10),
+            top_k: Some(3),
             cost: None,
         })));
         let entry = got["tools"]
@@ -644,7 +645,7 @@ mod tests {
             .iter()
             .find(|tool| tool["name"] == "instagram-scraper")
             .cloned()
-            .unwrap_or_else(|| panic!("search still lists it: {got}"));
+            .unwrap_or_else(|| panic!("search no longer lists instagram-scraper: {got}"));
         assert!(entry["note"].as_str().unwrap_or("").contains("deleted"), "{entry}");
     }
 }
