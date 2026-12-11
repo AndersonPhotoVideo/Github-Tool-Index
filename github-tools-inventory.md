@@ -525,7 +525,7 @@ Several of these automate follows/likes/comments or use private APIs. That can v
 - Cactus Compute — Edge model project — tool-calling model squeezed into 14MB, runs agents on a Raspberry Pi
   - Researched description (Nov 28, 2026): Needle is Cactus Compute's tiny on-device model for tool calling, device use and structured extraction, not general chat. Needle 2 is a 45M-parameter model shipped as a single 14MB binary that runs a session in about 28MB of RAM, fully offline.
   - How it's used: You install the Python package, decorate your own functions as tools, and the model turns plain-language requests into the right function call with filled-in arguments on hardware like a Raspberry Pi 5.
-  - Note: GitHub search result for cactus-compute/needle now says 'Cactus Needle has moved to cactus-compute/cactus' — repo may have been relocated/renamed.
+  - Note: Cactus Needle moved to cactus-compute/cactus. The shelf entry points at cactus-compute/cactus.
   - Keywords: tool calling, function calling, on-device AI, edge AI, tiny LLM, structured extraction, offline inference, quantization, Raspberry Pi, embedded agents, low RAM, Python
 - ESP32 iPhone Agent — Hardware project — a ~$7 ESP32 board plugs into an iPhone, acts as USB keyboard/mouse while an AI vision model drives it; no jailbreak. Directly relevant to Tyler's ESP32 companion build.
   - Researched description (Nov 28, 2026): Manina AI lets an AI model operate a real iPhone using a roughly $7 ESP32 board: AirPlay provides screen mirroring as eyes and USB HID provides keyboard/mouse input as hands. It works with any OpenAI-compatible vision model, with no Mac, developer account or jailbreak required.
@@ -770,7 +770,7 @@ Ordered by Tyler Nov 28, 2026 ("i need the ai and github repo list updated"). Me
 - omarchy: basecamp/omarchy → omacom/omarchy
 - Ruflow: inventory spelling; the repo is ruvnet/ruflo
 - GSAP: owner is greensock (single s) — greensock/GSAP
-- Cactus Compute: the repo is the model, cactus-compute/needle — there is no repo named "cactus"
+- Cactus Compute: the repo moved from cactus-compute/needle to cactus-compute/cactus
 - Task Observer: the skill lives inside rebelytics/one-skill-to-rule-them-all (SquidyInk/task-observer looks like a copy)
 - Claude Code Setup: not a standalone repo — a plugin inside anthropics/claude-plugins-official (plugins/claude-code-setup)
 - build-your-own-x: the original danistefanovic/build-your-own-x is archived; codecrafters-io/build-your-own-x is the maintained successor and the entry's live repo
@@ -907,7 +907,7 @@ Method key: API = GitHub connector data (archived flag + pushed_at seen). WEB = 
 | OpenMAIC | THU-MAIC/OpenMAIC | Active (API) | 2026-11-28 |
 | OpenViking | volcengine/OpenViking | Active (API) | 2026-11-28 |
 | System Design 101 | ByteByteGoHq/system-design-101 | Active, slow (API) | 2025-04-04 |
-| Cactus Compute | cactus-compute/needle | Active (WEB) | unknown |
+| Cactus Compute | cactus-compute/cactus | Active (WEB) | unknown |
 | ESP32 iPhone Agent | onehumanbeing/esp32-iphone-agent | Active (WEB) | unknown |
 | omarchy | omacom/omarchy | Active, renamed (WEB) | unknown |
 | Open LLM VTuber | Open-LLM-VTuber/Open-LLM-VTuber | Active (WEB) | 2026-05-15 |
@@ -998,7 +998,7 @@ Nothing was removed; every moved tool kept its kind, effect and existing notes.
   - How it's used: A person installs the skills into an agent and invokes them when preparing for negotiations or analyzing persuasive tactics.
   - Note: Persuasion/manipulation subject matter; description is the repo's own framing.
   - Keywords: negotiation, persuasion tactics, influence psychology, social engineering awareness, manipulation patterns, agent skills, communication strategy, behavioral psychology
-- Everything Claude Code — Toolkit — agents, commands, skills, rules and hooks: a full Claude Code operating setup — affaan-m/everything-claude-code — ACTIVE
+- Everything Claude Code — Toolkit — agents, commands, skills, rules and hooks: a full Claude Code operating setup — affaan-m/ECC — ACTIVE
   - Researched description (Nov 28, 2026): A large Claude Code operating setup — described in its README as an agent harness operating system — bundling agents, commands, skills, rules, and hooks. It aims to provide a complete working configuration rather than a single tool.
   - How it's used: A person clones or installs the collection into their Claude Code environment and uses its agents, commands, and hooks as their daily setup.
   - Note: GitHub search API returned an odd 'Copy of affaan-m/everything-claude-code' description for the exact repo; description above is grounded in its README instead.
@@ -1107,7 +1107,7 @@ Nothing was removed; every moved tool kept its kind, effect and existing notes.
   - Researched description (Nov 28, 2026): OpenManus is an open-source framework for building general AI agents, created by contributors from MetaGPT as an open alternative to Manus that needs no invite code. It provides a general agent plus a data analysis agent, with browser automation and MCP tool integration, configured through LLM API settings.
   - How it's used: A person clones the repo, configures their LLM API keys, and runs python main.py to give the agent a prompt to carry out.
   - Keywords: general purpose agent, open Manus alternative, MetaGPT, Python agent framework, ReAct loop, browser automation, MCP tools, data analysis agent, multi-agent flow
-- Open Interpreter — Agent app — coding agent optimized for low cost that executes code on your own machine — openinterpreter/open-interpreter — ACTIVE
+- Open Interpreter — Agent app — coding agent optimized for low cost that executes code on your own machine — openinterpreter/openinterpreter — ACTIVE
   - Researched description (Nov 28, 2026): Open Interpreter lets LLMs run code such as Python, JavaScript and shell locally on your own computer through a ChatGPT-like terminal interface, as an open-source local implementation of code interpreter functionality. It asks for approval before executing code, and its current version has been rebuilt as a lightweight coding agent optimized for low cost and open or local models.
   - How it's used: A person installs it, runs interpreter in the terminal, and describes tasks in natural language for the agent to execute as code on their machine.
   - Note: Repo owner in current sources appears as OpenInterpreter/open-interpreter; task listed openinterpreter/open-interpreter — same project.
@@ -1232,6 +1232,17 @@ Nothing was removed; every moved tool kept its kind, effect and existing notes.
   - Researched description (Nov 28, 2026): Whisper is OpenAI's speech recognition system, described in the repo as robust speech recognition via large-scale weak supervision. It transcribes spoken audio into text and is implemented in Python.
   - How it's used: A person runs Whisper on an audio or video file, or calls it from Python, to get a text transcript.
   - Keywords: speech recognition, speech to text, transcription, audio, OpenAI, Python, machine learning, voice, ASR
+- Godot — Game engine — free multi-platform 2D and 3D editor and runtime, including Windows — godotengine/godot — ACTIVE
+- three.js — Library — JavaScript 3D library for WebGL scenes on a website — mrdoob/three.js — ACTIVE
+- Tauri — Framework — builds a Windows desktop app (web UI, Rust core) that opens as a double-click executable — tauri-apps/tauri — ACTIVE
+- ImageMagick — Image suite — edits, converts, and batch-processes photos and other images from the command line — ImageMagick/ImageMagick — ACTIVE
+- Inkscape — Vector editor — draws logos, icons, and illustrations; source is on GitLab — https://inkscape.org — ACTIVE
+- rembg — Background removal — removes the background from a photo — danielgatis/rembg — ACTIVE
+- Real-ESRGAN — Upscaler — restores and upscales photos; last code push Aug 2024, not archived — xinntao/Real-ESRGAN — ACTIVE
+- WXT — Extension framework — builds Chrome and other browser extensions — wxt-dev/wxt — ACTIVE
+- listmonk — Newsletter — self-hosted mailing lists and campaigns — knadh/listmonk — ACTIVE
+- MCP TypeScript SDK — Library — official SDK for building MCP servers and clients in TypeScript — modelcontextprotocol/typescript-sdk — ACTIVE
+- MCP Python SDK — Library — official SDK for building MCP servers and clients in Python — modelcontextprotocol/python-sdk — ACTIVE
 - Unreal MCP — MCP server — enables AI clients like Cursor and Claude to control Unreal Engine in natural language — chongdashu/unreal-mcp — ACTIVE (~2.1k stars)
   - Researched description (Nov 28, 2026): Unreal MCP enables AI assistant clients such as Cursor, Windsurf, and Claude Desktop to control Unreal Engine through natural language using the Model Context Protocol. It consists of a C++ Unreal Editor plugin with a TCP server and a Python MCP server, and supports actor management, Blueprint creation, and editor control.
   - How it's used: A developer installs the plugin in an Unreal Engine 5 project, configures their MCP client, and prompts the AI to create actors and Blueprints.
@@ -1252,7 +1263,7 @@ Nothing was removed; every moved tool kept its kind, effect and existing notes.
   - Researched description (Nov 28, 2026): ath-quant-desk (ATH Quant Desk) is the definition of an AI-run systematic trading desk built on AlgoTradingHub: roles, playbooks, a folder protocol, and rules, written in plain Markdown. Teams of AI agents take a trading idea from a research paper through building, backtesting, validation with a sealed hold-out, and into demo portfolios, with all computation done by the platform's MCP server.
   - How it's used: An owner connects a coding agent such as Claude Code to the AlgoTradingHub MCP server, sets their rules in a settings file, and runs agent roles against idea cards in the pipeline folder.
   - Keywords: quant trading desk, systematic trading, AI agents, backtesting, strategy validation, hold-out testing, MCP, Markdown playbooks, demo trading, small repo
-- TradingView MCP — MCP server — connects Claude Code to TradingView Desktop for chart analysis — tradesdontlie/tradingview-mcp (best match; several strong community servers exist) — ACTIVE (~7.3k stars)
+- TradingView MCP — MCP server — connects Claude Code to TradingView Desktop for chart analysis — tradesdontlie/tradingview-mcp is 404 as of Dec 10 2026; not the same project as fiale-plus/tradingview-mcp-server or ertugrul59/tradingview-chart-mcp
   - Researched description (Nov 28, 2026): TradingView MCP is an MCP server for AI-assisted TradingView chart analysis: it connects Claude Code to a running TradingView Desktop app for personal workflow automation. It lets the AI read and work with the user's charts from their own desktop setup.
   - How it's used: A person runs TradingView Desktop, connects Claude Code to the MCP server, and asks the AI to analyze or act on their charts.
   - Note: best match among several community TradingView MCP servers
@@ -1295,7 +1306,7 @@ Nothing was removed; every moved tool kept its kind, effect and existing notes.
   - Researched description (Nov 28, 2026): Plausible Analytics is open-source, privacy-first web analytics that is cookie-free and does not collect personal data. It provides a lightweight dashboard of visitor, page and traffic-source statistics, as a hosted service or self-hosted.
   - How it's used: A site owner adds its small script to their website and checks traffic stats in the Plausible dashboard.
   - Keywords: web analytics, privacy-first, cookie-free, gdpr, website traffic, statistics dashboard, google analytics alternative, open source, self-hosted, elixir
-- Cal.com — Scheduling app — open-source scheduling; the repo now fronts Cal.diy, the community edition of Cal.com — calcom/cal.com — ACTIVE
+- Cal.com — Scheduling app — open-source scheduling; the repo is calcom/cal.diy, renamed from calcom/cal.com — ACTIVE
   - Researched description (Nov 28, 2026): Cal.com is an open-source scheduling platform for booking meetings and appointments. It provides booking pages, calendar connections, availability rules, workflows and integrations, hosted or self-hosted.
   - How it's used: A person sets their availability, connects their calendars, and shares a booking link so others can schedule time with them.
   - Keywords: scheduling, booking page, calendar, appointments, meeting booking, calendly alternative, availability, open source, self-hosted, typescript
@@ -1475,7 +1486,7 @@ Ordered by Tyler Nov 28, 2026: deeper research on the items without real descrip
 - **Identities resolved** (previously flagged ambiguous in this document): Flightdeck → flightdeckhq/flightdeck (its pitch matches the inventory meaning verbatim; scasella/claude-flightdeck is a narrower Claude-Code-only terminal mod); Humanizer → blader/humanizer; OpenSEO → every-app/open-seo; TurboFieldfare → drumih/turbo-fieldfare (he-be/turbo-fieldfare is a later copy whose README points back to drumih); Keepa MCP → no canonical GitHub repo exists — Keepa's official MCP server is hosted-only at keepa.com/mcp and the GitHub repos are unofficial wrappers; Zero Breach Toolkit → interplains/Zero-Breach-Toolkit, confirmed canonical, and its entry is now described from that repo.
 - **Named in the reels, now resolved but NOT added to the 253** (recorded in tool-keywords.json under `resolved_not_in_inventory` for a future add decision): MausBot → milind-soni/OpenMausBot; World Monitor → koala73/worldmonitor; InstaTouch → drawrowfly/instagram-scraper; Superset → superset-sh/superset (parallel CLI coding agents in git worktrees — not Apache Superset).
 - **Still unverified — left labeled, not guessed:** Puff (no repo or product exists under that name; the real Rust Burp alternative surfacing in sources is Caido), Tein (a real hosted product at tein.ai, but no canonical GitHub repo), Oathbreaker AI (a real hosted product; its GitHub org holds only small example repos), instagram-py (two conflicting claimants — deathsec/instagram-py vs antony-jr/instagram-py — neither clearly canonical), Meta Ads MCP, Premiere Pro MCP and Higgsfield MCP (fragmented community servers; no canonical one).
-- **Flags raised during research:** Cactus Compute's repo may have moved (cactus-compute/needle now points at cactus-compute/cactus); cmpunlocker's exact amoghmunikote repo did not surface in search, so its entry was sourced from the fork lineage sharing its README; OpenMontage's listed repo (OpenMontageInc/OpenMontage) may be a mirror of calesthio/OpenMontage; Pascal Editor's repo (pascalorg/editor) is now directly confirmed to exist; Shannon's repo positioning has shifted from "built for Claude Code" to an AI pentester for web apps/APIs.
+- **Flags raised during research:** Cactus Compute moved from cactus-compute/needle to cactus-compute/cactus (the shelf uses cactus); cmpunlocker's exact amoghmunikote repo did not surface in search, so its entry was sourced from the fork lineage sharing its README; OpenMontage's listed repo (OpenMontageInc/OpenMontage) may be a mirror of calesthio/OpenMontage; Pascal Editor's repo (pascalorg/editor) is now directly confirmed to exist; Shannon's repo positioning has shifted from "built for Claude Code" to an AI pentester for web apps/APIs. TradingView MCP's repo tradesdontlie/tradingview-mcp is 404.
 - **Small factual corrections folded into the researched descriptions:** lemo-opuscar now ships 99 film styles (was 59 in the reel); Scientific Agent Skills is at 177 skills (was 160+); tdd-guard enforces test-first development rather than literally blocking commits; OmniRoute's repo now cites 375 providers / 1,400+ models.
 - Counts unchanged: 253 tools — 45 DIRECT / 15 CAPABILITY / 193 NONE UNTIL USED.
 

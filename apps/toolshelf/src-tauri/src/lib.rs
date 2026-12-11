@@ -1,53 +1,229 @@
-use shelf_core::{filter_entries, group_entries, parse_jsonl, Tool};
+use shelf_core::{
+    cache_dir, choose_tools, filter_entries, group_entries, mcp_launch, parse_jsonl,
+    render_mcp_config, Tool, REFRESH_URL,
+};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use tauri::webview::PageLoadEvent;
 use tauri::Manager;
 
 const BUNDLED: &str = include_str!("../../../../tools.jsonl");
-const REFRESH_URL: &str =
-    "https://raw.githubusercontent.com/AndersonPhotoVideo/Github-Tool-Index/cursor/shelf-viewer-6ae9/tools.jsonl";
 
-fn tools_from(text: &str) -> Result<Vec<Tool>, String> {
-    parse_jsonl(text)
+static LIVE: Mutex<Option<Vec<Tool>>> = Mutex::new(None);
+static FRESH: AtomicBool = AtomicBool::new(false);
+
+fn read_text(path: &std::path::Path) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    if text.trim().is_empty() {
+        None
+    } else {
+        Some(text)
+    }
+}
+
+fn remember(tools: Vec<Tool>) -> Vec<Tool> {
+    if let Ok(mut slot) = LIVE.lock() {
+        *slot = Some(tools.clone());
+    }
+    tools
+}
+
+fn remembered() -> Option<Vec<Tool>> {
+    LIVE.lock().ok().and_then(|slot| slot.clone())
+}
+
+fn local_override() -> bool {
+    if let Ok(path) = std::env::var("TOOLSHELF_JSONL") {
+        if read_text(std::path::Path::new(&path)).is_some() {
+            return true;
+        }
+    }
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.join("tools.jsonl")))
+        .is_some_and(|path| read_text(&path).is_some())
+}
+
+fn fetch_remote() -> Result<String, String> {
+    let response = ureq::get(REFRESH_URL)
+        .set("User-Agent", "ToolShelf")
+        .timeout(std::time::Duration::from_secs(6))
+        .call()
+        .map_err(|err| format!("Using the copy in the app. Refresh did not connect: {err}"))?;
+    response
+        .into_string()
+        .map_err(|err| format!("Using the copy in the app. Refresh did not read: {err}"))
+}
+
+fn write_cache(text: &str) {
+    let path = cache_dir().join("tools.jsonl");
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(path, text);
+}
+
+/// The list the window shows. A tools.jsonl from TOOLSHELF_JSONL or beside
+/// the exe wins. Otherwise GitHub main is fetched (and cached for offline),
+/// then the cache, then the copy built into the app.
+fn resolve_index(allow_network: bool) -> Result<Vec<Tool>, String> {
+    let env_text = std::env::var("TOOLSHELF_JSONL")
+        .ok()
+        .and_then(|path| read_text(std::path::Path::new(&path)));
+    let beside = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.join("tools.jsonl")));
+    let beside_text = beside.as_ref().and_then(|path| read_text(path));
+    let remote_text = if allow_network && env_text.is_none() && beside_text.is_none() {
+        fetch_remote().ok()
+    } else {
+        None
+    };
+    let cache_text = read_text(&cache_dir().join("tools.jsonl"));
+    let (tools, origin) = choose_tools(
+        BUNDLED,
+        env_text.as_deref(),
+        beside_text.as_deref(),
+        remote_text.as_deref(),
+        cache_text.as_deref(),
+    );
+    if origin == "remote" {
+        if let Some(text) = &remote_text {
+            write_cache(text);
+        }
+        FRESH.store(true, Ordering::Relaxed);
+    }
+    if tools.is_empty() {
+        return Err("The shelf list was empty.".into());
+    }
+    Ok(tools)
+}
+
+fn current_tools() -> Result<Vec<Tool>, String> {
+    if let Some(tools) = remembered() {
+        return Ok(tools);
+    }
+    let self_test = std::env::var_os("TOOLSHELF_SELF_TEST").is_some();
+    Ok(remember(resolve_index(!self_test)?))
 }
 
 #[tauri::command]
 fn load_tools() -> Result<Vec<Tool>, String> {
-    tools_from(BUNDLED)
+    current_tools()
 }
 
 #[tauri::command]
 fn filter_tools(cats: Vec<String>, q: String) -> Result<Vec<Tool>, String> {
-    let tools = tools_from(BUNDLED)?;
+    let tools = current_tools()?;
     Ok(filter_entries(&tools, &cats, &q))
 }
 
 #[tauri::command]
 fn search_tools(q: String) -> Result<Vec<String>, String> {
-    let tools = tools_from(BUNDLED)?;
-    let order = shelf_core::fused_search(&tools, &q);
-    Ok(order.into_iter().map(|index| tools[index].name.clone()).collect())
+    let tools = current_tools()?;
+    let order = shelf_core::route_order(&tools, &q);
+    Ok(order
+        .into_iter()
+        .map(|index| tools[index].name.clone())
+        .collect())
 }
 
 #[tauri::command]
 fn group_tools(cats: Vec<String>) -> Result<Vec<shelf_core::Group>, String> {
-    let tools = tools_from(BUNDLED)?;
+    let tools = current_tools()?;
     Ok(group_entries(&tools, &cats, &[]))
 }
 
 #[tauri::command]
 fn refresh_tools() -> Result<Vec<Tool>, String> {
-    let response = ureq::get(REFRESH_URL)
-        .timeout(std::time::Duration::from_secs(8))
-        .call()
-        .map_err(|err| format!("Using the copy in the app. Refresh did not connect: {err}"))?;
-    let text = response
-        .into_string()
-        .map_err(|err| format!("Using the copy in the app. Refresh did not read: {err}"))?;
-    let tools = tools_from(&text)?;
+    if std::env::var_os("TOOLSHELF_SELF_TEST").is_some()
+        || local_override()
+        || FRESH.load(Ordering::Relaxed)
+    {
+        return current_tools();
+    }
+    let text = fetch_remote()?;
+    let tools = parse_jsonl(&text)
+        .map_err(|err| format!("Using the copy in the app. Refresh did not parse: {err}"))?;
     if tools.is_empty() {
         return Err("Using the copy in the app. Refresh came back empty.".into());
     }
-    Ok(tools)
+    write_cache(&text);
+    FRESH.store(true, Ordering::Relaxed);
+    Ok(remember(tools))
+}
+
+fn current_launch() -> Result<shelf_core::McpLaunch, String> {
+    let exe = std::env::current_exe().map_err(|err| err.to_string())?;
+    let dir = exe.parent().ok_or("The app folder could not be found.")?;
+    let router = ["ToolShelfRouter.exe", "ToolShelfRouter"]
+        .into_iter()
+        .map(|name| dir.join(name))
+        .find(|path| path.exists())
+        .map(|path| path.display().to_string());
+    Ok(mcp_launch(router, exe.display().to_string()))
+}
+
+#[tauri::command]
+fn mcp_config(client: String) -> Result<String, String> {
+    Ok(render_mcp_config(&client, &current_launch()?))
+}
+
+/// The claude CLI: on PATH, or where its installer puts it.
+fn claude_cli() -> std::path::PathBuf {
+    let home = std::env::var_os("USERPROFILE").map(std::path::PathBuf::from);
+    if let Some(local) = home.map(|home| home.join(".local").join("bin").join("claude.exe")) {
+        if local.exists() {
+            return local;
+        }
+    }
+    std::path::PathBuf::from("claude")
+}
+
+fn run_claude(args: &[String]) -> Result<std::process::Output, String> {
+    let mut cmd = std::process::Command::new(claude_cli());
+    cmd.args(args);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // no console window
+    }
+    cmd.output()
+        .map_err(|err| format!("Claude Code was not found on this PC ({err}). Install it, or use Copy MCP config."))
+}
+
+/// Connect the router to Claude in one click. "claude-code" registers it at
+/// user scope through the claude CLI. "claude-desktop" backs up and updates
+/// claude_desktop_config.json, keeping every other server.
+#[tauri::command]
+fn add_to_claude(target: String) -> Result<String, String> {
+    let launch = current_launch()?;
+    match target.as_str() {
+        "claude-code" => {
+            let _ = run_claude(&shelf_core::claude_setup::claude_code_remove_args());
+            let out = run_claude(&shelf_core::claude_setup::claude_code_add_args(&launch))?;
+            if !out.status.success() {
+                let err = String::from_utf8_lossy(&out.stderr);
+                return Err(format!("Claude Code said: {}", err.trim()));
+            }
+            Ok("Added to Claude Code for every project. Start a new Claude Code session to use it.".into())
+        }
+        "claude-desktop" => {
+            let appdata = std::env::var_os("APPDATA").map(std::path::PathBuf::from);
+            let local = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from);
+            let dirs = shelf_core::claude_setup::desktop_config_dirs(appdata.as_deref(), local.as_deref());
+            let stamp = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let written = shelf_core::claude_setup::write_desktop_configs(&dirs, &launch, stamp)?;
+            Ok(format!(
+                "Added to Claude Desktop ({} file, old copy backed up). Quit and reopen Claude Desktop to use it.",
+                written.len()
+            ))
+        }
+        _ => Err("Pick Claude Code or Claude Desktop.".into()),
+    }
 }
 
 fn router_binary() -> Result<std::path::PathBuf, String> {
@@ -110,16 +286,21 @@ fn window_close(window: tauri::WebviewWindow) -> Result<(), String> {
 
 #[tauri::command]
 fn open_repo(repo: String) -> Result<(), String> {
-    let url = if repo.starts_with("https://github.com/") || repo.starts_with("https://huggingface.co/") {
-        if repo.contains("..") || repo.contains(' ') {
+    let url =
+        if repo.starts_with("https://github.com/") || repo.starts_with("https://huggingface.co/") {
+            if repo.contains("..") || repo.contains(' ') {
+                return Err("That repo link is not usable.".into());
+            }
+            repo
+        } else if repo.contains('/')
+            && !repo.contains("..")
+            && !repo.contains(' ')
+            && !repo.contains(':')
+        {
+            format!("https://github.com/{repo}")
+        } else {
             return Err("That repo link is not usable.".into());
-        }
-        repo
-    } else if repo.contains('/') && !repo.contains("..") && !repo.contains(' ') && !repo.contains(':') {
-        format!("https://github.com/{repo}")
-    } else {
-        return Err("That repo link is not usable.".into());
-    };
+        };
     #[cfg(target_os = "windows")]
     let mut cmd = {
         let mut cmd = std::process::Command::new("cmd");
@@ -165,7 +346,9 @@ pub fn run() {
         })
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
-                if let Ok(icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png")) {
+                if let Ok(icon) =
+                    tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))
+                {
                     let _ = window.set_icon(icon);
                 }
             }
@@ -177,6 +360,8 @@ pub fn run() {
             search_tools,
             group_tools,
             refresh_tools,
+            mcp_config,
+            add_to_claude,
             router_start,
             router_stop,
             window_minimize,

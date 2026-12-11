@@ -18,8 +18,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_COUNT = 263
-EXPECTED_SHA = "b79d45cb168f871603f9d29c7404a6d8a0272a1e640923135b6fc4f3141d9bd3"
+BASELINE = ROOT / "tests" / "original_baseline.json"
 ORIGINAL_KEYS = (
     "name",
     "repo",
@@ -166,7 +165,7 @@ def project(entry: dict) -> dict:
 
 def load() -> list[dict]:
     entries = []
-    for line in (ROOT / "tools.jsonl").read_text().splitlines():
+    for line in (ROOT / "tools.jsonl").read_text(encoding="utf-8").splitlines():
         if line.strip():
             entries.append(json.loads(line))
     return entries
@@ -184,22 +183,52 @@ def names_for(entries: list[dict], topic: str) -> set[str]:
     return {entry["name"] for entry in entries if topic in entry.get("topics", [])}
 
 
+def entry_hash(entry: dict) -> str:
+    blob = json.dumps(project(entry), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
 def main() -> None:
     entries = load()
     failures: list[str] = []
 
-    if len(entries) != EXPECTED_COUNT:
-        failures.append(f"count is {len(entries)}, expected {EXPECTED_COUNT}")
+    if "--write-baseline" in sys.argv:
+        baseline = {entry["name"]: entry_hash(entry) for entry in entries}
+        BASELINE.write_text(json.dumps(baseline, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+        print(f"wrote {len(baseline)} baseline hashes")
+        return
 
-    digest = fingerprint(entries)
-    if digest != EXPECTED_SHA:
-        failures.append(f"original-field hash changed: {digest}")
+    if not BASELINE.exists():
+        failures.append("tests/original_baseline.json is missing")
+        baseline = {}
+    else:
+        baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
+
+    by_name = {entry["name"]: entry for entry in entries}
+    for name, digest in baseline.items():
+        entry = by_name.get(name)
+        if entry is None:
+            failures.append(f"removed entry {name}")
+            continue
+        got = entry_hash(entry)
+        if got != digest:
+            failures.append(f"original fields changed for {name}: {got}")
 
     names = [entry["name"] for entry in entries]
     if len(names) != len(set(names)):
         failures.append("duplicate names")
 
-    topics = {item["id"] for item in json.loads((ROOT / "design" / "topics.json").read_text())}
+    costs = {"free", "freemium", "paid", "unknown"}
+    for entry in entries:
+        if entry.get("cost") not in costs:
+            failures.append(f"{entry['name']} has cost {entry.get('cost')!r}")
+        if not str(entry.get("cost_note") or "").strip():
+            failures.append(f"{entry['name']} has no cost note")
+        source = str(entry.get("cost_source") or "")
+        if not source.startswith("http"):
+            failures.append(f"{entry['name']} has no cost source")
+
+    topics = {item["id"] for item in json.loads((ROOT / "design" / "topics.json").read_text(encoding="utf-8"))}
     kinds = {"skill", "tool", "app", "model", "mcp", "library"}
 
     for entry in entries:
@@ -217,10 +246,9 @@ def main() -> None:
     present = set(names)
     for topic, expected in BOXES.items():
         found = names_for(entries, topic)
-        if found != expected:
-            failures.append(
-                f"{topic} set mismatch\n only in data: {sorted(found - expected)}\n missing: {sorted(expected - found)}"
-            )
+        missing = expected - found
+        if missing:
+            failures.append(f"{topic} missing {sorted(missing)}")
         missing_names = expected - present
         if missing_names:
             failures.append(f"{topic} names missing from the shelf: {sorted(missing_names)}")
@@ -242,7 +270,7 @@ def main() -> None:
             failures.append(f"{name} should not be in the Video box")
 
     homes = [entry["topics"][0] for entry in entries]
-    if len(homes) != EXPECTED_COUNT:
+    if len(homes) != len(entries):
         failures.append("a home topic is missing")
 
     launchers = ("open-shelf.sh", "open-shelf.cmd")
@@ -283,14 +311,23 @@ def main() -> None:
     if node.returncode != 0:
         failures.append(node.stdout + node.stderr)
 
+    prompts = subprocess.run(
+        ["node", "tests/prompts.test.mjs"],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+    )
+    if prompts.returncode != 0:
+        failures.append(prompts.stdout + prompts.stderr)
+
     if failures:
         print("FAILED")
         print("\n".join(failures))
         sys.exit(1)
 
-    print(f"ok {EXPECTED_COUNT} entries, original fields unchanged")
+    print(f"ok {len(entries)} entries, original fields of known entries unchanged")
     for topic, expected in BOXES.items():
-        print(f"ok {topic} box is exactly {len(expected)} tools")
+        print(f"ok {topic} box includes its {len(expected)} required tools")
     print(node.stdout.strip())
 
 

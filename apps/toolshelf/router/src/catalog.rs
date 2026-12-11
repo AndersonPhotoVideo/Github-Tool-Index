@@ -1,53 +1,66 @@
-use shelf_core::{parse_jsonl, Tool};
+use shelf_core::{cache_dir, choose_tools, parse_jsonl, Tool, REFRESH_URL};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 const BUNDLED: &str = include_str!("../../../../tools.jsonl");
-const REFRESH_URL: &str =
-    "https://raw.githubusercontent.com/AndersonPhotoVideo/Github-Tool-Index/main/tools.jsonl";
 
-fn usable(text: &str) -> Option<Vec<Tool>> {
-    let tools = parse_jsonl(text).ok()?;
-    if tools.is_empty() { None } else { Some(tools) }
-}
-
-fn read_file(path: &std::path::Path) -> Option<Vec<Tool>> {
+fn read_text(path: &std::path::Path) -> Option<String> {
     let text = std::fs::read_to_string(path).ok()?;
-    usable(&text)
+    if text.trim().is_empty() {
+        None
+    } else {
+        Some(text)
+    }
 }
 
-/// Same bundled index the desktop app ships. A tools.jsonl next to the
-/// router, or TOOLSHELF_JSONL, replaces it. main's tools.jsonl is tried
-/// after that and kept only when it parses. The repo is private, so that
-/// fetch usually fails and the built-in copy is used.
-pub fn load_index() -> Arc<Vec<Tool>> {
-    if let Ok(path) = std::env::var("TOOLSHELF_JSONL") {
-        if let Some(tools) = read_file(PathBuf::from(path).as_path()) {
-            tracing::info!("router index from TOOLSHELF_JSONL ({} tools)", tools.len());
-            return Arc::new(tools);
-        }
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            let path = dir.join("tools.jsonl");
-            if let Some(tools) = read_file(&path) {
-                tracing::info!("router index from {} ({} tools)", path.display(), tools.len());
-                return Arc::new(tools);
-            }
-        }
-    }
-    if let Some(tools) = fetch_remote() {
-        tracing::info!("router index refreshed from GitHub ({} tools)", tools.len());
-        return Arc::new(tools);
-    }
-    let tools = usable(BUNDLED).unwrap_or_default();
-    tracing::info!("router index from the copy built into the app ({} tools)", tools.len());
-    Arc::new(tools)
-}
-
-fn fetch_remote() -> Option<Vec<Tool>> {
-    let response = ureq::get(REFRESH_URL).timeout(Duration::from_secs(4)).call().ok()?;
+fn fetch_remote() -> Option<String> {
+    let response = ureq::get(REFRESH_URL)
+        .set("User-Agent", "ToolShelf")
+        .timeout(Duration::from_secs(4))
+        .call()
+        .ok()?;
     let text = response.into_string().ok()?;
-    usable(&text)
+    parse_jsonl(&text).ok().filter(|tools| !tools.is_empty())?;
+    Some(text)
+}
+
+fn write_cache(text: &str) {
+    let path = cache_dir().join("tools.jsonl");
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(path, text);
+}
+
+/// The list the router answers from. A tools.jsonl from TOOLSHELF_JSONL or
+/// from the folder that holds the exe wins. Otherwise main is fetched, then
+/// the last cached copy, then the copy built into the binary. The vector
+/// index is rebuilt for whatever list this returns, so a size change does
+/// not crash the router.
+pub fn load_index() -> Arc<Vec<Tool>> {
+    let env_text = std::env::var("TOOLSHELF_JSONL")
+        .ok()
+        .and_then(|path| read_text(PathBuf::from(path).as_path()));
+    let beside_path = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.join("tools.jsonl")));
+    let beside_text = beside_path.as_ref().and_then(|path| read_text(path));
+    let local_override = env_text.is_some() || beside_text.is_some();
+    let remote_text = if local_override { None } else { fetch_remote() };
+    let cache_text = read_text(&cache_dir().join("tools.jsonl"));
+    let (tools, origin) = choose_tools(
+        BUNDLED,
+        env_text.as_deref(),
+        beside_text.as_deref(),
+        remote_text.as_deref(),
+        cache_text.as_deref(),
+    );
+    if origin == "remote" {
+        if let Some(text) = &remote_text {
+            write_cache(text);
+        }
+    }
+    tracing::info!("router index from {origin} ({} tools)", tools.len());
+    Arc::new(tools)
 }

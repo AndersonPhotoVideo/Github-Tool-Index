@@ -36,7 +36,9 @@ const CATS = [
 const KIND_LABEL = { skill: "Skill", tool: "Tool", app: "App", model: "Model", mcp: "Connector", library: "Library" };
 const KIND_FACE = { skill: "Skill", tool: "Tool", app: "App", model: "AI model", mcp: "Add-on (MCP)", library: "Library" };
 
-const state = { tools: [], cat: "", q: "", shut: new Set(), allShut: false, active: "", meaning: null };
+const state = { tools: [], cat: "", q: "", cost: "", shut: new Set(), allShut: false, active: "", meaning: null };
+const COST_FILTERS = new Set(["free", "free_only", "freemium", "paid", "unknown"]);
+const COST_CHIPS = [["", "All"], ["free", "Free"], ["free_only", "Free only"], ["freemium", "Freemium"], ["paid", "Paid"], ["unknown", "Unknown"]];
 let jumpTo = "";
 let ownHash = "";
 
@@ -44,6 +46,21 @@ function kindLabel(kind) { return KIND_LABEL[kind] || ""; }
 function face(kind) { return KIND_FACE[kind] || "Tool"; }
 function statusTag(tool) {
   return tool.on_pc ? `<span class="tag pc">On your PC</span>` : `<span class="tag unv">Not checked yet</span>`;
+}
+function costLabel(cost) {
+  const key = String(cost || "").toLowerCase();
+  if (key === "free") return "Free";
+  if (key === "free_only") return "Free only";
+  if (key === "freemium") return "Freemium";
+  if (key === "paid") return "Paid";
+  if (key === "unknown") return "Unknown";
+  return "";
+}
+function costTag(tool) {
+  const label = costLabel(tool.cost);
+  if (!label) return "";
+  const note = tool.cost_note ? ` title="${escapeHtml(tool.cost_note)}"` : "";
+  return `<span class="tag"${note}>${label}</span>`;
 }
 function toolLink(tool) {
   if (tool.link) return { href: tool.link, label: String(tool.link).replace(/^https?:\/\//, "") };
@@ -55,10 +72,19 @@ function effect(kind) {
   if (kind === "mcp") return "Adds a power";
   return "Idle until used";
 }
-function filterEntries(entries, cats, q) {
+function entryMatchesCost(entry, cost) {
+  const want = String(cost || "").trim().toLowerCase();
+  if (!COST_FILTERS.has(want)) return true;
+  const tag = String(entry.cost || "").toLowerCase();
+  if (want === "free") return tag === "free" || tag === "freemium";
+  if (want === "free_only") return tag === "free";
+  return tag === want;
+}
+function filterEntries(entries, cats, q, cost) {
   const selected = cats.filter(Boolean);
   const query = (q || "").trim().toLowerCase();
   return entries.filter((entry) => {
+    if (!entryMatchesCost(entry, cost)) return false;
     if (selected.length && !(entry.topics || []).some((topic) => selected.includes(topic))) return false;
     if (!query) return true;
     const keywords = Array.isArray(entry.keywords) ? entry.keywords.join(" ") : "";
@@ -77,9 +103,10 @@ function visible() {
     const byName = new Map(state.tools.map((tool) => [tool.name, tool]));
     let rows = state.meaning.map((name) => byName.get(name)).filter(Boolean);
     if (state.cat) rows = rows.filter((tool) => (tool.topics || []).includes(state.cat));
+    if (state.cost) rows = rows.filter((tool) => entryMatchesCost(tool, state.cost));
     return rows.slice(0, 12);
   }
-  return filterEntries(state.tools, state.cat ? [state.cat] : [], state.q);
+  return filterEntries(state.tools, state.cat ? [state.cat] : [], state.q, state.cost);
 }
 
 function isDescription(query) {
@@ -150,6 +177,8 @@ function readUrl() {
   const params = new URLSearchParams((location.hash || "").replace(/^#/, ""));
   const cat = params.get("cat") || "";
   state.cat = CATS.some((item) => item[0] === cat) ? cat : "";
+  const cost = (params.get("cost") || "").toLowerCase();
+  state.cost = COST_FILTERS.has(cost) ? cost : "";
   state.q = params.get("q") || "";
   const input = document.getElementById("q");
   if (input && input.value !== state.q) input.value = state.q;
@@ -158,6 +187,7 @@ function readUrl() {
 function writeUrl() {
   const params = new URLSearchParams();
   if (state.cat) params.set("cat", state.cat);
+  if (state.cost) params.set("cost", state.cost);
   if (state.q.trim()) params.set("q", state.q.trim());
   if (state.allShut) params.set("folded", "1");
   const next = params.toString();
@@ -287,6 +317,18 @@ function render() {
     });
     chips.append(button);
   }
+  for (const [id, label] of COST_CHIPS) {
+    const on = state.cost === id;
+    const count = id ? state.tools.filter((tool) => entryMatchesCost(tool, id)).length : state.tools.length;
+    const title = id === "free" ? ` title="Usable at no cost, including a free plan or free self-hosting"` : "";
+    const button = el(`<button type="button" class="chip${on ? " is-on" : ""}"${title} aria-pressed="${on ? "true" : "false"}"><span class="cl">${label}</span><span class="cn num">${count}</span></button>`);
+    button.addEventListener("click", () => {
+      state.cost = id;
+      writeUrl();
+      render();
+    });
+    chips.append(button);
+  }
 
   const showing = document.getElementById("showing");
   showing.replaceChildren();
@@ -298,6 +340,7 @@ function render() {
   } else {
     showing.append(el(`<b class="num">${rows.length}</b>`), document.createTextNode(" tools"));
   }
+  if (state.cost) showing.append(document.createTextNode(` · ${costLabel(state.cost)}`));
 
   const byShelf = new Map(SHELVES.map(([letter]) => [letter, []]));
   const loose = [];
@@ -357,7 +400,7 @@ function render() {
 
 function recommendCard(card) {
   const chips = card.picks.map((tool) => `<button type="button" class="rec-chip" data-tool="${escapeHtml(tool.name)}">${escapeHtml(tool.name)}</button>`).join("");
-  const node = el(`<section class="rec"><span class="tag best">Best pick</span><h2>${escapeHtml(card.best.name)}</h2><p>${escapeHtml(card.why)}</p>${chips ? `<div class="rec-pairs">Pairs well with ${chips}</div>` : ""}</section>`);
+  const node = el(`<section class="rec"><span class="tag best">Best pick</span>${costTag(card.best)}<h2>${escapeHtml(card.best.name)}</h2><p>${escapeHtml(card.why)}</p>${chips ? `<div class="rec-pairs">Pairs well with ${chips}</div>` : ""}</section>`);
   node.querySelectorAll(".rec-chip").forEach((button) => {
     const tool = state.tools.find((item) => item.name === button.dataset.tool);
     if (!tool) return;
@@ -402,7 +445,7 @@ let suppressPop = 0;
 
 function row(tool) {
   const repo = tool.repo && tool.repo.includes("/") ? tool.repo : "";
-  const article = el(`<article class="row"><span class="kt">${icon(tool.kind === "model" || tool.kind === "skill" ? "spark" : tool.kind === "mcp" ? "plug" : tool.kind === "tool" || tool.kind === "library" ? "code" : "monitor")}</span><div class="rb"><h2>${escapeHtml(tool.name)}</h2><p>${escapeHtml(tool.summary || "")}</p></div><div class="rt"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div>${(() => { const link = toolLink(tool); return link ? `<a class="repo" href="${escapeHtml(link.href)}">${escapeHtml(link.label)} ${icon("out")}</a>` : `<span class="repo">No public repo</span>`; })()}</article>`);
+  const article = el(`<article class="row"><span class="kt">${icon(tool.kind === "model" || tool.kind === "skill" ? "spark" : tool.kind === "mcp" ? "plug" : tool.kind === "tool" || tool.kind === "library" ? "code" : "monitor")}</span><div class="rb"><h2>${escapeHtml(tool.name)}</h2><p>${escapeHtml(tool.summary || "")}</p></div><div class="rt">${costTag(tool)}<span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div>${(() => { const link = toolLink(tool); return link ? `<a class="repo" href="${escapeHtml(link.href)}">${escapeHtml(link.label)} ${icon("out")}</a>` : `<span class="repo">No public repo</span>`; })()}</article>`);
   const link = article.querySelector("a.repo");
   if (link) {
     link.addEventListener("click", (event) => {
@@ -436,7 +479,7 @@ function closePopover() {
 function openPopover(tool, x, y) {
   const pop = document.getElementById("popover");
   const link = toolLink(tool);
-  pop.innerHTML = `<h2>${escapeHtml(tool.name)}</h2><div class="tags"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div><p class="pop-how"><strong>How it's used.</strong> ${escapeHtml(tool.how_used || "")}</p><p class="pop-links">${link ? `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a> · ` : ""}<a href="#" id="open-full">Open full page</a></p><p class="pop-body">${escapeHtml(tool.description || tool.summary || "")}</p>`;
+  pop.innerHTML = `<h2>${escapeHtml(tool.name)}</h2><div class="tags">${costTag(tool)}<span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div><p class="pop-how"><strong>How it's used.</strong> ${escapeHtml(tool.how_used || "")}</p><p class="pop-links">${link ? `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a> · ` : ""}<a href="#" id="open-full">Open full page</a></p><p class="pop-body">${escapeHtml(tool.description || tool.summary || "")}</p>`;
   pop.hidden = false;
   pop.classList.add("is-in");
   const pad = 12;
@@ -471,6 +514,7 @@ function openDetail(tool) {
     returnPlace = {
       cat: state.cat,
       q: state.q,
+      cost: state.cost,
       allShut: state.allShut,
       shut: new Set(state.shut),
       active: state.active,
@@ -484,7 +528,7 @@ function openDetail(tool) {
   const cards = (items) => (items || []).map((line) => `<article class="mini">${escapeHtml(line)}</article>`).join("");
   const pairs = (tool.pairs_with || []).map((name) => `<button type="button" class="pair" data-tool="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join("");
   const partial = tool.content_status === "partial" ? `<p class="partial">Partial: the repo page could not be read for this pass, so this stays with the description already on file.</p>` : "";
-  view.innerHTML = `<button type="button" class="detail-back" id="detail-back" data-tauri-drag-region="false">Back</button><h2>${escapeHtml(tool.name)}</h2><p class="repo-line">${link ? `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>` : "No public repo"}</p><div class="tags"><span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div><h3>What it is</h3><p>${escapeHtml(tool.details || tool.description || tool.summary || "")}</p><h3>Highlighted use cases</h3><div class="cards">${cards(tool.use_cases)}</div><h3>What you could build with it</h3><div class="cards">${cards(tool.build_ideas)}</div><h3>Works well with</h3><div>${pairs || "<p>No paired tools were listed.</p>"}</div>${partial}`;
+  view.innerHTML = `<button type="button" class="detail-back" id="detail-back" data-tauri-drag-region="false">Back</button><h2>${escapeHtml(tool.name)}</h2><p class="repo-line">${link ? `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>` : "No public repo"}</p><div class="tags">${costTag(tool)}<span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div><p class="pop-how">${escapeHtml(tool.cost_note || "")}</p><h3>What it is</h3><p>${escapeHtml(tool.details || tool.description || tool.summary || "")}</p><h3>Highlighted use cases</h3><div class="cards">${cards(tool.use_cases)}</div><h3>What you could build with it</h3><div class="cards">${cards(tool.build_ideas)}</div><h3>Works well with</h3><div>${pairs || "<p>No paired tools were listed.</p>"}</div>${partial}`;
   view.hidden = false;
   view.scrollTop = 0;
 }
@@ -493,9 +537,10 @@ function restoreList() {
   const place = returnPlace;
   returnPlace = null;
   if (place) {
-    const same = state.cat === place.cat && state.q === place.q && state.allShut === place.allShut && state.active === place.active && sameShelves(state.shut, place.shut);
+    const same = state.cat === place.cat && state.q === place.q && state.cost === place.cost && state.allShut === place.allShut && state.active === place.active && sameShelves(state.shut, place.shut);
     state.cat = place.cat;
     state.q = place.q;
+    state.cost = place.cost || "";
     state.allShut = place.allShut;
     state.shut = new Set(place.shut);
     state.active = place.active;
@@ -557,16 +602,29 @@ async function boot() {
   }
   readUrl();
   render();
-  const mcpConfig = `{
-  "mcpServers": {
-    "tool-shelf": {
-      "command": "ToolShelfRouter.exe"
+  if (window.__TAURI_INTERNALS__) {
+    try {
+      const fresh = await window.__TAURI_INTERNALS__.invoke("refresh_tools");
+      if (Array.isArray(fresh) && fresh.length) {
+        const before = state.tools.map((tool) => tool.name).join("\n");
+        const after = fresh.map((tool) => tool.name).join("\n");
+        if (before !== after) {
+          state.tools = fresh;
+          render();
+        }
+      }
+    } catch (err) {
+      console.error(err);
     }
   }
-}
-
-HTTP, if the router window is already on: http://127.0.0.1:8792/mcp
-`;
+  const fallbackMcp = (client) => {
+    const command = "C:\\\\Path\\\\To\\\\ToolShelfRouter.exe";
+    if (client === "codex") {
+      return "# Replace the command with the full path to ToolShelfRouter.exe\n# Streamable HTTP, if the router is already on: http://127.0.0.1:8792/mcp\n\n[mcp_servers.tool-shelf]\ncommand = 'C:\\Path\\To\\ToolShelfRouter.exe'\n";
+    }
+    const type = client === "claude-code" ? '\n      "type": "stdio",' : "";
+    return `{\n  "mcpServers": {\n    "tool-shelf": {${type}\n      "command": "${command}"\n    }\n  }\n}\n`;
+  };
   const routerButton = document.getElementById("router");
   routerButton.addEventListener("click", async () => {
     const on = routerButton.getAttribute("aria-pressed") === "true";
@@ -586,16 +644,18 @@ HTTP, if the router window is already on: http://127.0.0.1:8792/mcp
   const setupPrompt = `Set up the Tool Shelf MCP connection for me.
 
 1. Get ToolShelfRouter.exe from the latest release of AndersonPhotoVideo/Github-Tool-Index: https://github.com/AndersonPhotoVideo/Github-Tool-Index/releases/latest/download/ToolShelfRouter.exe . If I already have it on this PC, use that copy instead of downloading again.
-2. Add it to your MCP config as a stdio server named "tool-shelf" with the command set to the full path of ToolShelfRouter.exe. Example:
+2. Add it to your MCP config as a stdio server named "tool-shelf" with the command set to the full path of ToolShelfRouter.exe. In Claude Code, use "claude mcp add-json --scope user tool-shelf" with a stdio entry, so every project sees it. Other apps use this shape:
 {"mcpServers":{"tool-shelf":{"command":"ToolShelfRouter.exe"}}}
 3. Before you change anything, make a backup copy of the config file, then show me the exact change and wait for my yes before saving it.
 4. Do not touch any other MCP server in the config.
-5. After it is saved and reloaded, list the tool-shelf tools you can see (plan_stack, route_tool, search, get_tool, and the category list) so I know it works.
+5. After it is saved and reloaded, list the tool-shelf tools you can see (plan_stack, route_tool, search_tools, get_tool, list_categories, read_skill, and install_guide) so I know it works.
 `;
   const usePrompt = `Use my Tool Shelf (the tool-shelf MCP server) as your toolbox.
 
 - For any new build or job, call plan_stack first. It returns a stack from the tools on my shelf, the build order, and the gaps.
-- To pick one tool for one need, call route_tool with a short description of the need. Use search and get_tool for more detail.
+- To pick one tool for one need, call route_tool with a short description of the need. Use search_tools, get_tool, and list_categories for more detail.
+- When the pick is a skill, call read_skill and follow that SKILL.md.
+- When you need to install or run a pick, call install_guide. It returns the docs link and the install steps. It does not install anything.
 - Only recommend tools that Tool Shelf returns. Never invent a tool, and if the shelf has a gap, say so.
 - Never install anything unless I say yes first. Recommend, then wait for my go.
 `;
@@ -625,9 +685,48 @@ HTTP, if the router window is already on: http://127.0.0.1:8792/mcp
   };
   wireCopy("copy-setup", setupPrompt);
   wireCopy("copy-use", usePrompt);
+  const clientPick = document.getElementById("mcp-client");
+  const addClaude = document.getElementById("add-claude");
+  const syncAddClaude = () => {
+    const client = clientPick ? clientPick.value : "claude-code";
+    addClaude.hidden = !(client === "claude-code" || client === "claude-desktop") || !window.__TAURI_INTERNALS__;
+    addClaude.textContent = client === "claude-desktop" ? "Add to Claude Desktop" : "Add to Claude Code";
+  };
+  if (clientPick) clientPick.addEventListener("change", syncAddClaude);
+  syncAddClaude();
+  addClaude.addEventListener("click", async () => {
+    const target = clientPick ? clientPick.value : "claude-code";
+    const label = addClaude.textContent;
+    const note = document.getElementById("showing");
+    addClaude.disabled = true;
+    addClaude.textContent = "Adding…";
+    try {
+      const message = await window.__TAURI_INTERNALS__.invoke("add_to_claude", { target });
+      addClaude.textContent = "Added";
+      addClaude.dataset.copied = "yes";
+      if (note) note.textContent = message;
+    } catch (err) {
+      addClaude.textContent = "Did not work";
+      addClaude.dataset.copied = "no";
+      if (note) note.textContent = String(err);
+    }
+    addClaude.disabled = false;
+    setTimeout(() => { addClaude.textContent = label; }, 2500);
+  });
   document.getElementById("copy-mcp").addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(mcpConfig); } catch (err) { /* the button still shows the config in the title */ }
-    document.getElementById("copy-mcp").textContent = "Copied";
+    const button = document.getElementById("copy-mcp");
+    const client = (document.getElementById("mcp-client") || {}).value || "claude-code";
+    let text = fallbackMcp(client);
+    if (window.__TAURI_INTERNALS__) {
+      try {
+        const live = await window.__TAURI_INTERNALS__.invoke("mcp_config", { client });
+        if (live) text = live;
+      } catch (err) { console.error(err); }
+    }
+    const ok = await copyText(text);
+    button.textContent = ok ? "Copied" : "Copy failed";
+    button.dataset.copied = ok ? "yes" : "no";
+    setTimeout(() => { button.textContent = "Copy MCP config"; }, 1500);
   });
   document.getElementById("mode").addEventListener("click", () => {
     applyMode(document.body.classList.contains("dark") ? "light" : "dark");

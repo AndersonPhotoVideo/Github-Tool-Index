@@ -32,7 +32,24 @@ unchanged. A consumer that only knows the old fields can ignore the new ones.
 | `pairs_with` | array of strings | yes | Names of other entries in this file that share a topic |
 | `content_status` | string | yes | `full` when the repo README was read for this pass, `partial` when it was not |
 | `on_pc` | boolean | no | `true` when Tyler has said this one is on his PC. The shelf then says "On your PC" |
-| `link` | string | no | A download page when the entry is not a GitHub `owner/name` |
+| `link` | string | no | A page when the entry is not a GitHub `owner/name`, such as a Hugging Face model or a product site |
+| `outcomes` | array of strings | no | Plain-language jobs the entry delivers, such as `game physics` or `website builder`. Routing uses these. The shelf does not browse by them |
+| `cost` | string | yes | What it costs to use. One of `free`, `freemium`, `paid`, `unknown` |
+| `cost_note` | string | yes | One sentence on why that value was chosen |
+| `cost_source` | string | yes | The page that decision came from: a license file, the GitHub license API via the repo page, or the official pricing page |
+
+`free` means you can use it at no cost and the maker does not sell a paid plan, paid hosted product, paid credits, or paid tier for it. An open-source license alone is not enough: it says the code can be used at no cost, not whether the maker also sells a paid way to use the same tool.
+`freemium` means you can use it at no cost (a free plan, a free self-hosted copy, or a free local app) and the maker also sells a paid plan, paid hosted version, paid credits, or paid tier.
+`paid` means you have to pay before you can use it. There is no free plan and no free self-host.
+`unknown` is only for an entry whose price cannot be read from a public page. A missing software license is about reuse rights, not about the price. A public page anyone can read at no charge is `free` when the maker does not also sell a paid plan.
+
+The stored tag is one of those four. A search filter uses the same words, plus one extra:
+
+- `cost=free` means usable at no cost. That includes the `free` tag and the `freemium` tag, because a free plan or free self-hosting can be used without paying. Each result still carries its own tag, so you can see which is which.
+- `cost=free_only` is the strict `free` tag.
+- `cost=freemium`, `cost=paid`, and `cost=unknown` match that tag alone.
+
+A filtered search that shares no words with a tool returns no picks. It does not return an unrelated tool that merely has the tag. Tools tagged `unknown` that do match the query are listed beside the result, not dropped without a word.
 
 `mcp` is a connector (a Model Context Protocol server). The page says
 "Connector" so the screen stays in plain words. The file keeps `mcp` because
@@ -70,10 +87,12 @@ and `topics` and leaves the other fields alone. After any edit, run:
 python3 tests/check_index.py
 ```
 
-The test hashes the original fields. If a description, name, or keyword
-changes, the hash check fails on purpose until the expected hash is updated
-from a review of that edit. Adding or removing an entry fails the count check
-(263) until the count and the hash are both updated together.
+The test keeps a per-entry hash of the original fields in
+`tests/original_baseline.json`. Editing a description, name, repo, or
+keyword of an entry that is already in that file fails the check until
+the baseline is rewritten from a review of that edit (`python3
+tests/check_index.py --write-baseline`). Adding an entry does not fail
+the count check. Removing one does.
 
 ## Example
 

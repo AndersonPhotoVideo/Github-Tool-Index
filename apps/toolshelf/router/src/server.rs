@@ -1,6 +1,7 @@
 use crate::catalog::load_index;
+use crate::install::{docs_url, install_guide as build_install_guide};
+use crate::skill::read_skill as load_skill_text;
 use rmcp::{
-    ErrorData as McpError, RoleServer, ServerHandler,
     handler::server::{
         router::{prompt::PromptRouter, tool::ToolRouter},
         wrapper::Parameters,
@@ -8,16 +9,22 @@ use rmcp::{
     model::*,
     prompt, prompt_handler, prompt_router, schemars,
     service::RequestContext,
-    tool, tool_handler, tool_router,
+    tool, tool_handler, tool_router, ErrorData as McpError, RoleServer, ServerHandler,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use shelf_core::{fused_ranked, plan_stack, Tool};
+use shelf_core::{
+    asks_for_database, cost_filter_active, cost_match, fits_query, fused_ranked, mentions_query,
+    plan_stack, relevant_order_for_cost, route_order, Tool,
+};
 use std::sync::Arc;
 
-const INSTRUCTIONS: &str = "Tool Shelf is Tyler's private index of tools, skills, models, and MCP servers. \
-Call plan_stack FIRST whenever a person starts a new build or a job (a website, a desktop app, a red team, a scraper, a video, a trading bot, anything). \
-Call route_tool when they need one tool for one query. \
+const INSTRUCTIONS: &str = "Tool Shelf is Tyler's index of tools, skills, models, and MCP servers. \
+Call plan_stack FIRST whenever a person starts a new build or a job (a website, a desktop app, a game, a red team, a scraper, a video, a trading bot, anything). \
+Call route_tool before you write a helper script, pick a library, or build a tool from scratch: a tool on the shelf may already do it. \
+Call route_tool when they need one tool for one query. Describe the need in plain words, such as 'remove the background from a photo'. \
+Call read_skill to load a skill's SKILL.md before following it. \
+Call install_guide to learn how to install and run a picked tool. It does not install anything. \
 Do not invent tools that are not in the results. \
 A security plan is only for apps and targets the person owns or is allowed to test.";
 
@@ -31,6 +38,9 @@ pub struct RouteArgs {
     /// Extra limits, such as "local only" or "Windows".
     #[serde(default)]
     pub constraints: Option<String>,
+    /// Optional cost: free, freemium, paid, or unknown. Omit it to search the whole shelf.
+    #[serde(default)]
+    pub cost: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -41,6 +51,9 @@ pub struct SearchArgs {
     pub topic: Option<String>,
     #[serde(default)]
     pub top_k: Option<u32>,
+    /// Optional cost: free, freemium, paid, or unknown. Omit it to search the whole shelf.
+    #[serde(default)]
+    pub cost: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -54,6 +67,9 @@ pub struct PlanArgs {
     pub goal: String,
     #[serde(default)]
     pub constraints: Option<String>,
+    /// Optional cost: free, freemium, paid, or unknown. Omit it to plan from the whole shelf.
+    #[serde(default)]
+    pub cost: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -108,7 +124,11 @@ fn why_line(tool: &Tool) -> String {
 
 fn pick_json(tools: &[Tool], index: usize, score: f32, best: f32, alts: &[usize]) -> Value {
     let tool = &tools[index];
-    let confidence = if best <= 0.0 { 0.0 } else { (score / best).clamp(0.0, 1.0) };
+    let confidence = if best <= 0.0 {
+        0.0
+    } else {
+        (score / best).clamp(0.0, 1.0)
+    };
     json!({
         "name": tool.name,
         "why": why_line(tool),
@@ -121,13 +141,58 @@ fn pick_json(tools: &[Tool], index: usize, score: f32, best: f32, alts: &[usize]
         "local_path": Value::Null,
         "repo": tool.repo,
         "link": tool.link,
+        "cost": tool.cost,
+        "cost_note": tool.cost_note,
         "mcp": tool.kind == "mcp",
         "alternatives": alts.iter().filter_map(|i| tools.get(*i).map(|tool| tool.name.clone())).collect::<Vec<_>>(),
     })
 }
 
+fn scoped<'a>(tools: &'a [Tool], cost: Option<&str>) -> std::borrow::Cow<'a, [Tool]> {
+    let filter = cost.unwrap_or("").trim();
+    if !cost_filter_active(filter) {
+        return std::borrow::Cow::Borrowed(tools);
+    }
+    std::borrow::Cow::Owned(
+        tools
+            .iter()
+            .filter(|tool| cost_match(tool, filter))
+            .cloned()
+            .collect(),
+    )
+}
+
+fn unknown_cost(tools: &[Tool], query: &str, cost: Option<&str>) -> Vec<Value> {
+    let filter = cost.unwrap_or("").trim();
+    if !cost_filter_active(filter) || filter.eq_ignore_ascii_case("unknown") {
+        return Vec::new();
+    }
+    tools
+        .iter()
+        .filter(|tool| tool.cost.eq_ignore_ascii_case("unknown") && mentions_query(tool, query))
+        .take(8)
+        .map(|tool| {
+            json!({
+                "name": tool.name,
+                "summary": tool.summary,
+                "cost": tool.cost,
+                "cost_note": tool.cost_note,
+            })
+        })
+        .collect()
+}
+
+fn cost_pair(tools: &[Tool], name: &str) -> (String, String) {
+    match find(tools, name) {
+        Some(tool) => (tool.cost.clone(), tool.cost_note.clone()),
+        None => (String::new(), String::new()),
+    }
+}
+
 fn text_result(value: Value) -> Result<CallToolResult, McpError> {
-    Ok(CallToolResult::success(vec![ContentBlock::text(serde_json::to_string_pretty(&value).unwrap_or_else(|_| "{}".into()))]))
+    Ok(CallToolResult::success(vec![ContentBlock::text(
+        serde_json::to_string_pretty(&value).unwrap_or_else(|_| "{}".into()),
+    )]))
 }
 
 #[tool_router]
@@ -140,20 +205,42 @@ impl Shelf {
         }
     }
 
-    #[tool(description = "Start here for any new build or job: a website, a desktop app, a red team, a scraper, a video, a trading bot, a skill, or anything else. Breaks the goal into roles and returns a stack made only from tools already on the shelf. Call this before route_tool when the person is starting work, not asking for one tool.")]
-    fn plan_stack(&self, Parameters(args): Parameters<PlanArgs>) -> Result<CallToolResult, McpError> {
-        let plan = plan_stack(&self.tools, &args.goal, args.constraints.as_deref());
-        let roles: Vec<Value> = plan.roles.iter().map(|role| json!({
-            "role": role.role,
-            "pick": role.pick,
-            "why": role.why,
-            "how_to_use": role.how_to_use,
-            "on_pc": role.on_pc,
-            "local_path": Value::Null,
-            "backup": role.backup,
-            "confidence": (role.confidence * 100.0).round() / 100.0,
-            "gap": role.gap,
-        })).collect();
+    #[tool(
+        description = "Start here for any new build or job: a website, a desktop app, a red team, a scraper, a video, a trading bot, a skill, or anything else. Breaks the goal into roles and returns a stack made only from tools already on the shelf. Call this before route_tool when the person is starting work, not asking for one tool. Optional cost filters the shelf first. cost free means usable at no cost, including a free plan or free self-hosting. cost free_only is the strict free tag. A filtered role is a tool that still does that job, or a gap. Tools whose cost is unknown and that fit the goal are listed separately and are not dropped silently."
+    )]
+    fn plan_stack(
+        &self,
+        Parameters(args): Parameters<PlanArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let tools = scoped(&self.tools, args.cost.as_deref());
+        let plan = plan_stack(&tools, &args.goal, args.constraints.as_deref());
+        let roles: Vec<Value> = plan
+            .roles
+            .iter()
+            .map(|role| {
+                let (cost, cost_note) = cost_pair(&tools, &role.pick);
+                let (backup_cost, backup_cost_note) = role
+                    .backup
+                    .as_deref()
+                    .map(|name| cost_pair(&tools, name))
+                    .unwrap_or_default();
+                json!({
+                    "role": role.role,
+                    "pick": role.pick,
+                    "why": role.why,
+                    "how_to_use": role.how_to_use,
+                    "on_pc": role.on_pc,
+                    "local_path": Value::Null,
+                    "backup": role.backup,
+                    "confidence": (role.confidence * 100.0).round() / 100.0,
+                    "gap": role.gap,
+                    "cost": cost,
+                    "cost_note": cost_note,
+                    "backup_cost": backup_cost,
+                    "backup_cost_note": backup_cost_note,
+                })
+            })
+            .collect();
         text_result(json!({
             "goal": plan.goal,
             "scope_note": plan.scope_note,
@@ -161,46 +248,128 @@ impl Shelf {
             "roles": roles,
             "gaps": plan.gaps,
             "suggested_additions": plan.suggested_additions,
+            "unknown_cost": unknown_cost(&self.tools, &args.goal, args.cost.as_deref()),
         }))
     }
 
-    #[tool(description = "Pick the best single tool on the shelf for one query. Uses the same meaning search as the Tool Shelf app. Returns ranked picks with why, confidence, how to use it, whether it is on this PC, and alternatives. If the pick is an MCP server, the result includes how to connect it. Call plan_stack instead when the person is starting a whole project or job.")]
-    fn route_tool(&self, Parameters(args): Parameters<RouteArgs>) -> Result<CallToolResult, McpError> {
+    #[tool(
+        description = "Pick the best single tool on the shelf for one query. Uses the same meaning search as the Tool Shelf app. Returns ranked picks with why, confidence, how to use it, whether it is on this PC, and alternatives. If the pick is an MCP server, the result includes how to connect it. Call plan_stack instead when the person is starting a whole project or job. Optional cost filters the shelf first. cost free means usable at no cost, including freemium. cost free_only is the strict free tag. A filtered query with no relevant match returns no picks. Unknown-cost matches are listed separately."
+    )]
+    fn route_tool(
+        &self,
+        Parameters(args): Parameters<RouteArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        // Rank on the whole shelf, then apply the cost filter, so a filter
+        // can only remove tools and never makes a leftover look like a fit.
+        let tools: &[Tool] = &self.tools;
         let mut query = args.query.clone();
-        if let Some(extra) = args.constraints.as_deref().map(str::trim).filter(|text| !text.is_empty()) {
+        if let Some(extra) = args
+            .constraints
+            .as_deref()
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+        {
             query.push(' ');
             query.push_str(extra);
         }
-        let ranked = fused_ranked(&self.tools, &query);
+        let filter = args.cost.as_deref().unwrap_or("").trim();
+        let ranked = fused_ranked(tools, &query);
+        let order = relevant_order_for_cost(tools, &query, filter);
+        let unknown = unknown_cost(&self.tools, &query, args.cost.as_deref());
+        if order.is_empty() {
+            let note = if asks_for_database(&query) {
+                "No database on this shelf matches that cost. A link list or a security scanner is not a database."
+            } else if cost_filter_active(filter) {
+                "No tool with that cost matches this query."
+            } else {
+                "No tool on the shelf matches this query."
+            };
+            return text_result(json!({
+                "query": args.query,
+                "picks": [],
+                "note": note,
+                "unknown_cost": unknown,
+            }));
+        }
         let top_k = args.top_k.unwrap_or(5).clamp(1, 12) as usize;
-        let best = ranked.first().map(|row| row.score).unwrap_or(0.0);
-        let picks: Vec<Value> = ranked.iter().take(top_k).enumerate().map(|(place, row)| {
-            let alts: Vec<usize> = ranked.iter().skip(place + 1).take(2).map(|other| other.index).collect();
-            pick_json(&self.tools, row.index, row.score, best, &alts)
-        }).collect();
-        text_result(json!({ "query": args.query, "picks": picks }))
+        let best = ranked.first().map(|row| row.score).unwrap_or(1.0);
+        let picks: Vec<Value> = order
+            .iter()
+            .take(top_k)
+            .enumerate()
+            .map(|(place, index)| {
+                let score = ranked
+                    .iter()
+                    .find(|row| row.index == *index)
+                    .map(|row| row.score)
+                    .unwrap_or(0.0);
+                let alts: Vec<usize> = order.iter().skip(place + 1).take(2).copied().collect();
+                pick_json(
+                    tools,
+                    *index,
+                    score.max(best * 0.01),
+                    best.max(score),
+                    &alts,
+                )
+            })
+            .collect();
+        text_result(json!({
+            "query": args.query,
+            "picks": picks,
+            "unknown_cost": unknown,
+        }))
     }
 
-    #[tool(description = "Search the shelf by words and meaning. Optional topic id filters the list, for example 3d, money, safety, testing, or models.")]
-    fn search_tools(&self, Parameters(args): Parameters<SearchArgs>) -> Result<CallToolResult, McpError> {
-        let ranked = fused_ranked(&self.tools, &args.query);
+    #[tool(
+        description = "Search the shelf by words and meaning. Optional topic id filters the list, for example 3d, money, safety, testing, or models. Optional cost: free means usable at no cost, including a free plan or free self-hosting. free_only is the strict free tag. freemium, paid, and unknown match that tag. A filtered query with no relevant match returns no tools. Unknown-cost matches are listed separately."
+    )]
+    fn search_tools(
+        &self,
+        Parameters(args): Parameters<SearchArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let tools = scoped(&self.tools, args.cost.as_deref());
+        let order = route_order(&tools, &args.query);
         let top_k = args.top_k.unwrap_or(8).clamp(1, 20) as usize;
         let topic = args.topic.unwrap_or_default();
-        let names: Vec<Value> = ranked.iter().filter(|row| {
-            topic.is_empty() || self.tools[row.index].topics.iter().any(|item| item == &topic)
-        }).take(top_k).map(|row| json!({
-            "name": self.tools[row.index].name,
-            "summary": self.tools[row.index].summary,
-            "kind": self.tools[row.index].kind,
-            "category": self.tools[row.index].category,
-        })).collect();
-        text_result(json!({ "query": args.query, "tools": names }))
+        let filter = args.cost.as_deref().unwrap_or("").trim();
+        let names: Vec<Value> = order
+            .iter()
+            .filter(|index| {
+                topic.is_empty() || tools[**index].topics.iter().any(|item| item == &topic)
+            })
+            .filter(|index| !cost_filter_active(filter) || fits_query(&tools[**index], &args.query))
+            .take(top_k)
+            .map(|index| {
+                json!({
+                    "name": tools[*index].name,
+                    "summary": tools[*index].summary,
+                    "kind": tools[*index].kind,
+                    "category": tools[*index].category,
+                    "cost": tools[*index].cost,
+                    "cost_note": tools[*index].cost_note,
+                })
+            })
+            .collect();
+        let empty = names.is_empty();
+        let mut payload = json!({
+            "query": args.query,
+            "tools": names,
+            "unknown_cost": unknown_cost(&self.tools, &args.query, args.cost.as_deref()),
+        });
+        if empty && asks_for_database(&args.query) {
+            payload["note"] = json!("No database on this shelf matches that cost. A link list or a security scanner is not a database.");
+        } else if empty && cost_filter_active(filter) {
+            payload["note"] = json!("No tool with that cost matches this query.");
+        }
+        text_result(payload)
     }
 
     #[tool(description = "Read one shelf entry by its exact name.")]
     fn get_tool(&self, Parameters(args): Parameters<NameArgs>) -> Result<CallToolResult, McpError> {
         let Some(tool) = find(&self.tools, &args.name) else {
-            return text_result(json!({ "error": "That name is not on the shelf.", "name": args.name }));
+            return text_result(
+                json!({ "error": "That name is not on the shelf.", "name": args.name }),
+            );
         };
         text_result(json!({
             "name": tool.name,
@@ -214,10 +383,50 @@ impl Shelf {
             "local_path": Value::Null,
             "repo": tool.repo,
             "link": tool.link,
+            "cost": tool.cost,
+            "cost_note": tool.cost_note,
+            "cost_source": tool.cost_source,
             "use_cases": tool.use_cases,
             "pairs_with": tool.pairs_with,
+            "outcomes": tool.outcomes,
             "mcp": tool.kind == "mcp",
+            "docs_url": docs_url(tool),
+            "next": if tool.kind == "skill" {
+                "Call read_skill for this name to load SKILL.md."
+            } else {
+                "Call install_guide for this name for install steps and the docs link. It does not install or run the tool."
+            },
         }))
+    }
+
+    #[tool(
+        description = "Load a skill's real instructions. Returns the SKILL.md text and the file list from the skill's repo, or from TOOLSHELF_SKILLS_DIR when that folder is set. Cached. If the machine is offline and nothing is cached, returns a clear message and the repo link instead of failing the session."
+    )]
+    fn read_skill(
+        &self,
+        Parameters(args): Parameters<NameArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let Some(tool) = find(&self.tools, &args.name) else {
+            return text_result(
+                json!({ "ok": false, "error": "That name is not on the shelf.", "name": args.name }),
+            );
+        };
+        text_result(load_skill_text(tool))
+    }
+
+    #[tool(
+        description = "How to install and run one shelf tool: docs link, the how-to line, install commands found in that line or the README, and requirements noted on the entry. Does not install, download, or launch anything. Use this instead of call_tool when you need to learn the tool."
+    )]
+    fn install_guide(
+        &self,
+        Parameters(args): Parameters<NameArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let Some(tool) = find(&self.tools, &args.name) else {
+            return text_result(
+                json!({ "ok": false, "error": "That name is not on the shelf.", "name": args.name }),
+            );
+        };
+        text_result(build_install_guide(tool))
     }
 
     #[tool(description = "List the shelf categories and how many tools sit in each.")]
@@ -232,27 +441,53 @@ impl Shelf {
             }
         }
         counts.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-        text_result(json!({ "categories": counts.into_iter().map(|(name, count)| json!({"name": name, "count": count})).collect::<Vec<_>>() }))
+        text_result(
+            json!({ "categories": counts.into_iter().map(|(name, count)| json!({"name": name, "count": count})).collect::<Vec<_>>() }),
+        )
     }
 
-    #[tool(description = "Optional passthrough for an MCP server that is already on the shelf. Off unless TOOLSHELF_ROUTER_PROXY=1. Writes and deletes stay off unless TOOLSHELF_ROUTER_PROXY_WRITE=1. When it runs, it returns connection details. It does not launch a child process.")]
-    fn call_tool(&self, Parameters(args): Parameters<CallArgs>) -> Result<CallToolResult, McpError> {
+    #[tool(
+        description = "Optional passthrough for an MCP server that is already on the shelf. Off unless TOOLSHELF_ROUTER_PROXY=1. Writes and deletes stay off unless TOOLSHELF_ROUTER_PROXY_WRITE=1. When it runs, it returns connection details. It does not launch a child process."
+    )]
+    fn call_tool(
+        &self,
+        Parameters(args): Parameters<CallArgs>,
+    ) -> Result<CallToolResult, McpError> {
         if std::env::var("TOOLSHELF_ROUTER_PROXY").ok().as_deref() != Some("1") {
             return text_result(json!({
                 "ok": false,
-                "error": "call_tool is off. Set TOOLSHELF_ROUTER_PROXY=1 to allow a read-only handoff.",
+                "error": "call_tool is off, and it does not install or run tools. Call install_guide for the install steps and docs link. Call read_skill when the entry is a skill. Set TOOLSHELF_ROUTER_PROXY=1 only for a read-only handoff of an MCP entry's connection details.",
             }));
         }
         let Some(tool) = find(&self.tools, &args.name) else {
             return text_result(json!({ "ok": false, "error": "That name is not on the shelf." }));
         };
         if tool.kind != "mcp" {
-            return text_result(json!({ "ok": false, "error": "call_tool only hands off entries whose kind is mcp.", "how_to_use": how_to_use(tool) }));
+            return text_result(
+                json!({ "ok": false, "error": "call_tool only hands off entries whose kind is mcp.", "how_to_use": how_to_use(tool) }),
+            );
         }
         let risky = args.request.to_lowercase();
-        let writes = ["delete", "drop", "wipe", "destroy", "overwrite", "rm ", "format "].iter().any(|word| risky.contains(word));
-        if writes && std::env::var("TOOLSHELF_ROUTER_PROXY_WRITE").ok().as_deref() != Some("1") {
-            return text_result(json!({ "ok": false, "error": "That request looks like a write or a delete. The proxy leaves those off." }));
+        let writes = [
+            "delete",
+            "drop",
+            "wipe",
+            "destroy",
+            "overwrite",
+            "rm ",
+            "format ",
+        ]
+        .iter()
+        .any(|word| risky.contains(word));
+        if writes
+            && std::env::var("TOOLSHELF_ROUTER_PROXY_WRITE")
+                .ok()
+                .as_deref()
+                != Some("1")
+        {
+            return text_result(
+                json!({ "ok": false, "error": "That request looks like a write or a delete. The proxy leaves those off." }),
+            );
         }
         text_result(json!({
             "ok": true,
@@ -268,7 +503,10 @@ impl Shelf {
 #[prompt_router]
 impl Shelf {
     #[prompt(name = "pick-a-tool")]
-    async fn pick_a_tool(&self, _ctx: RequestContext<RoleServer>) -> Result<Vec<PromptMessage>, McpError> {
+    async fn pick_a_tool(
+        &self,
+        _ctx: RequestContext<RoleServer>,
+    ) -> Result<Vec<PromptMessage>, McpError> {
         Ok(vec![PromptMessage::new_text(
             Role::User,
             "The person is about to start work. If it is a whole build or a job, call plan_stack with their goal first. If it is one need, call route_tool. Use only tools the shelf returns. For a security job, test only systems they own or are allowed to test.",
@@ -312,16 +550,54 @@ impl ServerHandler for Shelf {
                 Some(json!({"uri": request.uri})),
             ));
         }
-        let brief: Vec<Value> = self.tools.iter().map(|tool| json!({
-            "name": tool.name,
-            "summary": tool.summary,
-            "kind": tool.kind,
-            "category": tool.category,
-        })).collect();
+        let brief: Vec<Value> = self
+            .tools
+            .iter()
+            .map(|tool| {
+                json!({
+                    "name": tool.name,
+                    "summary": tool.summary,
+                    "kind": tool.kind,
+                    "category": tool.category,
+                })
+            })
+            .collect();
         Ok(ReadResourceResult::new(vec![ResourceContents::text(
             serde_json::to_string(&brief).unwrap_or_else(|_| "[]".into()),
             "shelf://index",
         )])
         .into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use shelf_core::bundled_tools;
+
+    #[test]
+    fn cost_filter_drops_other_costs_and_an_empty_filter_keeps_the_shelf() {
+        let tools = bundled_tools();
+        let all = scoped(&tools, None);
+        assert_eq!(all.len(), tools.len());
+        let ignored = scoped(&tools, Some("nope"));
+        assert_eq!(ignored.len(), tools.len());
+        let free = scoped(&tools, Some("free"));
+        assert!(free.len() < tools.len());
+        assert!(free
+            .iter()
+            .all(|tool| tool.cost == "free" || tool.cost == "freemium"));
+        assert!(free.iter().any(|tool| tool.cost == "freemium"));
+        let strict = scoped(&tools, Some("free_only"));
+        assert!(strict.iter().all(|tool| tool.cost == "free"));
+        assert!(strict.len() < free.len());
+        let paid = scoped(&tools, Some("paid"));
+        assert!(paid.iter().all(|tool| tool.cost == "paid"));
+        assert!(paid.iter().any(|tool| tool.name == "Keepa MCP"));
+        assert!(!free.iter().any(|tool| tool.name == "Keepa MCP"));
+        let ranked = fused_ranked(&free, "Keepa");
+        assert!(ranked
+            .iter()
+            .all(|row| cost_match(&free[row.index], "free")));
     }
 }

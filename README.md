@@ -83,9 +83,24 @@ Double-click **Tool Shelf Router.cmd** on Windows. That turns the router on. You
 
 Inside Tool Shelf, **Router: off** starts that program when `ToolShelfRouter.exe` is in the same folder. **Copy MCP config** copies the snippet below.
 
-An agent should call `plan_stack` first for any new build or job, then `route_tool` for one tool. The router reads the same index that is built into the app. A `tools.jsonl` next to the exe, or `TOOLSHELF_JSONL`, replaces it. Otherwise it tries `main` on GitHub and falls back to the built-in list. The repo is private, so that fetch usually fails unless the file is beside the exe.
+An agent should call `plan_stack` first for any new build or job, then `route_tool` for one tool. `read_skill` returns a skill's SKILL.md. `install_guide` returns the docs link and install steps and does not install anything. The router reads the same index that is built into the app. A `tools.jsonl` next to the exe, or `TOOLSHELF_JSONL`, replaces it. Otherwise it fetches `main` on GitHub, then the last cached copy, then the built-in list. A newer or older list does not crash search.
 
-`call_tool` stays off. Set `TOOLSHELF_ROUTER_PROXY=1` for a read-only handoff of an MCP entry's connection details. Writes and deletes stay off unless `TOOLSHELF_ROUTER_PROXY_WRITE=1`.
+`call_tool` stays off. Set `TOOLSHELF_ROUTER_PROXY=1` for a read-only handoff of an MCP entry's connection details. Writes and deletes stay off unless `TOOLSHELF_ROUTER_PROXY_WRITE=1`. Learn how to run a tool with `install_guide` instead.
+
+Inside the app, the menu next to **Copy MCP config** is Claude Code (the default), Claude Desktop, Codex, or Cursor.
+
+**Add to Claude** sets up Claude for you, with no file to edit:
+
+- **Claude Code**: runs `claude mcp add-json --scope user tool-shelf ...`, so every project has it. Start a new Claude Code session to use it.
+- **Claude Desktop**: adds `tool-shelf` to `claude_desktop_config.json`, keeps every other server and setting, and saves the old file as `claude_desktop_config.json.bak-<time>` first. The Store version of Claude Desktop keeps that file in `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude`, not `%APPDATA%\Claude`; the button finds both. Quit and reopen Claude Desktop to use it.
+
+**Copy MCP config** still copies the snippet for any app: TOML for Codex, JSON for the others, with the full path. If only `ToolShelf.exe` is in the folder, the command is that exe and the args are `--router`.
+
+### Claude Code by hand
+
+```powershell
+claude mcp add-json --scope user tool-shelf '{"type":"stdio","command":"C:\\Path\\To\\ToolShelfRouter.exe"}'
+```
 
 ### Claude Desktop
 
@@ -99,17 +114,13 @@ An agent should call `plan_stack` first for any new build or job, then `route_to
 }
 ```
 
-### Claude Code
+### Codex
 
-```json
-{
-  "mcpServers": {
-    "tool-shelf": {
-      "type": "stdio",
-      "command": "C:\\Path\\To\\ToolShelfRouter.exe"
-    }
-  }
-}
+`~/.codex/config.toml`
+
+```toml
+[mcp_servers.tool-shelf]
+command = 'C:\Path\To\ToolShelfRouter.exe'
 ```
 
 ### Cursor

@@ -39,6 +39,14 @@
 
       <div class="toolbar">
         <p class="showing" id="showing" aria-live="polite">Loading the shelf…</p>
+        <div class="fold" id="cost-filter" role="group" aria-label="Cost">
+          <button type="button" class="button button--solid" data-cost="">All</button>
+          <button type="button" class="button" data-cost="free" title="Usable at no cost, including a free plan or free self-hosting">Free</button>
+          <button type="button" class="button" data-cost="free_only">Free only</button>
+          <button type="button" class="button" data-cost="freemium">Freemium</button>
+          <button type="button" class="button" data-cost="paid">Paid</button>
+          <button type="button" class="button" data-cost="unknown">Unknown</button>
+        </div>
         <div class="fold">
           <button type="button" class="button" id="open-all">Open all</button>
           <button type="button" class="button" id="fold-all">Fold all</button>
