@@ -21,12 +21,14 @@ assert.equal(status(hot, tools), "none");
 assert.equal(status({ repo: "" }, tools), "none", "a tool with no repo never matches an empty repo");
 
 // The button offers the one thing that fits where the repo stands.
-assert.match(rowHtml(hot, 0, 6347, "week", "none"), /data-act="add"[^>]*>Add to shelf</);
-assert.match(rowHtml(hot, 0, 6347, "week", "own"), /data-act="remove"[^>]*>Remove</);
-assert.match(rowHtml(hot, 0, 6347, "week", "shelf"), /data-act="open"[^>]*>Open on shelf</);
-assert.match(rowHtml(hot, 0, 6347, "week", "none"), /Not on the shelf/);
-assert.match(rowHtml(hot, 0, 6347, "week", "own"), /Added by you/);
-assert.match(rowHtml(hot, 0, 6347, "week", "shelf"), /On the shelf/);
+// The words sit in their own span (.lbl on the button, .tx on the tag) so the
+// Added moment can blur the words while the button and tag stay put.
+assert.match(rowHtml(hot, 0, 6347, "week", "none"), /data-act="add"[^>]*><span class="lbl">Add to shelf<\/span><\/button>/);
+assert.match(rowHtml(hot, 0, 6347, "week", "own"), /data-act="remove"[^>]*><span class="lbl">Remove<\/span><\/button>/);
+assert.match(rowHtml(hot, 0, 6347, "week", "shelf"), /data-act="open"[^>]*><span class="lbl">Open on shelf<\/span><\/button>/);
+assert.match(rowHtml(hot, 0, 6347, "week", "none"), /<span class="tag unv"><span class="tx">Not on the shelf<\/span><\/span>/);
+assert.match(rowHtml(hot, 0, 6347, "week", "own"), /<span class="tag unv"><span class="tx">Added by you<\/span><\/span>/);
+assert.match(rowHtml(hot, 0, 6347, "week", "shelf"), /<span class="tag pc"><span class="tx">On the shelf<\/span><\/span>/);
 
 // Stars gained show only on the lists that measure a gain.
 assert.match(rowHtml(hot, 0, 6347, "week", "none"), /\+6,347 this week/);

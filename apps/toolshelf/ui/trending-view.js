@@ -30,8 +30,9 @@
     const width = Math.max(2, Math.round((100 * measure) / Math.max(max, 1)));
     const gain = row.gained != null && SPAN[period] ? `<span class="tag gain">+${Number(row.gained).toLocaleString("en-US")} ${SPAN[period]}</span>` : "";
     const lang = row.lang ? `<span class="tag">${esc(row.lang)}</span>` : "";
-    const tag = where === "shelf" ? `<span class="tag pc">On the shelf</span>` : where === "own" ? `<span class="tag unv">Added by you</span>` : `<span class="tag unv">Not on the shelf</span>`;
-    const act = where === "shelf" ? `<button type="button" class="quiet" data-act="open">Open on shelf</button>` : where === "own" ? `<button type="button" class="quiet" data-act="remove">Remove</button>` : `<button type="button" data-act="add">Add to shelf</button>`;
+    // The words sit in their own span so the Added moment (app.js) can blur them in place.
+    const tag = where === "shelf" ? `<span class="tag pc"><span class="tx">On the shelf</span></span>` : where === "own" ? `<span class="tag unv"><span class="tx">Added by you</span></span>` : `<span class="tag unv"><span class="tx">Not on the shelf</span></span>`;
+    const act = where === "shelf" ? `<button type="button" class="quiet" data-act="open"><span class="lbl">Open on shelf</span></button>` : where === "own" ? `<button type="button" class="quiet" data-act="remove"><span class="lbl">Remove</span></button>` : `<button type="button" data-act="add"><span class="lbl">Add to shelf</span></button>`;
     return `<article class="row trow${index === 0 ? " top" : ""}" data-repo="${esc(row.repo)}"><span class="kt rank">${index + 1}</span><div class="rb"><h2><span class="own">${esc(owner)}</span>${esc(name)}</h2><p>${esc(row.about || "No description on GitHub.")}</p></div><div class="rt">${gain}<span class="tag stars">★ ${fmtStars(row.stars || 0)}</span>${lang}${tag}</div><div class="act">${act}</div><i class="bar" style="width:${width}%"></i></article>`;
   }
 
