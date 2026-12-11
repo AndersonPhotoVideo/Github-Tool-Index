@@ -1302,6 +1302,14 @@ fn hint_score(focus: &str, body: &str, hint: &Hint, goal: &str) -> i32 {
             if goal_has(goal, &["mysql"]) && !contains_phrase(focus, "mysql") {
                 return -1;
             }
+            // OpenViking stores agent memory, not an application's own rows.
+            if stores_app_data(goal)
+                && contains_phrase(focus, "context database")
+                && !contains_phrase(focus, "postgres")
+                && !contains_phrase(focus, "backend as a service")
+            {
+                return -1;
+            }
         }
         if hint.label == "Marketing video"
             && !goal.contains("launch")
@@ -1761,9 +1769,17 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
         } else {
             (pick_focus as f32 / 2.0).clamp(0.0, 1.0)
         };
+        let role_label = if hint.label == "Database"
+            && contains_phrase(&focus[top.index], "context database")
+            && !contains_phrase(&focus[top.index], "postgres")
+        {
+            "Agent context database"
+        } else {
+            hint.label
+        };
         push_role(
             &mut roles,
-            hint.label,
+            role_label,
             &tools[top.index],
             backup.map(|hit| tools[hit.index].name.clone()),
             role_confidence,
@@ -1924,7 +1940,69 @@ pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
         order.retain(|index| is_app_database(&tools[*index], query));
         return order;
     }
+    if asks_for_local_model(query) {
+        order.retain(|index| runs_local_model(&tools[*index]));
+        return order;
+    }
     keep_relevant(tools, query, order, &plan_picks)
+}
+
+fn stores_app_data(goal: &str) -> bool {
+    goal_has(
+        goal,
+        &["app data", "to my app", "my app", "application data"],
+    ) || (goal.contains("store") && goal.contains("data") && goal.contains("database"))
+}
+
+pub fn asks_for_local_model(query: &str) -> bool {
+    let goal = normalize_goal(query);
+    goal_has(
+        &goal,
+        &["local llm", "local model", "local ai", "run a local"],
+    )
+}
+
+/// A tool that downloads or serves a language model on the user's machine.
+/// A coding agent or a search app that can call Ollama is not that tool.
+fn runs_local_model(tool: &Tool) -> bool {
+    let name = tool.name.to_lowercase();
+    if name == "open interpreter" {
+        return true;
+    }
+    let focus = focus_blob(tool);
+    if [
+        "pair programming",
+        "answering engine",
+        "meeting note",
+        "voice cloning",
+        "3d architecture",
+        "diffusion model",
+        "coding-agent",
+        "coding agent",
+        "mining card",
+        "gpu unlock",
+    ]
+    .iter()
+    .any(|phrase| contains_phrase(&focus, phrase))
+    {
+        return false;
+    }
+    [
+        "run llm locally",
+        "llm inference",
+        "inference engine",
+        "model runner",
+        "llama.cpp",
+        "running open models",
+        "running llms",
+        "local model webui",
+        "ollama frontend",
+        "local ai studio",
+        "local llm desktop",
+        "lm studio",
+    ]
+    .iter()
+    .any(|phrase| contains_phrase(&focus, phrase))
 }
 
 pub fn asks_for_database(query: &str) -> bool {
@@ -1967,6 +2045,10 @@ fn is_app_database(tool: &Tool, query: &str) -> bool {
     ]
     .iter()
     .any(|phrase| contains_phrase(&focus, phrase))
+        && !(stores_app_data(&goal)
+            && contains_phrase(&focus, "context database")
+            && !contains_phrase(&focus, "postgres")
+            && !contains_phrase(&focus, "backend as a service"))
 }
 
 /// Plan picks stay. Everything else has to share a real query word.
@@ -3238,29 +3320,33 @@ mod tests {
             .filter(|tool| crate::cost_match(tool, "free_only"))
             .cloned()
             .collect();
-        for query in ["add a database to my app", "database"] {
+        for query in ["add a database to my app", "store app data in a database"] {
             let plan = plan_stack(&strict, query, None);
             let names = names_of(&plan);
             eprintln!("PLAN free_only {query}: {names:?} gaps={:?}", plan.gaps);
             assert!(
-                names.iter().any(|name| name == "OpenViking"),
+                !names.iter().any(|name| name == "OpenViking"),
                 "{query}: {names:?}"
             );
             assert!(
-                names.iter().all(|name| name != "sqlmap"
-                    && !name.contains("awesome")
-                    && name != "build-your-own-x"),
-                "{query}: {names:?}"
+                plan.gaps.iter().any(|gap| gap == "Database"),
+                "{query}: {plan:?}"
             );
-            let order = relevant_order(&strict, query);
-            let found: Vec<_> = order
-                .iter()
-                .take(5)
-                .map(|i| strict[*i].name.as_str())
-                .collect();
-            eprintln!("ROUTE free_only {query}: {found:?}");
-            assert!(found.contains(&"OpenViking"), "{found:?}");
         }
+        let bare = plan_stack(&strict, "database", None);
+        eprintln!(
+            "PLAN free_only database: {:?} roles={:?}",
+            names_of(&bare),
+            bare.roles
+                .iter()
+                .map(|role| role.role.as_str())
+                .collect::<Vec<_>>()
+        );
+        assert!(names_of(&bare).iter().any(|name| name == "OpenViking"));
+        assert!(bare
+            .roles
+            .iter()
+            .any(|role| role.role == "Agent context database"));
         for query in ["postgres database", "sqlite"] {
             let plan = plan_stack(&strict, query, None);
             eprintln!(
@@ -3286,6 +3372,28 @@ mod tests {
             local_names.first().map(String::as_str) == Some("Ollama"),
             "{local_names:?}"
         );
+        let local_llm = relevant_order(&tools, "run a local llm");
+        let local_names: Vec<_> = local_llm
+            .iter()
+            .take(8)
+            .map(|index| tools[*index].name.as_str())
+            .collect();
+        eprintln!("SEARCH local llm: {local_names:?}");
+        assert!(
+            !local_names.iter().any(|name| {
+                [
+                    "Pascal Editor",
+                    "Aider",
+                    "Vane",
+                    "ComfyUI",
+                    "VoiceStudio",
+                    "meetily",
+                ]
+                .contains(name)
+            }),
+            "{local_names:?}"
+        );
+        assert!(local_names.contains(&"Ollama") || local_names.contains(&"LM Studio"));
         for (label, goal) in [
             ("game", "3D racing game for Windows"),
             ("payments", "add payments to a website"),
