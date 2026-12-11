@@ -174,5 +174,245 @@
     "pigment": "#223448",
     "icon": "search",
     "cluster": "other"
+  },
+  {
+    "id": "ai video",
+    "label": "AI video",
+    "hint": "Video made or edited by AI",
+    "pigment": "#1F3D5C",
+    "icon": "film",
+    "cluster": "make"
+  },
+  {
+    "id": "apps",
+    "label": "Apps",
+    "hint": "Finished apps you can open",
+    "pigment": "#2C2822",
+    "icon": "grid",
+    "cluster": "other"
+  },
+  {
+    "id": "audio",
+    "label": "Audio",
+    "hint": "Sound, music, and dubbing",
+    "pigment": "#3D4A2A",
+    "icon": "wave",
+    "cluster": "make"
+  },
+  {
+    "id": "cloth",
+    "label": "Cloth",
+    "hint": "Cloth simulation and deformation",
+    "pigment": "#7A3E12",
+    "icon": "cube",
+    "cluster": "make"
+  },
+  {
+    "id": "dubbing",
+    "label": "Dubbing",
+    "hint": "Voiceovers in other languages",
+    "pigment": "#3D4A2A",
+    "icon": "wave",
+    "cluster": "make"
+  },
+  {
+    "id": "effects",
+    "label": "Effects",
+    "hint": "Particles and visual effects",
+    "pigment": "#4E3B24",
+    "icon": "sun",
+    "cluster": "make"
+  },
+  {
+    "id": "email",
+    "label": "Email",
+    "hint": "Mail, inboxes, and outreach",
+    "pigment": "#3A322B",
+    "icon": "case",
+    "cluster": "other"
+  },
+  {
+    "id": "game",
+    "label": "Games",
+    "hint": "Game engines and game tools",
+    "pigment": "#243028",
+    "icon": "grid",
+    "cluster": "make"
+  },
+  {
+    "id": "glasses",
+    "label": "Glasses",
+    "hint": "Smart glasses and wearables",
+    "pigment": "#2C414B",
+    "icon": "camera",
+    "cluster": "other"
+  },
+  {
+    "id": "godot",
+    "label": "Godot",
+    "hint": "Tools for the Godot engine",
+    "pigment": "#1B4336",
+    "icon": "cube",
+    "cluster": "make"
+  },
+  {
+    "id": "navmesh",
+    "label": "Navmesh",
+    "hint": "Navigation meshes and pathfinding",
+    "pigment": "#1C2C48",
+    "icon": "nodes",
+    "cluster": "make"
+  },
+  {
+    "id": "outreach",
+    "label": "Outreach",
+    "hint": "Finding and contacting buyers",
+    "pigment": "#5C2A36",
+    "icon": "bubble",
+    "cluster": "other"
+  },
+  {
+    "id": "particles",
+    "label": "Particles",
+    "hint": "Particle systems and simulations",
+    "pigment": "#6E2F4A",
+    "icon": "sun",
+    "cluster": "make"
+  },
+  {
+    "id": "physics",
+    "label": "Physics",
+    "hint": "Physics engines and simulation",
+    "pigment": "#5A2420",
+    "icon": "cube",
+    "cluster": "make"
+  },
+  {
+    "id": "sales",
+    "label": "Sales",
+    "hint": "Selling, leads, and closing",
+    "pigment": "#5C4616",
+    "icon": "coin",
+    "cluster": "other"
+  },
+  {
+    "id": "terrain",
+    "label": "Terrain",
+    "hint": "Landscapes, heightmaps, and worlds",
+    "pigment": "#163E36",
+    "icon": "globe",
+    "cluster": "make"
+  },
+  {
+    "id": "vibe coding",
+    "label": "Vibe coding",
+    "hint": "Apps built by describing them",
+    "pigment": "#243028",
+    "icon": "code",
+    "cluster": "ai"
+  },
+  {
+    "id": "vision",
+    "label": "Vision",
+    "hint": "Seeing and understanding the world",
+    "pigment": "#223448",
+    "icon": "camera",
+    "cluster": "other"
+  },
+  {
+    "id": "voxel",
+    "label": "Voxel",
+    "hint": "Voxel worlds and blocky 3D",
+    "pigment": "#4C2E36",
+    "icon": "cube",
+    "cluster": "make"
+  },
+  {
+    "id": "websites",
+    "label": "Websites",
+    "hint": "Building and shipping websites",
+    "pigment": "#163828",
+    "icon": "globe",
+    "cluster": "make"
+  },
+  {
+    "id": "textures",
+    "label": "Textures",
+    "hint": "Procedural textures and surface materials",
+    "pigment": "#4E3B24",
+    "icon": "sun",
+    "cluster": "make"
+  },
+  {
+    "id": "mesh",
+    "label": "Mesh",
+    "hint": "Meshes, geometry, and optimization",
+    "pigment": "#7A3E12",
+    "icon": "cube",
+    "cluster": "make"
+  },
+  {
+    "id": "optimization",
+    "label": "Optimization",
+    "hint": "Making things smaller and faster",
+    "pigment": "#243028",
+    "icon": "chip",
+    "cluster": "make"
+  },
+  {
+    "id": "procedural",
+    "label": "Procedural",
+    "hint": "Generated worlds, textures, and noise",
+    "pigment": "#163E36",
+    "icon": "globe",
+    "cluster": "make"
+  },
+  {
+    "id": "noise",
+    "label": "Noise",
+    "hint": "Noise functions and fields",
+    "pigment": "#1C2C48",
+    "icon": "wave",
+    "cluster": "make"
+  },
+  {
+    "id": "engine",
+    "label": "Engines",
+    "hint": "Game engines and custom engine frameworks",
+    "pigment": "#243028",
+    "icon": "code",
+    "cluster": "make"
+  },
+  {
+    "id": "framework",
+    "label": "Frameworks",
+    "hint": "Frameworks to build on",
+    "pigment": "#2C414B",
+    "icon": "stack",
+    "cluster": "make"
+  },
+  {
+    "id": "dictation",
+    "label": "Dictation",
+    "hint": "Speaking into any text field",
+    "pigment": "#3D4A2A",
+    "icon": "wave",
+    "cluster": "make"
+  },
+  {
+    "id": "tts",
+    "label": "Text-to-Speech",
+    "hint": "Voices that read text aloud",
+    "pigment": "#3D4A2A",
+    "icon": "wave",
+    "cluster": "make"
+  },
+  {
+    "id": "cad",
+    "label": "CAD",
+    "hint": "CAD solids, parts, and geometry",
+    "pigment": "#7A3E12",
+    "icon": "cube",
+    "cluster": "make"
   }
 ]

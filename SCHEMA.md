@@ -73,7 +73,7 @@ python3 tests/check_index.py
 The test hashes the original fields. If a description, name, or keyword
 changes, the hash check fails on purpose until the expected hash is updated
 from a review of that edit. Adding or removing an entry fails the count check
-(263) until the count and the hash are both updated together.
+(311) until the count and the hash are both updated together.
 
 ## Example
 

@@ -18,8 +18,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_COUNT = 263
-EXPECTED_SHA = "b79d45cb168f871603f9d29c7404a6d8a0272a1e640923135b6fc4f3141d9bd3"
+EXPECTED_COUNT = 311
+EXPECTED_SHA = "4057284f719b126ad38367508b40a942301aa634978dbd3d107f41f225bcdca2"
 ORIGINAL_KEYS = (
     "name",
     "repo",
@@ -39,12 +39,35 @@ THREE_D = {
     "Blender",
     "ComfyUI",
     "Depth Anything V2",
+    "Effekseer",
+    "EngineWire",
+    "FastNoise2",
+    "Gaea",
+    "Godot",
+    "Houdini",
     "Instant Meshes",
+    "Jolt Physics",
+    "Material Maker",
+    "MediaPipe",
+    "NeDO",
     "Pascal Editor",
     "Raea (Render Anything Engine)",
+    "Recast Navigation",
+    "Sculta",
     "TRELLIS.2",
+    "Terrain3D",
+    "TerrainForge",
+    "TerrainForge Toolset",
+    "The Forge",
     "Unreal MCP",
+    "Unreal MCP (runreal)",
+    "Voxel Tools",
+    "World Creator",
+    "World Machine",
     "lemo-opuscar",
+    "meshoptimizer",
+    "ozz-animation",
+    "three.js",
 }
 
 # Motion tools. FFmpeg and ComfyUI stay in Video, not here.
@@ -60,6 +83,7 @@ ANIMATION = {
     "Raea (Render Anything Engine)",
     "Remotion",
     "lemo-opuscar",
+    "ozz-animation",
 }
 
 # Moving pictures. Whisper is Voice. n8n is not video.
@@ -80,6 +104,7 @@ VIDEO = {
     "PersonaLive",
     "Raea (Render Anything Engine)",
     "Remotion",
+    "Viewmax",
     "brag",
     "claude-video",
     "lemo-opuscar",
@@ -87,9 +112,13 @@ VIDEO = {
 }
 
 VOICE = {
+    "Chatterbox",
+    "ElevenLabs",
+    "Handy",
     "HeyGem (Duix-Avatar)",
     "Open LLM VTuber",
     "PersonaLive",
+    "VoiceStudio",
     "Whisper",
     "meetily",
 }
@@ -108,15 +137,20 @@ CODING = {
     "Cline",
     "Codex",
     "Cursor",
-    "Rust Anything",
     "Gemini CLI",
+    "MCP Python SDK",
+    "MCP TypeScript SDK",
     "Mini-SWE-Agent",
     "Open Interpreter",
     "OpenClaude",
     "OpenHands",
     "Orca",
     "Pi",
+    "Rust Anything",
+    "Tauri",
+    "WXT",
     "claude-squad",
+    "discord.js",
     "gastown",
     "herdr",
     "opencode",
@@ -126,12 +160,17 @@ CONNECTORS = {
     "Apify MCP",
     "Codebase Memory MCP",
     "Composio",
-    "Rust Anything",
+    "EngineWire",
     "Figma MCP",
     "Keepa MCP",
+    "MCP Python SDK",
+    "MCP TypeScript SDK",
     "Playwright MCP",
+    "Rust Anything",
+    "TerrainForge Toolset",
     "TradingView MCP",
     "Unreal MCP",
+    "Unreal MCP (runreal)",
 }
 
 BOXES = {

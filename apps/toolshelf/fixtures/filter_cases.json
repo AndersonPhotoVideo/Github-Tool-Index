@@ -265,7 +265,55 @@
       "Basalt",
       "Qwen4-35B-A3B UD-IQ4_XS",
       "Qwen4-35B-A3B Uncensored Heretic v2",
-      "Qwen4-35B-A3B Strata Balanced"
+      "Qwen4-35B-A3B Strata Balanced",
+      "pstack",
+      "skill-creator",
+      "Looped-Qwen4-35B-A3B",
+      "MedGemma 2",
+      "VisionClaude",
+      "NeDO",
+      "Jolt Physics",
+      "Terrain3D",
+      "Effekseer",
+      "Voxel Tools",
+      "Recast Navigation",
+      "VoiceStudio",
+      "Harvey (Sellbird)",
+      "Lovable",
+      "Viewmax",
+      "three.js",
+      "Godot",
+      "Tauri",
+      "ImageMagick",
+      "MCP TypeScript SDK",
+      "MCP Python SDK",
+      "Inkscape",
+      "rembg",
+      "Real-ESRGAN",
+      "WXT",
+      "listmonk",
+      "Stripe",
+      "discord.js",
+      "restic",
+      "OpenCV",
+      "Material Maker",
+      "ozz-animation",
+      "meshoptimizer",
+      "FastNoise2",
+      "The Forge",
+      "Handy",
+      "Chatterbox",
+      "Sculta",
+      "ElevenLabs",
+      "MediaPipe",
+      "TerrainForge Toolset",
+      "Gaea",
+      "World Machine",
+      "World Creator",
+      "Houdini",
+      "TerrainForge",
+      "EngineWire",
+      "Unreal MCP (runreal)"
     ]
   },
   {
@@ -283,7 +331,30 @@
       "Blender",
       "ComfyUI",
       "Pascal Editor",
-      "Unreal MCP"
+      "Unreal MCP",
+      "NeDO",
+      "Jolt Physics",
+      "Terrain3D",
+      "Effekseer",
+      "Voxel Tools",
+      "Recast Navigation",
+      "three.js",
+      "Godot",
+      "Material Maker",
+      "ozz-animation",
+      "meshoptimizer",
+      "FastNoise2",
+      "The Forge",
+      "Sculta",
+      "MediaPipe",
+      "TerrainForge Toolset",
+      "Gaea",
+      "World Machine",
+      "World Creator",
+      "Houdini",
+      "TerrainForge",
+      "EngineWire",
+      "Unreal MCP (runreal)"
     ]
   },
   {
@@ -292,7 +363,9 @@
     ],
     "q": "blender",
     "names": [
-      "Blender"
+      "Blender",
+      "NeDO",
+      "Sculta"
     ]
   },
   {
@@ -303,7 +376,8 @@
     "names": [
       "Codex",
       "herdr",
-      "Rust Anything"
+      "Rust Anything",
+      "Tauri"
     ]
   },
   {
@@ -322,7 +396,8 @@
       "Raea (Render Anything Engine)",
       "Remotion",
       "Blender",
-      "GSAP"
+      "GSAP",
+      "ozz-animation"
     ]
   },
   {
