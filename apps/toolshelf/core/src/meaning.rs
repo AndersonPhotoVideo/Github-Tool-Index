@@ -281,9 +281,9 @@ fn query_text(query: &str) -> String {
 /// Short words that name a whole job or format. Without these, "CRM",
 /// "RAG", or "OCR" never counts, because tiny words are dropped.
 const SHORT_TERMS: &[&str] = &[
-    "2d", "3d", "api", "bot", "cad", "cli", "crm", "css", "gif", "gpu", "ios", "llm", "mcp",
-    "mov", "mp3", "mp4", "ocr", "pdf", "png", "rag", "sdk", "seo", "sql", "ssh", "svg", "tts",
-    "vfx", "vpn",
+    "2d", "3d", "api", "bot", "cad", "cli", "crm", "css", "gif", "gpu", "ios", "llm", "mcp", "mov",
+    "mp3", "mp4", "ocr", "pdf", "png", "rag", "sdk", "seo", "sql", "ssh", "svg", "tts", "vfx",
+    "vpn",
 ];
 
 /// The words that decide whether a tool fits. Filler and tiny words are out.
@@ -302,46 +302,79 @@ pub fn content_terms(query: &str) -> Vec<String> {
     terms
 }
 
-/// The root of a word, so "automate", "automates", and "automation" meet.
-/// Only longer words are cut, and the root keeps at least five letters, so
-/// short words such as "bot" or "scan" stay as they are.
-fn stem(word: &str) -> &str {
+/// The root of a word, so "schedule", "scheduling", and "conversion" meet
+/// "convert". A trailing "e" comes off after the suffix, so "schedule" and
+/// "scheduling" share "schedul". The root keeps at least four letters.
+fn stem(word: &str) -> String {
     const ENDINGS: &[&str] = &[
-        "ations", "ation", "ating", "ated", "ates", "ate", "ings", "ing", "ers", "er", "ed",
-        "es", "s",
+        "ations", "ation", "ating", "ated", "ates", "ate", "ings", "ing", "ers", "er", "ed", "es",
+        "s",
     ];
+    let lower = word.to_lowercase();
+    let mut root = lower.as_str();
     for ending in ENDINGS {
-        if let Some(root) = word.strip_suffix(ending) {
-            if root.len() >= 5 {
-                return root;
+        if let Some(stripped) = root.strip_suffix(ending) {
+            if stripped.len() >= 4 {
+                root = stripped;
+                break;
             }
         }
     }
-    word
+    if root.len() >= 5 && root.ends_with('e') {
+        root = &root[..root.len() - 1];
+    }
+    root.to_string()
+}
+
+/// "convert" and "conversion" share a family. "faces" and the name "Face" do not.
+fn related(word: &str, token: &str) -> bool {
+    let word_root = stem(word);
+    let token_root = stem(token);
+    if word_root == token_root
+        && (word_root.len() >= 5
+            || (word_root.len() >= 4
+                && word.len() > word_root.len()
+                && token.len() > token_root.len()))
+    {
+        return true;
+    }
+    // "convert" / "conversion" do not share a suffix stem.
+    let word_l = word.to_lowercase();
+    let token_l = token.to_lowercase();
+    (word_l.starts_with("convert") && token_l.starts_with("convers"))
+        || (token_l.starts_with("convert") && word_l.starts_with("convers"))
 }
 
 /// True when some word of `text` has the same root as `word`.
 pub(crate) fn shares_root(text: &str, word: &str) -> bool {
-    let root = stem(word);
-    root.len() >= 5
-        && text
-            .split(|c: char| !c.is_alphanumeric())
-            .any(|token| stem(&token.to_lowercase()) == root)
+    text.split(|c: char| !c.is_alphanumeric())
+        .any(|token| related(word, token))
 }
 
-fn word_hit(text: &str, word: &str) -> bool {
-    let word_root = stem(word);
-    text.split(|c: char| !c.is_alphanumeric()).any(|token| {
-        let token = token.to_lowercase();
-        token == word
-            || token
+/// Exact token, including a simple plural, outranks a shared root.
+fn word_match(text: &str, word: &str) -> u8 {
+    let mut best = 0u8;
+    for token in text.split(|c: char| !c.is_alphanumeric()) {
+        let token_l = token.to_lowercase();
+        let exact = token_l == word
+            || token_l
                 .strip_prefix(word)
                 .is_some_and(|rest| matches!(rest, "s" | "es"))
             || word
-                .strip_prefix(token.as_str())
-                .is_some_and(|rest| matches!(rest, "s" | "es") && token.len() >= 5)
-            || (word_root.len() >= 5 && stem(&token) == word_root)
-    })
+                .strip_prefix(token_l.as_str())
+                .is_some_and(|rest| matches!(rest, "s" | "es") && token_l.len() >= 5);
+        if exact {
+            return 2;
+        }
+        if related(word, &token_l) {
+            best = 1;
+        }
+    }
+    best
+}
+
+fn word_hit(text: &str, word: &str) -> bool {
+    word_match(text, word) > 0
 }
 
 /// True when every real word of the query appears on the tool as its own word.
@@ -434,19 +467,35 @@ fn keyword_score(tool: &Tool, query: &str) -> i32 {
     } else if weak.contains(&query) {
         score += 40;
     }
-    let mut hits = 0;
-    let mut terms = 0;
+    // Exact words decide the order. A shared root ("schedule"/"scheduling",
+    // "convert"/"conversion") still counts, at a lower weight, so a style
+    // model that happens to say "posts" does not outrank the scheduler.
+    // Short format words (mp4, 3d, pdf) add a little so route_tool can see
+    // them, without the full word weight that reordered search.
+    let mut exact_hits = 0;
+    let mut exact_terms = 0;
     for word in content_terms(&query) {
-        terms += 1;
-        if word_hit(&strong, &word) {
-            score += 55;
-            hits += 1;
-        } else if word_hit(&weak, &word) {
-            score += 10;
-            hits += 1;
+        let short = word.len() < 4;
+        let strong_hit = word_match(&strong, &word);
+        let weak_hit = word_match(&weak, &word);
+        let hit = strong_hit.max(weak_hit);
+        if !short {
+            exact_terms += 1;
+        }
+        if strong_hit == 2 {
+            score += if short { 18 } else { 55 };
+        } else if strong_hit == 1 {
+            score += if short { 4 } else { 14 };
+        } else if weak_hit == 2 {
+            score += if short { 4 } else { 10 };
+        } else if weak_hit == 1 {
+            score += 3;
+        }
+        if !short && hit == 2 {
+            exact_hits += 1;
         }
     }
-    if terms > 0 && hits == terms {
+    if exact_terms > 0 && exact_hits == exact_terms {
         score += 80;
     }
     score

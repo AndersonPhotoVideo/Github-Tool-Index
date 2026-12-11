@@ -69,6 +69,8 @@ const GENERIC: &[&str] = &[
     "organize",
     "turn",
     "into",
+    "track",
+    "tracking",
 ];
 
 /// Short tokens that are real technologies, not noise.
@@ -1153,6 +1155,34 @@ fn hint_triggered(hint: &Hint, goal: &str) -> bool {
         && !goal_has(goal, hint.unless)
 }
 
+/// A tool the planner already ruled out for this job. "animate a character"
+/// is Blender, not a VTuber, even when the VTuber text says "animated character".
+fn hint_rejects(tool: &Tool, query: &str) -> bool {
+    let goal = normalize_goal(query);
+    let focus = focus_blob(tool);
+    HINTS.iter().any(|hint| {
+        hint_triggered(hint, &goal)
+            && hint
+                .reject
+                .iter()
+                .any(|phrase| contains_phrase(&focus, phrase))
+    })
+}
+
+/// The tool's own text matches what the active hint says the job needs,
+/// such as "rigging" for "animate a character".
+fn hint_accepts(tool: &Tool, query: &str) -> bool {
+    let goal = normalize_goal(query);
+    let focus = focus_blob(tool);
+    HINTS.iter().any(|hint| {
+        hint_triggered(hint, &goal)
+            && hint
+                .accept
+                .iter()
+                .any(|phrase| contains_phrase(&focus, phrase))
+    })
+}
+
 /// Words that name the kind of job, not the subject of it. "instagram" is a
 /// subject. "website" and "video" are not.
 const NOT_SUBJECT: &[&str] = &[
@@ -1931,10 +1961,35 @@ const AGREE: usize = 5;
 const PLAN_AGREE: usize = 8;
 /// Words that make a query a security job.
 const SECURITY_WORDS: &[&str] = &[
-    "red team", "pentest", "pen test", "security", "audit", "vuln", "vulnerability",
-    "vulnerabilities", "exploit", "hack", "hacking", "leak", "leaked", "secret", "secrets",
-    "password", "passwords", "credential", "credentials", "port", "ports", "intercept",
-    "traffic", "reverse engineer", "binary", "phishing", "malware", "osint", "wifi",
+    "red team",
+    "pentest",
+    "pen test",
+    "security",
+    "audit",
+    "vuln",
+    "vulnerability",
+    "vulnerabilities",
+    "exploit",
+    "hack",
+    "hacking",
+    "leak",
+    "leaked",
+    "secret",
+    "secrets",
+    "password",
+    "passwords",
+    "credential",
+    "credentials",
+    "port",
+    "ports",
+    "intercept",
+    "traffic",
+    "reverse engineer",
+    "binary",
+    "phishing",
+    "malware",
+    "osint",
+    "wifi",
 ];
 
 /// Order for a one-tool search. The meaning search's first choice stays
@@ -1960,13 +2015,30 @@ pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
         // fits: a word like "video" or "agent" can fire a role whose pick
         // does a different job.
         let whole_job = plan.roles.len() >= 2;
+        let lead_gone = order.first().is_some_and(|index| {
+            tools[*index]
+                .note
+                .as_deref()
+                .unwrap_or("")
+                .to_lowercase()
+                .contains("deleted")
+        });
+        let lead_blocked = order
+            .first()
+            .is_some_and(|index| hint_rejects(&tools[*index], query));
         let mut front: Vec<(i32, usize)> = Vec::new();
         for role in &plan.roles {
             if let Some(index) = tools.iter().position(|tool| tool.name == role.pick) {
                 if front.iter().any(|(_, seen)| *seen == index) {
                     continue;
                 }
-                if !whole_job && !order.iter().take(PLAN_AGREE).any(|seen| *seen == index) {
+                // A deleted repo or a tool the planner rejected is not a
+                // result, so the plan pick can lead even from further down.
+                if !whole_job
+                    && !lead_gone
+                    && !hint_accepts(&tools[index], query)
+                    && !order.iter().take(PLAN_AGREE).any(|seen| *seen == index)
+                {
                     continue;
                 }
                 front.push((query_fit(&focus_blob(&tools[index]), query), index));
@@ -1988,9 +2060,36 @@ pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
                 }
             })
             .unwrap_or(0);
-        let beats_lead = front.first().is_some_and(|(fit, _)| *fit > lead_fit);
+        // A plan pick leads when it matches more of the query than the search
+        // leader, or the same amount when it is the tool the hint asked for
+        // and the leader is not. "put 3d on a website" stays three.js, which
+        // matches "3d" and "website" better than the website plan's Figma.
+        let plan_fit = front.first().map(|(fit, _)| *fit).unwrap_or(-1);
+        let plan_index = front.first().map(|(_, index)| *index);
+        let lead_accepts = order
+            .first()
+            .is_some_and(|index| hint_accepts(&tools[*index], query));
+        let plan_accepts = plan_index.is_some_and(|index| hint_accepts(&tools[index], query));
+        let plan_converts = plan_index.is_some_and(|index| {
+            let focus = focus_blob(&tools[index]);
+            contains_phrase(&focus, "video conversion") || contains_phrase(&focus, "transcoding")
+        });
+        let query_converts = goal_has(&normalize_goal(query), &["convert", "mp4", "mov"]);
+        // A rejected search leader only steps aside when the plan pick matches
+        // the query at least as well. Otherwise a video hint's "face swap"
+        // rejection would replace FaceFusion with Blender.
+        let lead_rejected =
+            lead_gone || (lead_blocked && !lead_accepts && (plan_fit >= lead_fit || plan_accepts));
+        let beats_lead = lead_rejected
+            || plan_fit > lead_fit
+            || (plan_fit == lead_fit && plan_accepts && !lead_accepts)
+            || (plan_converts && query_converts);
         plan_picks = front.into_iter().map(|(_, index)| index).collect();
-        let lead = if beats_lead { None } else { order.first().copied() };
+        let lead = if beats_lead {
+            None
+        } else {
+            order.first().copied()
+        };
         order.retain(|index| !plan_picks.contains(index) && Some(*index) != lead);
         let mut merged: Vec<usize> = lead.into_iter().collect();
         merged.extend(plan_picks.iter().filter(|index| Some(**index) != lead));
@@ -3553,5 +3652,53 @@ mod tests {
                 .map(|tool| tool.name.as_str())
                 .collect::<Vec<_>>()
         );
+    }
+
+    #[test]
+    fn search_and_route_lead_with_the_tool_that_does_the_job() {
+        let tools = bundled_tools();
+        let search = [
+            ("schedule social media posts", &["Postiz"][..]),
+            ("make a desktop app", &["Tauri"][..]),
+            ("track website analytics", &["Plausible"][..]),
+            ("convert a video to mp4", &["FFmpeg"][..]),
+            ("animate a character", &["Blender"][..]),
+            ("make a game", &["Godot"][..]),
+            ("scrape instagram", &["instagrapi"][..]),
+            ("make a presentation", &["ppt-master", "Presenton"][..]),
+            (
+                "build an MCP server",
+                &["MCP TypeScript SDK", "MCP Python SDK"][..],
+            ),
+        ];
+        for (query, wants) in search {
+            let order = route_order(&tools, query);
+            let name = order
+                .first()
+                .map(|index| tools[*index].name.as_str())
+                .unwrap_or("");
+            assert!(
+                wants.contains(&name),
+                "search {query}: {name}, want {wants:?}"
+            );
+        }
+        let routes = [
+            ("clone someone's voice", &["VoiceStudio"][..]),
+            ("store passwords safely", &["Bitwarden"][..]),
+            ("compress images", &["ImageMagick"][..]),
+            ("put 3d on a website", &["three.js"][..]),
+        ];
+        for (query, wants) in routes {
+            let order = relevant_order(&tools, query);
+            let name = order
+                .first()
+                .map(|index| tools[*index].name.as_str())
+                .unwrap_or("");
+            assert!(!order.is_empty(), "route {query} was empty");
+            assert!(
+                wants.contains(&name),
+                "route {query}: {name}, want {wants:?}"
+            );
+        }
     }
 }
