@@ -35,7 +35,8 @@ const ROUTE: &[(&str, &[&str])] = &[
     ("build an mcp server in typescript", &["MCP TypeScript SDK"]),
     ("build an mcp server in python", &["MCP Python SDK"]),
     ("connect claude to figma designs", &["Figma MCP"]),
-    ("control unreal engine from an ai agent", &["Unreal MCP"]),
+    // Both are Unreal MCP servers; EngineWire is the larger, active one.
+    ("control unreal engine from an ai agent", &["Unreal MCP", "EngineWire"]),
     ("automate tasks between apps without code", &["n8n", "Zapier"]),
     ("postgres database with auth for my app", &["Supabase"]),
     ("take card payments on my website", &["Stripe"]),
