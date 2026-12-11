@@ -165,7 +165,6 @@ body.light .gt .ltr { color: #fff; background: #d23a0a; }
 .gc { color: var(--dim); font-size: 13px; }
 .grp.folded .gt { color: var(--mut); }
 .grp.folded .gn { font-weight: 500; }
-.grp.folded .items { display: none; }
 .items { display: flex; flex-direction: column; background: var(--panel); border-radius: 14px; overflow: hidden; }
 .row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto minmax(120px, 232px); align-items: center; gap: 16px; padding: 11px 18px 11px 14px; }
 .row + .row { box-shadow: 0 -1px 0 var(--line); }
@@ -277,9 +276,6 @@ body.light .popover h2, body.light .detail h2 { font-family: "Instrument Serif",
 .popover .pop-body { max-height: 160px; overflow: auto; color: var(--mut); }
 .popover h3, .detail h3 { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amb); margin: 12px 0 6px; }
 .popover a, .detail a { color: var(--amb); font-weight: 650; text-decoration: none; }
-.popover.is-in { animation: pop-in 0.14s ease; }
-@keyframes pop-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .popover.is-in { animation: none; } }
 .detail {
   position: absolute;
   inset: 38px 0 0 0;
@@ -343,3 +339,73 @@ body.light .popover h2, body.light .detail h2 { font-family: "Instrument Serif",
 .tnote { color: var(--dim); font-size: 12.5px; margin: 14px 4px 0; }
 body.light .tag.gain { color: #8a5a00; }
 body.light .act button { color: #8a5a00; }
+
+/* Motion: the ten effects the owner picked from the preview
+   (scratchpad mockups/D-motion/demo.html). Values are the preview's own.
+   Anything that moves or resizes sits under no-preference; reduced motion
+   keeps only quick opacity and colour changes. Keyboard-started actions
+   are kept instant by app.js (.kbd, .no-anim). */
+:root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); }
+
+/* E3 fold: height + opacity through a one-row grid; folded rows stay in the page but inert. */
+.fold { display: grid; grid-template-rows: 1fr; }
+.fold > .items { min-height: 0; }
+.grp.folded .fold { grid-template-rows: 0fr; opacity: 0; }
+.grp.folded .gt .ic { transform: rotate(-90deg); }
+
+/* E4 sidebar marker: one element that moves between shelves. */
+#shelves { position: relative; }
+#shelves .mk { position: absolute; left: 0; right: 0; top: 0; height: 36px; border-radius: 8px; background: var(--panel2); box-shadow: inset 3px 0 0 var(--amb); pointer-events: none; opacity: 0; }
+#shelves .mk.show { opacity: 1; }
+#shelves li { position: relative; z-index: 1; }
+#shelves li.here, #shelves li.here:hover { background: transparent; box-shadow: none; }
+#shelves .sl { transition: background-color 150ms ease, color 150ms ease; }
+
+/* E5 search ring: fades in on a click, shows at once on Ctrl K or Tab (.kbd). */
+.search { transition: box-shadow 160ms ease; }
+.search:focus-within { box-shadow: inset 0 0 0 1px rgba(255, 176, 32, 0.6), 0 0 0 4px rgba(255, 176, 32, 0.13); }
+body.light .search:focus-within { box-shadow: 0 1px 2px rgba(14,17,22,.06), 0 8px 24px -12px rgba(14,17,22,.18), inset 0 0 0 1px rgba(210, 58, 10, 0.6), 0 0 0 4px rgba(210, 58, 10, 0.13); }
+.search.kbd { transition: none; }
+
+/* E7 Add to shelf: the words blur while they swap; the button fills gold for "Added". */
+.act button { transition: background-color 200ms ease, color 200ms ease, box-shadow 200ms ease; }
+.act button .lbl, .tag .tx { display: inline-block; }
+.act button.done, .act button.done:hover { background: var(--amb); color: #1a1200; box-shadow: none; }
+.act button.done[disabled] { opacity: 1; }
+body.light .act button.done, body.light .act button.done:hover { color: #fff; }
+
+/* R2 soft blur at the bottom edge of the list; gone at the end of the list. No movement. */
+.main { position: relative; }
+.gblur { position: absolute; left: 34px; right: 34px; bottom: 0; height: 76px; pointer-events: none; z-index: 3; transition: opacity 200ms ease; }
+.gblur.gone { opacity: 0; }
+.gblur i { position: absolute; inset: 0; }
+.gblur i:nth-child(1) { backdrop-filter: blur(0.5px); -webkit-mask: linear-gradient(transparent 0%, #000 25%, #000 50%, transparent 75%); mask: linear-gradient(transparent 0%, #000 25%, #000 50%, transparent 75%); }
+.gblur i:nth-child(2) { backdrop-filter: blur(1.5px); -webkit-mask: linear-gradient(transparent 25%, #000 50%, #000 75%, transparent 100%); mask: linear-gradient(transparent 25%, #000 50%, #000 75%, transparent 100%); }
+.gblur i:nth-child(3) { backdrop-filter: blur(3px); -webkit-mask: linear-gradient(transparent 50%, #000 75%, #000 100%); mask: linear-gradient(transparent 50%, #000 75%, #000 100%); }
+.gblur i:nth-child(4) { backdrop-filter: blur(6px); -webkit-mask: linear-gradient(transparent 75%, #000 100%); mask: linear-gradient(transparent 75%, #000 100%); }
+.gblur i:nth-child(5) { background: linear-gradient(color-mix(in srgb, var(--bg) 0%, transparent) 30%, color-mix(in srgb, var(--bg) 85%, transparent)); }
+
+/* R6 example jobs in the empty search box, once per launch. */
+.inwrap { position: relative; flex: 1; min-width: 0; display: flex; }
+.search .ph { position: absolute; left: 0; right: 0; top: 50%; margin-top: -0.65em; line-height: 1.3em; font-size: 15.5px; color: var(--dim); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: none; }
+.search .ph.show { display: block; }
+.search .ph b { color: var(--mut); font-weight: 500; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* E1 press: scale 0.97 while pressed (wide rows 0.985), 160 ms back. */
+  .chip, .seg button, .mode, .clear, .side li, .gt { transition: transform 160ms var(--ease-out); }
+  .act button { transition: transform 160ms var(--ease-out), background-color 200ms ease, color 200ms ease, box-shadow 200ms ease; }
+  :is(.chip, .seg button, .mode, .clear, .act button):active { transform: scale(0.97); }
+  :is(.side li, .gt:not([disabled])):active { transform: scale(0.985); }
+  /* E3: open 220 ms, shut 180 ms (opacity 200 / 120 ms). */
+  .fold { transition: grid-template-rows 220ms var(--ease-out), opacity 200ms ease; }
+  .grp.folded .fold { transition-duration: 180ms, 120ms; }
+  .gt .ic { transition: transform 200ms var(--ease-out); }
+  /* E4: slides 200 ms ease-in-out (.ready is taken off to snap while scrolling). */
+  #shelves .mk.ready { transition: transform 200ms var(--ease-in-out), opacity 150ms ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grp .fold, .grp.folded .fold { transition: opacity 150ms ease; }
+  #shelves .mk.ready { transition: opacity 150ms ease; }
+}
+.no-anim .fold, .no-anim .gt .ic { transition: none !important; }

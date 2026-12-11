@@ -47,7 +47,7 @@
             </div>
             <label class="search">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.6-4.6"/></svg>
-              <input id="q" placeholder="Search or describe what you want to make" autocomplete="off" />
+              <span class="inwrap"><input id="q" placeholder="Search or describe what you want to make" autocomplete="off" /><span class="ph" aria-hidden="true"></span></span>
               <kbd>Ctrl K</kbd>
             </label>
           </header>
@@ -64,6 +64,7 @@
             </div>
           </div>
           <div class="list" id="list"></div>
+          <div class="gblur" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         </main>
       </div>
     </div>
@@ -72,6 +73,7 @@
     <script src="shelf-nav.js"></script>
     <script src="trending-view.js"></script>
     <script src="best-pick.js"></script>
+    <script src="motion.js"></script>
     <script src="app.js"></script>
   </body>
 </html>
