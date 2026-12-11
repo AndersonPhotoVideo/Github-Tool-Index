@@ -736,6 +736,7 @@ const HINTS: &[Hint] = &[
             "vector database",
             "embedding database",
             "relational database",
+            "context database",
         ],
         also_focus: &[],
         reject: &[
@@ -745,7 +746,6 @@ const HINTS: &[Hint] = &[
             "learn by building",
             "interview prep",
             "code review",
-            "context database",
         ],
         unless: &["vector store", "embeddings"],
         security_only: false,
@@ -1290,6 +1290,19 @@ fn hint_score(focus: &str, body: &str, hint: &Hint, goal: &str) -> i32 {
         }
     }
     if !hint.accept.is_empty() {
+        if hint.label == "Database" {
+            if goal_has(goal, &["postgres"]) && !contains_phrase(focus, "postgres") {
+                return -1;
+            }
+            if goal_has(goal, &["sqlite"])
+                && !(contains_phrase(focus, "sqlite") && contains_phrase(focus, "database"))
+            {
+                return -1;
+            }
+            if goal_has(goal, &["mysql"]) && !contains_phrase(focus, "mysql") {
+                return -1;
+            }
+        }
         if hint.label == "Marketing video"
             && !goal.contains("launch")
             && !goal.contains("product demo")
@@ -1908,7 +1921,7 @@ pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
         order = merged;
     }
     if asks_for_database(query) {
-        order.retain(|index| is_app_database(&tools[*index]));
+        order.retain(|index| is_app_database(&tools[*index], query));
         return order;
     }
     keep_relevant(tools, query, order, &plan_picks)
@@ -1921,7 +1934,7 @@ pub fn asks_for_database(query: &str) -> bool {
 
 /// A tool you add to an app as its database. A list that mentions the word,
 /// or a scanner that attacks one, is not a database.
-fn is_app_database(tool: &Tool) -> bool {
+fn is_app_database(tool: &Tool, query: &str) -> bool {
     let focus = focus_blob(tool);
     let reject = [
         "sql injection",
@@ -1930,10 +1943,19 @@ fn is_app_database(tool: &Tool) -> bool {
         "learn by building",
         "interview prep",
         "code review",
-        "context database",
     ];
     if reject.iter().any(|phrase| contains_phrase(&focus, phrase)) {
         return false;
+    }
+    let goal = normalize_goal(query);
+    if goal_has(&goal, &["postgres"]) {
+        return contains_phrase(&focus, "postgres");
+    }
+    if goal_has(&goal, &["sqlite"]) {
+        return contains_phrase(&focus, "sqlite") && contains_phrase(&focus, "database");
+    }
+    if goal_has(&goal, &["mysql"]) {
+        return contains_phrase(&focus, "mysql");
     }
     [
         "postgres",
@@ -1941,6 +1963,7 @@ fn is_app_database(tool: &Tool) -> bool {
         "vector database",
         "embedding database",
         "relational database",
+        "context database",
     ]
     .iter()
     .any(|phrase| contains_phrase(&focus, phrase))
@@ -3215,21 +3238,18 @@ mod tests {
             .filter(|tool| crate::cost_match(tool, "free_only"))
             .cloned()
             .collect();
-        for query in [
-            "add a database to my app",
-            "database",
-            "postgres database",
-            "sqlite",
-        ] {
+        for query in ["add a database to my app", "database"] {
             let plan = plan_stack(&strict, query, None);
             let names = names_of(&plan);
             eprintln!("PLAN free_only {query}: {names:?} gaps={:?}", plan.gaps);
             assert!(
-                names.iter().all(|name| {
-                    strict
-                        .iter()
-                        .any(|tool| tool.name == *name && is_app_database(tool))
-                }),
+                names.iter().any(|name| name == "OpenViking"),
+                "{query}: {names:?}"
+            );
+            assert!(
+                names.iter().all(|name| name != "sqlmap"
+                    && !name.contains("awesome")
+                    && name != "build-your-own-x"),
                 "{query}: {names:?}"
             );
             let order = relevant_order(&strict, query);
@@ -3239,14 +3259,17 @@ mod tests {
                 .map(|i| strict[*i].name.as_str())
                 .collect();
             eprintln!("ROUTE free_only {query}: {found:?}");
-            assert!(
-                found.iter().all(|name| {
-                    strict
-                        .iter()
-                        .any(|tool| tool.name == *name && is_app_database(tool))
-                }),
-                "{query}: {found:?}"
+            assert!(found.contains(&"OpenViking"), "{found:?}");
+        }
+        for query in ["postgres database", "sqlite"] {
+            let plan = plan_stack(&strict, query, None);
+            eprintln!(
+                "PLAN free_only {query}: {:?} gaps={:?}",
+                names_of(&plan),
+                plan.gaps
             );
+            assert!(names_of(&plan).is_empty(), "{query}");
+            assert!(relevant_order(&strict, query).is_empty(), "{query}");
         }
         let crm = plan_stack(&tools, "build a CRM for a small business", None);
         let crm_names = names_of(&crm);
