@@ -238,3 +238,101 @@ async fn a_different_list_size_answers_on_both_transports() {
     drop(client);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+fn payload(raw: &str) -> Value {
+    let outer: Value = serde_json::from_str(raw).unwrap_or_default();
+    let text = outer["content"][0]["text"].as_str().unwrap_or("{}");
+    serde_json::from_str(text).unwrap_or_default()
+}
+
+async fn http_session(port: u16) -> rmcp::service::RunningService<rmcp::RoleClient, ()> {
+    ().serve(StreamableHttpClientTransport::from_uri(format!(
+        "http://127.0.0.1:{port}/mcp"
+    )))
+    .await
+    .expect("http client")
+}
+
+/// The shared list loads once per process, but each new session reads the
+/// person's own shelf and On your PC marks as they are now.
+#[tokio::test]
+async fn a_new_http_session_sees_the_own_shelf_as_it_is_now() {
+    let root = std::env::temp_dir().join(format!("toolshelf-own-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let cache = root.join("cache");
+    std::fs::create_dir_all(&cache).unwrap();
+    let list = root.join("list.jsonl");
+    write_jsonl(&list, &["Alpha", "Beta"]);
+    let bin = env!("CARGO_BIN_EXE_ToolShelfRouter");
+    let port = 8806u16;
+    let mut http = tokio::process::Command::new(bin);
+    http.args(["--http", "--port", &port.to_string()])
+        .env("TOOLSHELF_JSONL", &list)
+        .env("TOOLSHELF_CACHE", &cache)
+        .env("TOOLSHELF_SKILLS_DIR", root.join("skills"))
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let mut child = http.spawn().expect("start http router");
+    let mut ready = false;
+    for _ in 0..40 {
+        if tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .is_ok()
+        {
+            ready = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    }
+    assert!(ready, "router did not open the port");
+
+    let first = http_session(port).await;
+    let own = payload(&call(&first, "get_tool", json!({"name": "own-probe"})).await);
+    assert!(own["error"].is_string(), "not on the shelf yet: {own}");
+    let alpha = payload(&call(&first, "get_tool", json!({"name": "Alpha"})).await);
+    assert_eq!(alpha["on_pc"], json!(false), "{alpha}");
+    drop(first);
+
+    // The person adds a repo to their own shelf and marks Alpha as on their PC.
+    let row: shelf_core::TrendRow =
+        serde_json::from_value(json!({"repo": "example/own-probe", "about": "Own probe helps with the job"}))
+            .unwrap();
+    let line = shelf_core::own_entry(&row, "Dec 10, 2026", &[]);
+    std::fs::write(cache.join("my-tools.jsonl"), shelf_core::add_own("", &line)).unwrap();
+    std::fs::write(cache.join("on-this-pc.txt"), "Alpha\n").unwrap();
+
+    let second = http_session(port).await;
+    let own = payload(&call(&second, "get_tool", json!({"name": "own-probe"})).await);
+    assert!(own["error"].is_null(), "the new session sees the own tool: {own}");
+    assert_eq!(own["name"], json!("own-probe"), "{own}");
+    assert_eq!(own["checked"], json!(false), "{own}");
+    let alpha = payload(&call(&second, "get_tool", json!({"name": "Alpha"})).await);
+    assert_eq!(alpha["on_pc"], json!(true), "{alpha}");
+    drop(second);
+
+    // The person removes it again and clears the mark.
+    std::fs::write(
+        cache.join("my-tools.jsonl"),
+        shelf_core::remove_own(&shelf_core::add_own("", &line), "example/own-probe"),
+    )
+    .unwrap();
+    std::fs::remove_file(cache.join("on-this-pc.txt")).unwrap();
+
+    let third = http_session(port).await;
+    let own = payload(&call(&third, "get_tool", json!({"name": "own-probe"})).await);
+    assert!(own["error"].is_string(), "gone again: {own}");
+    let alpha = payload(&call(&third, "get_tool", json!({"name": "Alpha"})).await);
+    assert_eq!(alpha["on_pc"], json!(false), "{alpha}");
+    drop(third);
+
+    let _ = child.kill().await;
+    let stderr = child
+        .wait_with_output()
+        .await
+        .map(|out| String::from_utf8_lossy(&out.stderr).to_string())
+        .unwrap_or_default();
+    // Three sessions, one load of the shared list.
+    assert_eq!(stderr.matches("router index from").count(), 1, "{stderr}");
+    let _ = std::fs::remove_dir_all(&root);
+}

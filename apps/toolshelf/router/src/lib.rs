@@ -56,19 +56,21 @@ async fn serve_stdio() -> Result<()> {
     Ok(())
 }
 
-/// Every HTTP session answers from the one list this process loaded, so a
-/// new session does not read or fetch the list again. A restart loads it anew.
+/// Every HTTP session answers from the shared list this process loaded once,
+/// so a new session does not fetch it again; a newer list needs a restart.
+/// The person's own shelf and On your PC marks are read again for each
+/// session, so a change made in the app reaches the next session.
 fn session_factory(
-    tools: Arc<Vec<Tool>>,
+    base: Arc<Vec<Tool>>,
 ) -> impl Fn() -> std::io::Result<Shelf> + Send + Sync + 'static {
-    move || Ok(Shelf::with_tools(tools.clone()))
+    move || Ok(Shelf::with_tools(catalog::with_own_layers(&base)))
 }
 
 async fn serve_http(port: u16) -> Result<()> {
     let address = format!("127.0.0.1:{port}");
     let token = tokio_util::sync::CancellationToken::new();
     let service = StreamableHttpService::new(
-        session_factory(catalog::load_index()),
+        session_factory(catalog::load_base()),
         LocalSessionManager::default().into(),
         StreamableHttpServerConfig::default().with_cancellation_token(token.child_token()),
     );
@@ -84,17 +86,3 @@ async fn serve_http(port: u16) -> Result<()> {
     Ok(())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_http_session_shares_the_one_loaded_list() {
-        let tools = Arc::new(shelf_core::bundled_tools());
-        let factory = session_factory(tools.clone());
-        let first = factory().expect("first session");
-        let second = factory().expect("second session");
-        assert!(Arc::ptr_eq(&first.tools, &tools));
-        assert!(Arc::ptr_eq(&second.tools, &tools));
-    }
-}

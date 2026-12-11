@@ -81,7 +81,7 @@ pub struct CallArgs {
 
 #[derive(Clone)]
 pub struct Shelf {
-    pub(crate) tools: Arc<Vec<Tool>>,
+    tools: Arc<Vec<Tool>>,
     tool_router: ToolRouter<Shelf>,
     prompt_router: PromptRouter<Shelf>,
 }
