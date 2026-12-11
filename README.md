@@ -57,7 +57,7 @@ Checked on jobs the router was never tuned on (Dec 10, 2026):
 |---|---|
 | Right tool is the first pick | **65 of 72** jobs |
 | Right tool is in the top three | 71 of 72 jobs |
-| Stack plan names a tool that fits | **12 of 12** jobs |
+| Stack plan names a tool that fits | **13 of 13** jobs |
 
 Run it yourself: `cargo test -p shelf-core --test held_out_jobs --manifest-path apps/toolshelf/Cargo.toml -- --nocapture`. It prints every miss.
 

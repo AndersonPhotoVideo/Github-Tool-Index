@@ -330,6 +330,8 @@ def main() -> None:
     for name in ("README.md", "AGENTS.md"):
         if "github-tools-inventory.md" in (ROOT / name).read_text(encoding="utf-8"):
             failures.append(f"{name} points readers at github-tools-inventory.md, a personal working file")
+    if (ROOT / "github-tools-inventory.md").exists():
+        failures.append("github-tools-inventory.md is back in the repo; it is the maker's personal working file")
     license_file = ROOT / "LICENSE"
     if not license_file.exists() or "Apache License" not in license_file.read_text(encoding="utf-8"):
         failures.append("LICENSE is missing or is not Apache 2.0")

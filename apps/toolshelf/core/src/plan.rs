@@ -1715,7 +1715,45 @@ fn refine_hits(focus: &[String], hint: &Hint, goal: &str, hits: &mut Vec<ScoredH
 /// Break any goal into roles. Specific parts of the job (a website's backend,
 /// a game's physics) are filled first, from tools whose own text says they do
 /// that part. A category search is used only when no part of the job matched.
+/// The part of a goal that says what the thing must do. "A website that
+/// removes the background from photos" gives "removes the background from
+/// photos".
+fn job_clause(goal: &str) -> Option<String> {
+    let goal = normalize_goal(goal);
+    for marker in [" that ", " which "] {
+        if let Some(at) = goal.find(marker) {
+            let clause = goal[at + marker.len()..].trim();
+            if clause.split_whitespace().count() >= 2 {
+                return Some(clause.to_string());
+            }
+        }
+    }
+    None
+}
+
+/// Plan a job. A wrapper such as a website or an app is planned from its own
+/// parts (design, hosting, backend). The job it exists to do needs a tool of
+/// its own, so that clause is planned too and its pick goes first.
 pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> StackPlan {
+    let mut plan = plan_whole(tools, goal, constraints);
+    if let Some(clause) = job_clause(goal) {
+        let job = plan_whole(tools, &clause, constraints);
+        if let Some(role) = job.roles.into_iter().next() {
+            let known = plan.roles.iter().any(|have| {
+                have.pick == role.pick
+                    || have.role == role.role
+                    || have.backup.as_deref() == Some(role.pick.as_str())
+            });
+            if !known && plan.roles.len() < 6 {
+                plan.build_order.insert(0, role.role.clone());
+                plan.roles.insert(0, role);
+            }
+        }
+    }
+    plan
+}
+
+fn plan_whole(tools: &[Tool], goal: &str, constraints: Option<&str>) -> StackPlan {
     let mut query = goal.trim().to_string();
     if let Some(extra) = constraints.map(str::trim).filter(|text| !text.is_empty()) {
         query.push(' ');
@@ -2331,6 +2369,28 @@ pub fn relevant_order(tools: &[Tool], query: &str) -> Vec<usize> {
 mod tests {
     use super::*;
     use crate::bundled_tools;
+
+    fn picks(goal: &str) -> Vec<String> {
+        plan_stack(&bundled_tools(), goal, None)
+            .roles
+            .into_iter()
+            .map(|role| role.pick)
+            .collect()
+    }
+
+    #[test]
+    fn a_website_that_does_a_job_also_gets_the_tool_for_that_job() {
+        let got = picks("build a website that removes the background from product photos");
+        assert!(got.iter().any(|pick| pick == "rembg"), "{got:?}");
+        assert!(got.iter().any(|pick| pick == "Supabase"), "{got:?}");
+        assert!(got.len() >= 3, "the website roles stay: {got:?}");
+    }
+
+    #[test]
+    fn a_clause_the_plan_already_covers_adds_no_second_pick() {
+        let got = picks("build a web scraper that saves to a database");
+        assert_eq!(got, ["Crawl4AI", "Supabase"]);
+    }
 
     fn assert_real(plan: &StackPlan) {
         let tools = bundled_tools();
