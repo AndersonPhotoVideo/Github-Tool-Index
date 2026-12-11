@@ -400,11 +400,28 @@ mod tests {
             }),
             "a free-only plan picked a tool that is not free: {plan:?}"
         );
+        let lead = plan.roles.iter().find(|role| !role.gap);
         assert!(
-            plan.roles
-                .iter()
-                .any(|role| role.pick == "Open Generative AI"),
-            "generate AI images should still lead with Open Generative AI: {plan:?}"
+            lead.is_some_and(|role| {
+                role.pick != "Open Generative AI" && role.pick != "Open Higgsfield AI"
+            }),
+            "a free-only image plan should not lead with the MuAPI studio: {plan:?}"
+        );
+        let subconscious = tools
+            .iter()
+            .find(|tool| tool.name == "claude-subconscious")
+            .expect("claude-subconscious");
+        assert_ne!(
+            subconscious.cost, "free",
+            "claude-subconscious is freemium: Letta sells Pro"
+        );
+        assert_eq!(subconscious.cost, "freemium");
+        assert!(
+            subconscious
+                .cost_source
+                .contains("https://docs.letta.com/pricing"),
+            "{}",
+            subconscious.cost_source
         );
     }
 }
