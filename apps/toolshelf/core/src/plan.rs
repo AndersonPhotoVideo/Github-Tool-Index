@@ -2321,7 +2321,12 @@ pub fn relevant_order_for_cost(tools: &[Tool], query: &str, cost: &str) -> Vec<u
 }
 
 pub fn relevant_order(tools: &[Tool], query: &str) -> Vec<usize> {
-    let order = route_order(tools, query);
+    // A pick is something to use. A deleted repo stays findable by search
+    // and by name, with its note, but it is never a pick or an alternative.
+    let order: Vec<usize> = route_order(tools, query)
+        .into_iter()
+        .filter(|index| usable(&tools[*index]))
+        .collect();
     let top: Vec<usize> = fused_ranked(tools, query)
         .iter()
         .take(AGREE)
@@ -3776,5 +3781,28 @@ mod tests {
                 "route {query}: {name}, want {wants:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_deleted_repo_is_not_a_route_pick() {
+        let tools = bundled_tools();
+        let order = relevant_order(&tools, "collect suggestions from the public with a form");
+        let names: Vec<&str> = order.iter().map(|index| tools[*index].name.as_str()).collect();
+        assert!(!names.contains(&"instagram-scraper"), "{names:?}");
+    }
+
+    #[test]
+    fn a_deleted_repo_is_not_a_pick_when_the_plan_has_roles() {
+        let goal = "scrape instagram";
+        let tools = bundled_tools();
+        let plan = plan_stack(&tools, goal, None);
+        assert!(!plan.roles.is_empty(), "the plan has roles");
+        for role in &plan.roles {
+            assert_ne!(role.pick, "instagram-scraper", "{plan:?}");
+            assert_ne!(role.backup.as_deref(), Some("instagram-scraper"), "{plan:?}");
+        }
+        let order = relevant_order(&tools, goal);
+        let names: Vec<&str> = order.iter().map(|index| tools[*index].name.as_str()).collect();
+        assert!(!names.contains(&"instagram-scraper"), "{names:?}");
     }
 }
