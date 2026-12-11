@@ -269,6 +269,17 @@ def main() -> None:
         if name in video:
             failures.append(f"{name} should not be in the Video box")
 
+    # Every entry has a category, and each shelf letter has one spelling of it.
+    titles: dict[str, set[str]] = {}
+    for entry in entries:
+        if not entry.get("category"):
+            failures.append(f"{entry['name']} has no category")
+        if entry.get("shelf"):
+            titles.setdefault(entry["shelf"], set()).add(entry.get("category") or "")
+    for letter, spellings in sorted(titles.items()):
+        if len(spellings) > 1:
+            failures.append(f"shelf {letter} has more than one category spelling: {sorted(spellings)}")
+
     homes = [entry["topics"][0] for entry in entries]
     if len(homes) != len(entries):
         failures.append("a home topic is missing")
