@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_COUNT = 311
-EXPECTED_SHA = "4057284f719b126ad38367508b40a942301aa634978dbd3d107f41f225bcdca2"
+EXPECTED_SHA = "debb3309c7dc54101f65f74af48d81955d3fc0eb1807272e9484a2fedf560988"
 ORIGINAL_KEYS = (
     "name",
     "repo",
@@ -74,6 +74,7 @@ THREE_D = {
 ANIMATION = {
     "Blender",
     "Clawd Actor",
+    "Effekseer",
     "Emil Kowalski Skills (emil-design-eng)",
     "GSAP",
     "HeyGem (Duix-Avatar)",
