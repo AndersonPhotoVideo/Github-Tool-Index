@@ -309,6 +309,7 @@ mod tests {
             pairs_with: Vec::new(),
             content_status: String::new(),
             on_pc: false,
+            unchecked: false,
             link: String::new(),
             outcomes: Vec::new(),
             cost: String::new(),

@@ -841,6 +841,7 @@ mod tests {
             pairs_with: Vec::new(),
             content_status: String::new(),
             on_pc: false,
+            unchecked: false,
             link: String::new(),
             outcomes: vec!["list growth".into()],
             cost: String::new(),

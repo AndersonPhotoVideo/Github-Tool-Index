@@ -104,6 +104,9 @@ fn how_to_use(tool: &Tool) -> String {
     if tool.on_pc {
         parts.push("On this PC. The index does not store a folder path.".into());
     }
+    if tool.unchecked {
+        parts.push(shelf_core::plan::UNCHECKED_NOTE.into());
+    }
     parts.retain(|part| !part.trim().is_empty());
     parts.join(" ")
 }
@@ -138,6 +141,7 @@ fn pick_json(tools: &[Tool], index: usize, score: f32, best: f32, alts: &[usize]
         "category": tool.category,
         "topics": tool.topics,
         "on_pc": tool.on_pc,
+        "checked": !tool.unchecked,
         "local_path": Value::Null,
         "repo": tool.repo,
         "link": tool.link,
@@ -380,6 +384,7 @@ impl Shelf {
             "category": tool.category,
             "topics": tool.topics,
             "on_pc": tool.on_pc,
+            "checked": !tool.unchecked,
             "local_path": Value::Null,
             "repo": tool.repo,
             "link": tool.link,

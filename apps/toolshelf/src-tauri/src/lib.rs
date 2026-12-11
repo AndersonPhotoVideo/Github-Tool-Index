@@ -1,6 +1,7 @@
 use shelf_core::{
-    cache_dir, choose_tools, filter_entries, group_entries, mark_on_pc, mcp_launch, on_pc_path,
-    parse_jsonl, render_mcp_config, Tool, REFRESH_URL,
+    add_own, cache_dir, choose_tools, filter_entries, group_entries, mark_on_pc, mcp_launch,
+    merge_own, on_pc_path, own_entry, own_path, parse_jsonl, parse_trending, remove_own,
+    render_mcp_config, Tool, TrendRow, Trending, REFRESH_URL, TRENDING_URL,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -63,6 +64,17 @@ fn write_cache(text: &str) {
     let _ = std::fs::write(path, text);
 }
 
+/// Lay this person's own files over the shared list: the tools they marked
+/// as on their PC, and the repos they added themselves.
+fn personalize(tools: &mut Vec<Tool>) {
+    if let Some(mine) = read_text(&on_pc_path()) {
+        mark_on_pc(tools, &mine);
+    }
+    if let Some(own) = read_text(&own_path()) {
+        merge_own(tools, &own);
+    }
+}
+
 /// The list the window shows. A tools.jsonl from TOOLSHELF_JSONL or beside
 /// the exe wins. Otherwise GitHub main is fetched (and cached for offline),
 /// then the cache, then the copy built into the app.
@@ -87,9 +99,7 @@ fn resolve_index(allow_network: bool) -> Result<Vec<Tool>, String> {
         remote_text.as_deref(),
         cache_text.as_deref(),
     );
-    if let Some(mine) = read_text(&on_pc_path()) {
-        mark_on_pc(&mut tools, &mine);
-    }
+    personalize(&mut tools);
     if origin == "remote" {
         if let Some(text) = &remote_text {
             write_cache(text);
@@ -146,13 +156,81 @@ fn refresh_tools() -> Result<Vec<Tool>, String> {
         return current_tools();
     }
     let text = fetch_remote()?;
-    let tools = parse_jsonl(&text)
+    let mut tools = parse_jsonl(&text)
         .map_err(|err| format!("Using the copy in the app. Refresh did not parse: {err}"))?;
+    personalize(&mut tools);
     if tools.is_empty() {
         return Err("Using the copy in the app. Refresh came back empty.".into());
     }
     write_cache(&text);
     FRESH.store(true, Ordering::Relaxed);
+    Ok(remember(tools))
+}
+
+fn write_own(text: &str) -> Result<(), String> {
+    let path = own_path();
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|err| format!("{}: {err}", parent.display()))?;
+    }
+    std::fs::write(&path, text).map_err(|err| format!("{}: {err}", path.display()))
+}
+
+/// The GitHub trending lists. A file named in TOOLSHELF_TRENDING wins, then
+/// today's copy from GitHub (saved for offline), then the last saved copy.
+#[tauri::command]
+fn load_trending() -> Result<Trending, String> {
+    if let Ok(path) = std::env::var("TOOLSHELF_TRENDING") {
+        let named = read_text(std::path::Path::new(&path)).and_then(|text| parse_trending(&text));
+        if let Some(lists) = named {
+            return Ok(lists);
+        }
+    }
+    let cache = cache_dir().join("trending.json");
+    let fetched = ureq::get(TRENDING_URL)
+        .set("User-Agent", "ToolShelf")
+        .timeout(std::time::Duration::from_secs(6))
+        .call()
+        .ok()
+        .and_then(|response| response.into_string().ok());
+    if let Some(text) = fetched {
+        if let Some(lists) = parse_trending(&text) {
+            if let Some(parent) = cache.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::write(&cache, &text);
+            return Ok(lists);
+        }
+    }
+    read_text(&cache)
+        .and_then(|text| parse_trending(&text))
+        .ok_or_else(|| {
+            "Trending did not load. Check your internet connection, then open this view again."
+                .to_string()
+        })
+}
+
+/// Add a trending repo to this person's own list, marked as not checked.
+/// Returns the whole shelf so the window can redraw.
+#[tauri::command]
+fn add_own_tool(row: TrendRow, today: String) -> Result<Vec<Tool>, String> {
+    if !row.repo.contains('/') {
+        return Err("That repo has no owner/name.".into());
+    }
+    let mut tools = current_tools()?;
+    let line = own_entry(&row, &today, &tools);
+    let own = add_own(&read_text(&own_path()).unwrap_or_default(), &line);
+    write_own(&own)?;
+    merge_own(&mut tools, &line);
+    Ok(remember(tools))
+}
+
+/// Take a repo back off this person's own list. A checked tool is never removed.
+#[tauri::command]
+fn remove_own_tool(repo: String) -> Result<Vec<Tool>, String> {
+    let own = remove_own(&read_text(&own_path()).unwrap_or_default(), &repo);
+    write_own(&own)?;
+    let mut tools = current_tools()?;
+    tools.retain(|tool| !(tool.unchecked && tool.repo.eq_ignore_ascii_case(&repo)));
     Ok(remember(tools))
 }
 
@@ -363,6 +441,9 @@ pub fn run() {
             search_tools,
             group_tools,
             refresh_tools,
+            load_trending,
+            add_own_tool,
+            remove_own_tool,
             mcp_config,
             add_to_claude,
             router_start,

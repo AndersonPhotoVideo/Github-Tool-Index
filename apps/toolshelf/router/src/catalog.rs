@@ -1,5 +1,6 @@
 use shelf_core::{
-    cache_dir, choose_tools, mark_on_pc, on_pc_path, parse_jsonl, Tool, REFRESH_URL,
+    cache_dir, choose_tools, mark_on_pc, merge_own, on_pc_path, own_path, parse_jsonl, Tool,
+    REFRESH_URL,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -65,6 +66,9 @@ pub fn load_index() -> Arc<Vec<Tool>> {
     }
     if let Some(mine) = read_text(&on_pc_path()) {
         mark_on_pc(&mut tools, &mine);
+    }
+    if let Some(own) = read_text(&own_path()) {
+        merge_own(&mut tools, &own);
     }
     tracing::info!("router index from {origin} ({} tools)", tools.len());
     Arc::new(tools)

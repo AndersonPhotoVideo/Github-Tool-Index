@@ -61,9 +61,21 @@ Checked on jobs the router was never tuned on (Dec 10, 2026):
 
 Run it yourself: `cargo test -p shelf-core --test held_out_jobs --manifest-path apps/toolshelf/Cargo.toml -- --nocapture`. It prints every miss.
 
+## Trending on GitHub
+
+The Windows app has a **Trending on GitHub** view, at the top of the left side.
+
+| List | What it ranks |
+|---|---|
+| **This week**, **This month** | Stars gained in that time |
+| **New this year** | Repos created this year, by stars |
+| **Most starred ever** | All-time stars |
+
+A switch shows **AI tools** only or **All of GitHub**. Each repo says whether it is already on the shelf. **Add to shelf** puts a repo on your own shelf right away, marked **Not checked**, and your agent is told it has not been checked. The lists are rebuilt once a day.
+
 ## What it touches on your computer
 
-- It reads the tool list, and a tool's README when an agent asks for install steps, from GitHub. Nothing else goes over the internet.
+- It reads the tool list, the daily trending lists, and a tool's README when an agent asks for install steps, from GitHub. Nothing else goes over the internet.
 - It sends no searches, files, or usage data anywhere. There is no account and no tracking.
 - It never installs or runs a tool from the list.
 - It changes your Claude settings only when you click **Add to Claude**, and backs up Claude Desktop's file first.
@@ -74,6 +86,7 @@ The full list, and how to check a download, is in [SECURITY.md](SECURITY.md).
 ## Make it yours
 
 - **Mark what you already have.** A small text file makes those tools say **On your PC**.
+- **Add a repo from Trending.** One click in the app. It stays on your computer.
 - **Add your own tools, or use your own list.** Put a `tools.jsonl` next to the exe.
 - **Suggest a tool for everyone.** Open a [Suggest a tool](https://github.com/AndersonPhotoVideo/Github-Tool-Index/issues/new?template=suggest-a-tool.yml) issue.
 

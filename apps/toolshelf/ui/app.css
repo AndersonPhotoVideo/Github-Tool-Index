@@ -322,3 +322,24 @@ body.light .popover h2, body.light .detail h2 { font-family: "Instrument Serif",
   .row { grid-template-columns: 40px minmax(0, 1fr); }
   .rt, .repo { display: none; }
 }
+
+/* Trending on GitHub view. Rows reuse .row, .kt, .rb, .rt and .tag. */
+.side ul + .sh { margin-top: 18px; }
+.sl svg { display: block; }
+.seg[hidden] { display: none; }
+.trow { grid-template-columns: 40px minmax(0, 1fr) auto 132px; position: relative; }
+.rank { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 14px; font-weight: 600; }
+.trow.top .rank { background: var(--amb); color: #1a1200; }
+.rb h2 .own { color: var(--mut); font-weight: 500; }
+.tag.gain { color: var(--amb2); background: rgba(255,176,32,.14); font-family: "IBM Plex Mono", Consolas, monospace; }
+.tag.stars { font-family: "IBM Plex Mono", Consolas, monospace; }
+.bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--amb); opacity: .55; border-radius: 0 2px 2px 0; }
+.act { display: flex; justify-content: flex-end; }
+.act button { height: 30px; padding: 0 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--amb2); box-shadow: inset 0 0 0 1px rgba(255,176,32,.45); cursor: pointer; }
+.act button:hover { background: var(--amb); color: #1a1200; }
+.act button.quiet { color: var(--mut); box-shadow: inset 0 0 0 1px var(--line); }
+.act button.quiet:hover { background: none; color: var(--ink); }
+.act button[disabled] { opacity: .5; cursor: default; }
+.tnote { color: var(--dim); font-size: 12.5px; margin: 14px 4px 0; }
+body.light .tag.gain { color: #8a5a00; }
+body.light .act button { color: #8a5a00; }

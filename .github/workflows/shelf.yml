@@ -19,3 +19,7 @@ jobs:
         run: python3 tests/check_index.py
       - name: Shelf click planning
         run: node tests/shelf-nav.test.mjs
+      - name: Trending rows are drawn right
+        run: node tests/trending-view.test.mjs
+      - name: Trending job reads GitHub's page
+        run: python3 tests/trending_test.py

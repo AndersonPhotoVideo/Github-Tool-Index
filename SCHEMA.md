@@ -32,6 +32,7 @@ unchanged. A consumer that only knows the old fields can ignore the new ones.
 | `pairs_with` | array of strings | yes | Names of other entries in this file that share a topic |
 | `content_status` | string | yes | `full` when the repo README was read for this pass, `partial` when it was not |
 | `on_pc` | boolean | no | Not stored in the shared list. Each person keeps their own `on-this-pc.txt` (one tool name per line) in `%LOCALAPPDATA%\ToolShelf`, and the shelf then says "On your PC" for those tools. See `docs/YOUR-OWN-SHELF.md` |
+| `unchecked` | boolean | no | Never set in the shared list. The app sets it on a repo a person added themselves, such as from Trending, and stores those in their own `my-tools.jsonl` |
 | `link` | string | no | A page when the entry is not a GitHub `owner/name`, such as a Hugging Face model or a product site |
 | `outcomes` | array of strings | no | Plain-language jobs the entry delivers, such as `game physics` or `website builder`. Routing uses these. The shelf does not browse by them |
 | `cost` | string | yes | What it costs to use. One of `free`, `freemium`, `paid`, `unknown` |

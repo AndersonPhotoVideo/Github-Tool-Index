@@ -970,6 +970,9 @@ fn why_line(tool: &Tool) -> String {
     }
 }
 
+/// Said wherever an agent is handed a tool that is not from the checked list.
+pub const UNCHECKED_NOTE: &str = "The person added this one themselves from GitHub trending. It has not been checked, so read its README and license before relying on it.";
+
 fn how_to_use(tool: &Tool) -> String {
     let mut parts = vec![tool.how_used.clone()];
     if !tool.link.is_empty() {
@@ -984,6 +987,9 @@ fn how_to_use(tool: &Tool) -> String {
     }
     if tool.on_pc {
         parts.push("Marked on this PC. No install path is stored in the index.".into());
+    }
+    if tool.unchecked {
+        parts.push(UNCHECKED_NOTE.into());
     }
     parts.retain(|part| !part.is_empty());
     parts.join(" ")
@@ -2376,6 +2382,16 @@ mod tests {
             .into_iter()
             .map(|role| role.pick)
             .collect()
+    }
+
+    #[test]
+    fn a_tool_the_person_added_themselves_is_described_as_not_checked() {
+        let mut tools = bundled_tools();
+        let mut own = tools[0].clone();
+        assert!(!how_to_use(&own).contains("not been checked"));
+        own.unchecked = true;
+        assert!(how_to_use(&own).contains("not been checked"), "{}", how_to_use(&own));
+        tools.push(own);
     }
 
     #[test]

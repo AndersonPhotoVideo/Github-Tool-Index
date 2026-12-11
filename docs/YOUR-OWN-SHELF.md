@@ -23,6 +23,18 @@ you already have, add your own tools, or run a whole different list.
 This file stays on your computer. It is never uploaded and never part of the
 shared list.
 
+## Add a repo from Trending
+
+In the app, open **Trending on GitHub** and click **Add to shelf** on a repo.
+
+- It joins your shelf right away, under **Not on a shelf**, tagged **Not checked**.
+- It is saved in `my-tools.jsonl` in `%LOCALAPPDATA%\ToolShelf`. Nothing is uploaded.
+- You keep getting the shared list's updates. Your additions are laid on top.
+- Your agent can find it through the router, and is told it has not been checked.
+- **Remove** on the same row takes it off again. A checked tool is never removed.
+
+If the shared list later adds the same repo, the checked entry replaces yours.
+
 ## Add your own tools, or use your own list
 
 Put a file named `tools.jsonl` in the same folder as `ToolShelf.exe` (and
