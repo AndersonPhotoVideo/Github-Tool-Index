@@ -357,6 +357,7 @@ impl Shelf {
                     "category": tools[*index].category,
                     "cost": tools[*index].cost,
                     "cost_note": tools[*index].cost_note,
+                    "note": tools[*index].note,
                 })
             })
             .collect();
@@ -384,6 +385,7 @@ impl Shelf {
         text_result(json!({
             "name": tool.name,
             "summary": tool.summary,
+            "note": tool.note,
             "description": tool.description,
             "how_to_use": how_to_use(tool),
             "kind": tool.kind,
@@ -610,5 +612,39 @@ mod tests {
         assert!(ranked
             .iter()
             .all(|row| cost_match(&free[row.index], "free")));
+    }
+
+    fn payload(result: Result<CallToolResult, McpError>) -> Value {
+        let value = serde_json::to_value(result.expect("tool answers")).unwrap();
+        let text = value["content"][0]["text"].as_str().expect("text block");
+        serde_json::from_str(text).unwrap()
+    }
+
+    #[test]
+    fn get_tool_shows_the_note_of_a_deleted_repo() {
+        let shelf = Shelf::with_tools(Arc::new(bundled_tools()));
+        let got = payload(shelf.get_tool(Parameters(NameArgs {
+            name: "instagram-scraper".into(),
+        })));
+        assert!(got["note"].as_str().unwrap_or("").contains("deleted"), "{got}");
+    }
+
+    #[test]
+    fn search_tools_shows_the_note_of_a_deleted_repo() {
+        let shelf = Shelf::with_tools(Arc::new(bundled_tools()));
+        let got = payload(shelf.search_tools(Parameters(SearchArgs {
+            query: "scrape instagram".into(),
+            topic: None,
+            top_k: Some(10),
+            cost: None,
+        })));
+        let entry = got["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "instagram-scraper")
+            .cloned()
+            .unwrap_or_else(|| panic!("search still lists it: {got}"));
+        assert!(entry["note"].as_str().unwrap_or("").contains("deleted"), "{entry}");
     }
 }
