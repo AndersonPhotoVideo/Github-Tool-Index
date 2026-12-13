@@ -323,10 +323,13 @@ def main() -> None:
         "viewer/app.js",
         "viewer/index.html",
         "design/DESIGN.md",
-        "apps/toolshelf/ui/app.js",
         "apps/toolshelf/ui/index.html",
         "SECURITY.md",
         "docs/YOUR-OWN-SHELF.md",
+    ) + tuple(
+        # the app's script is split across ui/*.js files
+        p.relative_to(ROOT).as_posix()
+        for p in sorted((ROOT / "apps/toolshelf/ui").glob("*.js"))
     )
     for name in pages:
         body = (ROOT / name).read_text(encoding="utf-8")

@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
-const app = readFileSync(new URL("../apps/toolshelf/ui/app.js", import.meta.url), "utf8");
+// The app's script is split across ui/*.js files that share one page.
+const uiDir = new URL("../apps/toolshelf/ui/", import.meta.url);
+const app = readdirSync(uiDir)
+  .filter((name) => name.endsWith(".js"))
+  .sort()
+  .map((name) => readFileSync(new URL(name, uiDir), "utf8"))
+  .join("\n");
 const page = readFileSync(new URL("../apps/toolshelf/ui/index.html", import.meta.url), "utf8");
 assert.match(app, /search_tools/);
 assert.match(app, /list_categories/);

@@ -34,11 +34,14 @@ assert.equal(filterEntries(entries, { cost: "nope" }).length, entries.length, "a
 const free3d = filterEntries(entries, { cats: ["3d"], cost: "free_only" });
 assert.ok(free3d.every((entry) => entry.cost === "free" && entry.topics.includes("3d")));
 
-const appSrc = readFileSync(new URL("../apps/toolshelf/ui/app.js", import.meta.url), "utf8");
-const start = appSrc.indexOf("function entryMatchesCost");
-const end = appSrc.indexOf("function countTopic");
+const uiDir = new URL("../apps/toolshelf/ui/", import.meta.url);
+const stateSrc = readFileSync(new URL("app-state.js", uiDir), "utf8");
+const toolsSrc = readFileSync(new URL("app-tools.js", uiDir), "utf8");
+const start = toolsSrc.indexOf("function entryMatchesCost");
+const end = toolsSrc.indexOf("function countTopic");
+assert.ok(start >= 0 && end > start, "app-tools.js still holds the cost filter");
 const appFilter = new Function(
-  `${appSrc.slice(appSrc.indexOf("const COST_FILTERS"), appSrc.indexOf("const COST_CHIPS"))}\n${appSrc.slice(start, end)}\nreturn filterEntries;`
+  `${stateSrc.slice(stateSrc.indexOf("const COST_FILTERS"), stateSrc.indexOf("const COST_CHIPS"))}\n${toolsSrc.slice(start, end)}\nreturn filterEntries;`
 )();
 const appFree = appFilter(entries, [], "", "free");
 assert.ok(appFree.length > 0 && appFree.every((entry) => entry.cost === "free" || entry.cost === "freemium"));
