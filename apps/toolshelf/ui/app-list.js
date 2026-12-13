@@ -26,9 +26,26 @@ function fadeList() {
   document.getElementById("list").animate(motion.listFade(), { duration: 150, easing: motion.EASE_OUT });
 }
 
+// The list's rows come from Rust (loadList). render() draws at once when they
+// are current; otherwise it asks, and only the newest answer is drawn.
+// It returns a promise that settles once that draw is done.
+let listGen = 0;
+function render() {
+  if (state.view === "trending" || listFresh()) {
+    paint();
+    return Promise.resolve();
+  }
+  const gen = ++listGen;
+  return loadList().then((list) => {
+    if (gen !== listGen) return;
+    state.list = list;
+    paint();
+  });
+}
+
 // E6: a view fades in, all parts together, when the person switches views.
 let shownView = "";
-function render() {
+function paint() {
   const switched = !!shownView && shownView !== state.view;
   shownView = state.view;
   drawView();
@@ -74,12 +91,11 @@ function drawView() {
     click: () => {
       state.cat = id && state.cat !== id ? id : "";
       writeUrl();
-      render();
-      fadeList();
+      render().then(fadeList);
     },
   }));
   for (const [id, label] of COST_CHIPS) {
-    const count = id ? state.tools.filter((tool) => entryMatchesCost(tool, id)).length : state.tools.length;
+    const count = costCount(id);
     const title = id === "free" ? ` title="Usable at no cost, including a free plan or free self-hosting"` : "";
     chipSpecs.push({
       html: `<button type="button" class="chip"${title}><span class="cl">${label}</span><span class="cn num">${count}</span></button>`,
@@ -87,8 +103,7 @@ function drawView() {
       click: () => {
         state.cost = id;
         writeUrl();
-        render();
-        fadeList();
+        render().then(fadeList);
       },
     });
   }

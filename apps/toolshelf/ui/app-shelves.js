@@ -1,12 +1,12 @@
 // The side list of shelves, its marker, and the Discover links.
 
-function shelfLettersVisible(cat, q) {
-  const rows = filterEntries(state.tools, cat ? [cat] : [], q);
-  return [...new Set(rows.map((tool) => shelfOf(tool)).filter((letter) => SHELVES.some(([id]) => id === letter)))];
+function shelfLettersVisible(letters) {
+  return (letters || []).filter((letter) => SHELVES.some(([id]) => id === letter));
 }
 
-function goShelf(letter) {
+async function goShelf(letter) {
   state.view = "shelf";
+  if (!listFresh()) state.list = await loadList();
   const plan = shelfNav.planShelfJump({
     cat: state.cat,
     q: state.q,
@@ -14,8 +14,8 @@ function goShelf(letter) {
     shut: [...state.shut],
     letter: letter,
     shelves: SHELVES.map(([id]) => id),
-    visibleLetters: shelfLettersVisible(state.cat, state.q),
-    visibleWithoutCategory: shelfLettersVisible("", state.q),
+    visibleLetters: shelfLettersVisible(state.list && state.list.shelves),
+    visibleWithoutCategory: shelfLettersVisible(state.list && state.list.shelves_any_topic),
   });
   state.cat = plan.cat;
   state.q = plan.q;

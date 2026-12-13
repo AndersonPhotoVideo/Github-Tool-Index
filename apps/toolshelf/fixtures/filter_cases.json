@@ -340,5 +340,57 @@
     ],
     "q": "photo into a mesh",
     "names": []
+  },
+  {
+    "cats": [
+      "3d"
+    ],
+    "q": "",
+    "cost": "free_only",
+    "names": [
+      "Depth Anything V2",
+      "Instant Meshes",
+      "TRELLIS.2",
+      "Blender",
+      "Unreal MCP",
+      "NeDO",
+      "Jolt Physics",
+      "Terrain3D",
+      "Effekseer",
+      "Voxel Tools",
+      "Recast Navigation",
+      "three.js",
+      "Godot",
+      "Material Maker",
+      "ozz-animation",
+      "meshoptimizer",
+      "FastNoise2",
+      "The Forge",
+      "Sculta",
+      "MediaPipe",
+      "TerrainForge Toolset",
+      "EngineWire",
+      "Unreal MCP (runreal)"
+    ]
+  },
+  {
+    "cats": [],
+    "q": "blender",
+    "cost": "free",
+    "names": [
+      "Blender",
+      "NeDO",
+      "Sculta"
+    ]
+  },
+  {
+    "cats": [
+      "video"
+    ],
+    "q": "",
+    "cost": "paid",
+    "names": [
+      "Viewmax"
+    ]
   }
 ]

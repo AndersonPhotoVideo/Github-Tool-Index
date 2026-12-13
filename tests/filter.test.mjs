@@ -37,19 +37,12 @@ assert.ok(free3d.every((entry) => entry.cost === "free" && entry.topics.includes
 const uiDir = new URL("../apps/toolshelf/ui/", import.meta.url);
 const stateSrc = readFileSync(new URL("app-state.js", uiDir), "utf8");
 const toolsSrc = readFileSync(new URL("app-tools.js", uiDir), "utf8");
-const start = toolsSrc.indexOf("function entryMatchesCost");
-const end = toolsSrc.indexOf("function countTopic");
-assert.ok(start >= 0 && end > start, "app-tools.js still holds the cost filter");
-const appFilter = new Function(
-  `${stateSrc.slice(stateSrc.indexOf("const COST_FILTERS"), stateSrc.indexOf("const COST_CHIPS"))}\n${toolsSrc.slice(start, end)}\nreturn filterEntries;`
-)();
-const appFree = appFilter(entries, [], "", "free");
-assert.ok(appFree.length > 0 && appFree.every((entry) => entry.cost === "free" || entry.cost === "freemium"));
-const appStrict = appFilter(entries, [], "", "free_only");
-assert.ok(appStrict.every((entry) => entry.cost === "free"));
-assert.ok(appStrict.length < appFree.length);
-assert.equal(appFilter(entries, [], "", "").length, entries.length);
-assert.equal(appFilter(entries, [], "", "nope").length, entries.length);
+// The desktop app's filter rules live in Rust (shelf_core::list_view, tested
+// there against this file's viewer/filter.js). The page only asks for them.
+assert.match(toolsSrc, /invoke\("list_view"/, "app-tools.js asks Rust for the list");
+for (const rule of ["function filterEntries", "function entryMatchesCost", 'tag === "freemium"']) {
+  assert.ok(!toolsSrc.includes(rule) && !stateSrc.includes(rule), `the app page holds no copy of the filter: ${rule}`);
+}
 
 const grouped = groupEntries(all, [], order);
 const groupedNames = new Set(grouped.flatMap((group) => group.items.map((entry) => entry.name)));

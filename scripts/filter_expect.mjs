@@ -10,7 +10,8 @@ const cases = JSON.parse(readFileSync(new URL("../apps/toolshelf/fixtures/filter
 const expected = cases.map((item) => ({
   cats: item.cats,
   q: item.q,
-  names: filterEntries(entries, { cats: item.cats, q: item.q }).map((entry) => entry.name),
+  cost: item.cost || "",
+  names: filterEntries(entries, { cats: item.cats, q: item.q, cost: item.cost || "" }).map((entry) => entry.name),
 }));
 process.stdout.write(JSON.stringify(expected));
 void root;

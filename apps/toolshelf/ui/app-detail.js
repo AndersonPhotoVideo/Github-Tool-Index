@@ -75,7 +75,9 @@ function openDetail(tool) {
 
 function restoreList() {
   const place = returnPlace;
+  const scroll = returnScroll;
   returnPlace = null;
+  let drawn = Promise.resolve();
   if (place) {
     const same = state.cat === place.cat && state.q === place.q && state.cost === place.cost && state.allShut === place.allShut && state.active === place.active && sameShelves(state.shut, place.shut);
     state.cat = place.cat;
@@ -86,10 +88,12 @@ function restoreList() {
     state.active = place.active;
     const input = document.getElementById("q");
     if (input && input.value !== state.q) input.value = state.q;
-    if (!same) render();
+    if (!same) drawn = render();
   }
-  const list = document.getElementById("list");
-  if (list) list.scrollTop = returnScroll;
+  drawn.then(() => {
+    const list = document.getElementById("list");
+    if (list) list.scrollTop = scroll;
+  });
 }
 
 function closeDetail() {

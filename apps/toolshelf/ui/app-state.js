@@ -38,7 +38,7 @@ const CATS = [
 const KIND_LABEL = { skill: "Skill", tool: "Tool", app: "App", model: "Model", mcp: "Connector", library: "Library" };
 const KIND_FACE = { skill: "Skill", tool: "Tool", app: "App", model: "AI model", mcp: "Add-on (MCP)", library: "Library" };
 
-const state = { tools: [], unusable: new Set(), cat: "", q: "", cost: "", shut: new Set(), allShut: false, active: "", meaning: null, view: "shelf", trend: { data: null, error: "", loading: false, scope: "ai", period: "week" } };
+const state = { tools: [], unusable: new Set(), cat: "", q: "", cost: "", shut: new Set(), allShut: false, active: "", meaning: null, list: null, view: "shelf", trend: { data: null, error: "", loading: false, scope: "ai", period: "week" } };
 const TREND_PERIODS = [
   ["week", "This week", "Stars gained in the last 7 days"],
   ["month", "This month", "Stars gained in the last 30 days"],

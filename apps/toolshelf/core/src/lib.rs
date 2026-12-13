@@ -176,8 +176,9 @@ fn haystack(tool: &Tool) -> String {
     .to_lowercase()
 }
 
-/// Same rule as `filterEntries` in viewer/filter.js.
-pub fn filter_entries(entries: &[Tool], cats: &[String], q: &str) -> Vec<Tool> {
+/// Same rule as `filterEntries` in viewer/filter.js. An empty or unknown
+/// `cost` does not filter.
+pub fn filter_entries(entries: &[Tool], cats: &[String], q: &str, cost: &str) -> Vec<Tool> {
     let selected: Vec<&str> = cats
         .iter()
         .map(|cat| cat.as_str())
@@ -187,6 +188,9 @@ pub fn filter_entries(entries: &[Tool], cats: &[String], q: &str) -> Vec<Tool> {
     entries
         .iter()
         .filter(|entry| {
+            if !cost_match(entry, cost) {
+                return false;
+            }
             if !selected.is_empty()
                 && !entry
                     .topics
@@ -202,6 +206,72 @@ pub fn filter_entries(entries: &[Tool], cats: &[String], q: &str) -> Vec<Tool> {
         })
         .cloned()
         .collect()
+}
+
+/// What the app's main list shows for one topic, search, and cost filter.
+#[derive(Debug, Clone, Serialize)]
+pub struct ListView {
+    /// Tool names to show, in order.
+    pub names: Vec<String>,
+    /// Each cost chip id ("" is All) and how many tools on the shelf match it.
+    pub cost_counts: Vec<(String, usize)>,
+    /// Shelf letters that hold a match for the topic and search (cost ignored).
+    pub shelves: Vec<String>,
+    /// Shelf letters that hold a match for the search alone.
+    pub shelves_any_topic: Vec<String>,
+}
+
+/// Most rows a search by meaning shows.
+const MEANING_ROWS: usize = 12;
+
+fn shelf_letters(rows: &[Tool]) -> Vec<String> {
+    let mut letters: Vec<String> = Vec::new();
+    for shelf in rows.iter().filter_map(|tool| tool.shelf.as_deref()) {
+        if !shelf.is_empty() && !letters.iter().any(|seen| seen == shelf) {
+            letters.push(shelf.to_string());
+        }
+    }
+    letters
+}
+
+/// The main list. With a search and a `meaning` ranking (names from
+/// `route_order`), the list follows that ranking, kept to the topic and cost
+/// and cut to twelve. Otherwise it is `filter_entries`.
+pub fn list_view(
+    tools: &[Tool],
+    cat: &str,
+    q: &str,
+    cost: &str,
+    meaning: Option<&[String]>,
+) -> ListView {
+    let cats = [cat.to_string()];
+    let names = match meaning {
+        Some(ranked) if !q.trim().is_empty() => ranked
+            .iter()
+            .filter_map(|name| tools.iter().find(|tool| &tool.name == name))
+            .filter(|tool| cat.is_empty() || tool.topics.iter().any(|topic| topic == cat))
+            .filter(|tool| cost_match(tool, cost))
+            .take(MEANING_ROWS)
+            .map(|tool| tool.name.clone())
+            .collect(),
+        _ => filter_entries(tools, &cats, q, cost)
+            .into_iter()
+            .map(|tool| tool.name)
+            .collect(),
+    };
+    let cost_counts = std::iter::once("")
+        .chain(COST_VALUES.iter().copied())
+        .map(|id| {
+            let count = tools.iter().filter(|tool| cost_match(tool, id)).count();
+            (id.to_string(), count)
+        })
+        .collect();
+    ListView {
+        names,
+        cost_counts,
+        shelves: shelf_letters(&filter_entries(tools, &cats, q, "")),
+        shelves_any_topic: shelf_letters(&filter_entries(tools, &[], q, "")),
+    }
 }
 
 fn topic_order_default() -> Vec<String> {
@@ -293,7 +363,84 @@ mod tests {
     struct Case {
         cats: Vec<String>,
         q: String,
+        #[serde(default)]
+        cost: String,
         names: Vec<String>,
+    }
+
+    fn names(tools: &[Tool]) -> Vec<String> {
+        tools.iter().map(|tool| tool.name.clone()).collect()
+    }
+
+    #[test]
+    fn list_view_without_a_search_meaning_is_the_plain_filter() {
+        let tools = bundled_tools();
+        let view = list_view(&tools, "3d", "", "free_only", None);
+        let want = names(&filter_entries(&tools, &["3d".into()], "", "free_only"));
+        assert!(!want.is_empty());
+        assert_eq!(view.names, want);
+        assert!(view.names.iter().all(|name| {
+            let tool = tools.iter().find(|tool| &tool.name == name).unwrap();
+            tool.cost == "free" && tool.topics.iter().any(|topic| topic == "3d")
+        }));
+    }
+
+    #[test]
+    fn list_view_keeps_the_search_order_then_filters_and_caps_at_twelve() {
+        let tools = bundled_tools();
+        let mut meaning: Vec<String> = vec!["No Such Tool".into()];
+        meaning.extend(names(&tools).into_iter().rev());
+        let view = list_view(&tools, "", "anything", "", Some(&meaning));
+        let want: Vec<String> = names(&tools).into_iter().rev().take(12).collect();
+        assert_eq!(view.names, want, "order kept, unknown names dropped, 12 at most");
+
+        let paid = list_view(&tools, "", "anything", "paid", Some(&meaning));
+        assert!(!paid.names.is_empty());
+        assert!(paid.names.iter().all(|name| {
+            tools.iter().find(|tool| &tool.name == name).unwrap().cost == "paid"
+        }));
+
+        let blank = list_view(&tools, "", "  ", "", Some(&meaning));
+        assert_eq!(blank.names, names(&tools), "a blank search ignores the meaning list");
+    }
+
+    #[test]
+    fn list_view_counts_every_cost_chip_over_the_whole_shelf() {
+        let tools = bundled_tools();
+        let view = list_view(&tools, "3d", "blender", "paid", None);
+        let count = |id: &str| {
+            view.cost_counts
+                .iter()
+                .find(|(key, _)| key == id)
+                .map(|(_, n)| *n)
+                .unwrap()
+        };
+        assert_eq!(count(""), tools.len());
+        for id in COST_VALUES {
+            let want = tools.iter().filter(|tool| cost_match(tool, id)).count();
+            assert_eq!(count(id), want, "{id}");
+        }
+        assert!(count("free") > count("free_only"));
+    }
+
+    #[test]
+    fn list_view_shelf_letters_follow_topic_and_search_but_not_cost() {
+        let tools = bundled_tools();
+        let view = list_view(&tools, "3d", "", "paid", None);
+        let letters = |rows: Vec<Tool>| {
+            let mut seen: Vec<String> = Vec::new();
+            for tool in rows {
+                if let Some(shelf) = tool.shelf.filter(|shelf| !shelf.is_empty()) {
+                    if !seen.contains(&shelf) {
+                        seen.push(shelf);
+                    }
+                }
+            }
+            seen
+        };
+        assert_eq!(view.shelves, letters(filter_entries(&tools, &["3d".into()], "", "")));
+        assert_eq!(view.shelves_any_topic, letters(filter_entries(&tools, &[], "", "")));
+        assert!(view.shelves.len() < view.shelves_any_topic.len());
     }
 
     #[test]
@@ -335,7 +482,7 @@ mod tests {
         let expected: Vec<Case> = serde_json::from_slice(&node.stdout).expect("filter_expect json");
         assert_eq!(expected.len(), cases.len());
         for case in expected {
-            let got: Vec<String> = filter_entries(&tools, &case.cats, &case.q)
+            let got: Vec<String> = filter_entries(&tools, &case.cats, &case.q, &case.cost)
                 .into_iter()
                 .map(|tool| tool.name)
                 .collect();

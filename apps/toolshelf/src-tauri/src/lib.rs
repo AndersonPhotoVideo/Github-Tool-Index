@@ -1,5 +1,5 @@
 use shelf_core::{
-    add_own, cache_dir, choose_tools, filter_entries, group_entries, mark_on_pc, mcp_launch,
+    add_own, cache_dir, choose_tools, group_entries, mark_on_pc, mcp_launch,
     merge_own, on_pc_path, own_entry, own_path, parse_jsonl, parse_trending, remove_own,
     render_mcp_config, Tool, TrendRow, Trending, REFRESH_URL, TRENDING_URL,
 };
@@ -125,10 +125,16 @@ fn load_tools() -> Result<Vec<Tool>, String> {
     current_tools()
 }
 
+/// What the main list shows: the filter rules all live in shelf_core.
 #[tauri::command]
-fn filter_tools(cats: Vec<String>, q: String) -> Result<Vec<Tool>, String> {
+fn list_view(
+    cat: String,
+    q: String,
+    cost: String,
+    meaning: Option<Vec<String>>,
+) -> Result<shelf_core::ListView, String> {
     let tools = current_tools()?;
-    Ok(filter_entries(&tools, &cats, &q))
+    Ok(shelf_core::list_view(&tools, &cat, &q, &cost, meaning.as_deref()))
 }
 
 #[tauri::command]
@@ -449,7 +455,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             load_tools,
-            filter_tools,
+            list_view,
             search_tools,
             unusable_tools,
             group_tools,

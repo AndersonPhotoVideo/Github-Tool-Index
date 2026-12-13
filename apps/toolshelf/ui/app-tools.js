@@ -31,41 +31,41 @@ function effect(kind) {
   if (kind === "mcp") return "Adds a power";
   return "Idle until used";
 }
-function entryMatchesCost(entry, cost) {
-  const want = String(cost || "").trim().toLowerCase();
-  if (!COST_FILTERS.has(want)) return true;
-  const tag = String(entry.cost || "").toLowerCase();
-  if (want === "free") return tag === "free" || tag === "freemium";
-  if (want === "free_only") return tag === "free";
-  return tag === want;
-}
-function filterEntries(entries, cats, q, cost) {
-  const selected = cats.filter(Boolean);
-  const query = (q || "").trim().toLowerCase();
-  return entries.filter((entry) => {
-    if (!entryMatchesCost(entry, cost)) return false;
-    if (selected.length && !(entry.topics || []).some((topic) => selected.includes(topic))) return false;
-    if (!query) return true;
-    const keywords = Array.isArray(entry.keywords) ? entry.keywords.join(" ") : "";
-    const hay = [entry.name, entry.summary, entry.description, entry.how_used, entry.repo || "", keywords, kindLabel(entry.kind), (entry.topics || []).join(" ")].join("\n").toLowerCase();
-    return hay.includes(query);
-  });
-}
 function countTopic(id) {
   if (!id) return state.tools.length;
   return state.tools.filter((tool) => (tool.topics || []).includes(id)).length;
 }
 function shelfOf(tool) { return tool.shelf || ""; }
-function visible() {
-  const query = state.q.trim();
-  if (query && Array.isArray(state.meaning)) {
-    const byName = new Map(state.tools.map((tool) => [tool.name, tool]));
-    let rows = state.meaning.map((name) => byName.get(name)).filter(Boolean);
-    if (state.cat) rows = rows.filter((tool) => (tool.topics || []).includes(state.cat));
-    if (state.cost) rows = rows.filter((tool) => entryMatchesCost(tool, state.cost));
-    return rows.slice(0, 12);
+
+// The filter rules (topic, search words, cost, search ranking) live in Rust:
+// shelf_core::list_view. The page asks again only when one of its inputs or
+// the tool list itself changed.
+function listKey() { return JSON.stringify([state.cat, state.q, state.cost, state.meaning]); }
+function listFresh() { return !!state.list && state.list.key === listKey() && state.list.tools === state.tools; }
+async function loadList() {
+  const key = listKey();
+  const tools = state.tools;
+  let view = null;
+  try {
+    view = await window.__TAURI_INTERNALS__.invoke("list_view", {
+      cat: state.cat,
+      q: state.q,
+      cost: state.cost,
+      meaning: Array.isArray(state.meaning) ? state.meaning : null,
+    });
+  } catch (err) {
+    console.error(err);
   }
-  return filterEntries(state.tools, state.cat ? [state.cat] : [], state.q, state.cost);
+  if (!view) view = { names: tools.map((tool) => tool.name), cost_counts: [], shelves: [], shelves_any_topic: [] };
+  return { ...view, key, tools };
+}
+function costCount(id) {
+  const pair = ((state.list && state.list.cost_counts) || []).find(([key]) => key === id);
+  return pair ? pair[1] : 0;
+}
+function visible() {
+  const byName = new Map(state.tools.map((tool) => [tool.name, tool]));
+  return ((state.list && state.list.names) || []).map((name) => byName.get(name)).filter(Boolean);
 }
 
 function isDescription(query) {
