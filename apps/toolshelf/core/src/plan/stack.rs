@@ -1,0 +1,455 @@
+//! The whole-goal planner: one pick per role, gaps, and a build order.
+
+use super::*;
+
+pub(super) const KNOWN_MISSING: &[(&str, &[&str])] = &[
+    (
+        "Semgrep",
+        &[
+            "security", "red team", "pentest", "pen test", "audit", "scan",
+        ],
+    ),
+    (
+        "Trivy",
+        &["security", "red team", "pentest", "dependency", "container"],
+    ),
+    ("gitleaks", &["security", "red team", "secret", "audit"]),
+    (
+        "OWASP ZAP",
+        &["security", "red team", "pentest", "web app", "vuln"],
+    ),
+    (
+        "garak",
+        &["prompt injection", "llm", "agent security", "red team"],
+    ),
+    (
+        "promptfoo",
+        &["prompt injection", "llm", "agent security", "eval"],
+    ),
+];
+
+pub(super) fn push_role(
+    roles: &mut Vec<StackRole>,
+    role: &str,
+    tool: &Tool,
+    backup: Option<String>,
+    confidence: f32,
+) {
+    if roles
+        .iter()
+        .any(|existing| existing.pick == tool.name || existing.role == role)
+    {
+        return;
+    }
+    roles.push(StackRole {
+        role: role.to_string(),
+        pick: tool.name.clone(),
+        why: why_line(tool),
+        how_to_use: how_to_use(tool),
+        on_pc: tool.on_pc,
+        backup,
+        confidence,
+        gap: false,
+    });
+}
+
+pub(super) fn suggested_additions(tools: &[Tool], securityish: bool) -> Vec<String> {
+    let mut suggested = Vec::new();
+    if !securityish {
+        return suggested;
+    }
+    for (name, _) in KNOWN_MISSING {
+        let present = tools.iter().any(|tool| {
+            tool.name.eq_ignore_ascii_case(name)
+                || tool.name.to_lowercase().contains(&name.to_lowercase())
+        });
+        if !present {
+            suggested.push((*name).to_string());
+        }
+    }
+    suggested
+}
+
+/// Words that name the product being asked for, not the verb and not a
+/// filler. "mobile" is one. "build" and "application" are not.
+pub(super) fn outcome_nouns(goal: &str) -> Vec<String> {
+    const VERBS: &[&str] = &[
+        "build", "create", "develop", "make", "edit", "write", "scaffold", "design", "retouch",
+        "automate", "check", "turn", "organize", "generate",
+    ];
+    const BROAD: &[&str] = &[
+        "application",
+        "system",
+        "platform",
+        "software",
+        "project",
+        "thing",
+        "stuff",
+        "setup",
+    ];
+    const STOP4: &[&str] = &[
+        "with", "from", "your", "this", "that", "into", "over", "just", "also", "when", "what",
+        "have", "they", "them", "then", "than", "some", "more", "only", "even", "each", "both",
+        "same", "very", "well", "much", "many", "like", "want", "need", "help", "file", "tool",
+    ];
+    const SHORT_KEEP: &[&str] = &["pdf", "png", "jpg", "jpeg", "gif", "svg", "llm", "qr"];
+    let mut words = distinctive_words(goal);
+    for raw in goal.split_whitespace() {
+        let word = raw
+            .trim_matches(|c: char| !c.is_alphanumeric())
+            .to_lowercase();
+        if SHORT_KEEP.iter().any(|keep| *keep == word) && !words.iter().any(|seen| seen == &word) {
+            words.push(word);
+        }
+    }
+    words
+        .into_iter()
+        .filter(|word| {
+            (word.len() >= 4 || SHORT_KEEP.iter().any(|keep| keep == word))
+                && !VERBS.iter().any(|skip| skip == word)
+                && !BROAD.iter().any(|skip| skip == word)
+                && !STOP4.iter().any(|skip| skip == word)
+                && !NOT_SUBJECT.iter().any(|skip| skip == word)
+        })
+        .collect()
+}
+
+pub(super) fn outcome_hit(focus: &str, word: &str) -> bool {
+    if word_in_focus(focus, word) {
+        return true;
+    }
+    if word.len() >= 7 {
+        let stem = &word[..6];
+        return focus
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|token| token.starts_with(stem) && token.len() > stem.len());
+    }
+    false
+}
+
+pub(super) fn outcome_label(goal: &str) -> String {
+    const LEAD: &[&str] = &[
+        "build", "create", "develop", "make", "edit", "write", "scaffold", "design", "retouch",
+        "a", "an", "the", "my", "our",
+    ];
+    let words: Vec<&str> = goal.split_whitespace().collect();
+    let mut start = 0;
+    while start < words.len() && LEAD.contains(&words[start]) {
+        start += 1;
+    }
+    if start >= words.len() {
+        return "This job".to_string();
+    }
+    let mut label = words[start..].join(" ");
+    if let Some(first) = label.chars().next() {
+        label.replace_range(..first.len_utf8(), &first.to_uppercase().to_string());
+    }
+    label
+}
+
+pub(super) fn wants_a_builder(goal: &str) -> bool {
+    let verb = goal_has(goal, &["build", "create", "develop", "scaffold", "write"])
+        || (goal_has(goal, &["make"])
+            && goal_has(goal, &["app", "server", "page", "website", "game", "bot"]));
+    let product = goal.split_whitespace().any(|word| {
+        let word = word.trim_matches(|c: char| !c.is_alphanumeric());
+        word == "app"
+            || word == "application"
+            || word == "server"
+            || word == "page"
+            || word == "website"
+            || word == "game"
+            || word == "bot"
+            || word == "chatbot"
+    });
+    verb && product
+}
+
+pub(super) fn is_builder(tool: &Tool, focus: &str) -> bool {
+    tool.kind == "library"
+        || contains_phrase(focus, "framework")
+        || contains_phrase(focus, "sdk")
+        || contains_phrase(focus, "builder")
+        || contains_phrase(focus, "builds ")
+        || contains_phrase(focus, "for building")
+}
+
+/// Break any goal into roles. Specific parts of the job (a website's backend,
+/// a game's physics) are filled first, from tools whose own text says they do
+/// that part. A category search is used only when no part of the job matched.
+/// The part of a goal that says what the thing must do. "A website that
+/// removes the background from photos" gives "removes the background from
+/// photos".
+pub(super) fn job_clause(goal: &str) -> Option<String> {
+    let goal = normalize_goal(goal);
+    for marker in [" that ", " which "] {
+        if let Some(at) = goal.find(marker) {
+            let clause = goal[at + marker.len()..].trim();
+            if clause.split_whitespace().count() >= 2 {
+                return Some(clause.to_string());
+            }
+        }
+    }
+    None
+}
+
+/// Plan a job. A wrapper such as a website or an app is planned from its own
+/// parts (design, hosting, backend). The job it exists to do needs a tool of
+/// its own, so that clause is planned too and its pick goes first.
+pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> StackPlan {
+    let mut plan = plan_whole(tools, goal, constraints);
+    if let Some(clause) = job_clause(goal) {
+        let job = plan_whole(tools, &clause, constraints);
+        if let Some(role) = job.roles.into_iter().next() {
+            let known = plan.roles.iter().any(|have| {
+                have.pick == role.pick
+                    || have.role == role.role
+                    || have.backup.as_deref() == Some(role.pick.as_str())
+            });
+            if !known && plan.roles.len() < 6 {
+                plan.build_order.insert(0, role.role.clone());
+                plan.roles.insert(0, role);
+            }
+        }
+    }
+    plan
+}
+
+pub(super) fn plan_whole(tools: &[Tool], goal: &str, constraints: Option<&str>) -> StackPlan {
+    let mut query = goal.trim().to_string();
+    if let Some(extra) = constraints.map(str::trim).filter(|text| !text.is_empty()) {
+        query.push(' ');
+        query.push_str(extra);
+    }
+    let goal_l = normalize_goal(&query);
+    let words = distinctive_words(&goal_l);
+    let securityish = goal_has(
+        &goal_l,
+        &[
+            "red team",
+            "pentest",
+            "pen test",
+            "security",
+            "audit",
+            "vuln",
+            "vulnerability",
+            "vulnerabilities",
+            "security hole",
+        ],
+    );
+    let ranked = fused_ranked(tools, &query);
+    let best_score = ranked.first().map(|row| row.score).unwrap_or(0.0);
+    let focus: Vec<String> = tools.iter().map(focus_blob).collect();
+    let body: Vec<String> = tools.iter().map(haystack).collect();
+
+    let mut roles: Vec<StackRole> = Vec::new();
+    let mut gaps: Vec<String> = Vec::new();
+    let mut hinted = false;
+    for hint in HINTS {
+        if !hint_triggered(hint, &goal_l) {
+            continue;
+        }
+        hinted = true;
+        let mut hits = rank_hint(tools, &focus, &body, hint, &goal_l, securityish);
+        if hits.iter().any(|hit| !set_aside(&tools[hit.index])) {
+            hits.retain(|hit| !set_aside(&tools[hit.index]));
+        }
+        hits = prefer_subject(tools, &focus, hits, hint, &goal_l);
+        let gap_label = refine_hits(&focus, hint, &goal_l, &mut hits);
+        let nouns = outcome_nouns(&goal_l);
+        for hit in hits.iter_mut() {
+            let text = &focus[hit.index];
+            for word in &nouns {
+                if word_in_focus(text, word) {
+                    hit.score += 2;
+                }
+            }
+            if goal_has(&goal_l, &["convert", "format", "mp4", "mov"])
+                && (contains_phrase(text, "video conversion")
+                    || contains_phrase(text, "transcoding"))
+            {
+                hit.score += 8;
+            }
+        }
+        hits.sort_by(|a, b| {
+            b.score
+                .cmp(&a.score)
+                .then(a.rank.cmp(&b.rank))
+                .then(a.index.cmp(&b.index))
+        });
+        let Some(top) = hits.first() else {
+            let satisfied = roles.iter().any(|role| {
+                tools.iter().enumerate().any(|(index, tool)| {
+                    tool.name == role.pick
+                        && hint_score(&focus[index], &body[index], hint, &goal_l) > 0
+                })
+            });
+            if !satisfied && !gaps.iter().any(|gap| gap == &gap_label) {
+                gaps.push(gap_label);
+            }
+            continue;
+        };
+        if roles.len() >= 6 {
+            continue;
+        }
+        let pick_focus = focus_hits_for_hint(&focus[top.index], hint);
+        let backup = hits.iter().skip(1).find(|hit| {
+            if tools[hit.index].name == tools[top.index].name {
+                return false;
+            }
+            let hits_on_role = focus_hits_for_hint(&focus[hit.index], hint);
+            if hint.accept.is_empty() {
+                hits_on_role > 0 && (pick_focus < 2 || hits_on_role >= pick_focus)
+            } else {
+                hits_on_role > 0 && hits_on_role * 2 >= pick_focus
+            }
+        });
+        let subjects = subject_words(&goal_l);
+        let subject_hits = subjects
+            .iter()
+            .filter(|word| word_in_focus(&focus[top.index], word))
+            .count();
+        let role_confidence = if !subjects.is_empty() && subject_hits > 0 {
+            (subject_hits as f32 / subjects.len() as f32)
+                .max(0.6)
+                .min(1.0)
+        } else if hint.accept.is_empty() {
+            let denom = strong_words(&distinctive_words(hint.search)).len().max(1) as f32;
+            (pick_focus as f32 / denom).clamp(0.0, 1.0)
+        } else {
+            (pick_focus as f32 / 2.0).clamp(0.0, 1.0)
+        };
+        let role_label = if hint.label == "Database"
+            && contains_phrase(&focus[top.index], "context database")
+            && !contains_phrase(&focus[top.index], "postgres")
+        {
+            "Agent context database"
+        } else {
+            hint.label
+        };
+        push_role(
+            &mut roles,
+            role_label,
+            &tools[top.index],
+            backup.map(|hit| tools[hit.index].name.clone()),
+            role_confidence,
+        );
+    }
+
+    if !roles.is_empty() {
+        let build_order = roles.iter().map(|role| role.role.clone()).collect();
+        let scope_note = if securityish {
+            "Test only apps and targets you own or are authorized to test. Do not point these tools at anyone else's system."
+        } else {
+            "Use only the tools named here. They are already on the shelf. A gap means the shelf had nothing that matched that part of the job."
+        };
+        let suggested = suggested_additions(tools, securityish);
+        return StackPlan {
+            goal: goal.trim().to_string(),
+            scope_note: scope_note.to_string(),
+            roles,
+            gaps,
+            suggested_additions: suggested,
+            build_order,
+        };
+    }
+
+    if hinted {
+        let build_order = roles.iter().map(|role| role.role.clone()).collect();
+        return StackPlan {
+            goal: goal.trim().to_string(),
+            scope_note: "Use only the tools named here. They are already on the shelf. A gap means the shelf had nothing that matched that part of the job.".into(),
+            roles,
+            gaps,
+            suggested_additions: suggested_additions(tools, securityish),
+            build_order,
+        };
+    }
+
+    let nouns = outcome_nouns(&goal_l);
+    let building = wants_a_builder(&goal_l);
+    let label = outcome_label(&goal_l);
+    let mut chosen: Option<(i32, usize)> = None;
+    for row in &ranked {
+        let tool = &tools[row.index];
+        if !usable(tool) || set_aside(tool) {
+            continue;
+        }
+        if security_topic(tool)
+            && !securityish
+            && !goal_has(
+                &goal_l,
+                &["password", "credential", "vault", "spyware", "stalker"],
+            )
+        {
+            continue;
+        }
+        let focus = deliver_blob(tool);
+        if building && !is_builder(tool, &focus) {
+            continue;
+        }
+        let specific: Vec<&String> = nouns.iter().filter(|word| word.len() >= 6).collect();
+        let needed: Vec<&String> = if specific.is_empty() {
+            nouns.iter().collect()
+        } else {
+            specific
+        };
+        let hits = if nouns.is_empty() {
+            if word_hits(tool, &words) == 0 {
+                continue;
+            }
+            1
+        } else {
+            if needed.iter().any(|word| !outcome_hit(&focus, word)) {
+                continue;
+            }
+            let count = nouns
+                .iter()
+                .filter(|word| outcome_hit(&focus, word))
+                .count() as i32;
+            if count == 0 {
+                continue;
+            }
+            count
+        };
+        if chosen.map(|(best, _)| hits > best).unwrap_or(true) {
+            chosen = Some((hits, row.index));
+        }
+    }
+    if let Some((_, index)) = chosen {
+        push_role(
+            &mut roles,
+            &label,
+            &tools[index],
+            None,
+            confidence(
+                ranked
+                    .iter()
+                    .find(|row| row.index == index)
+                    .map(|row| row.score)
+                    .unwrap_or(0.0),
+                best_score,
+            ),
+        );
+    } else {
+        gaps.push(label);
+    }
+
+    let suggested = suggested_additions(tools, securityish);
+
+    let build_order = roles.iter().map(|role| role.role.clone()).collect();
+    let scope_note = if securityish {
+        "Test only apps and targets you own or are authorized to test. Do not point these tools at anyone else's system."
+    } else {
+        "Use only the tools named here. They are already on the shelf. A gap means the shelf had nothing that matched that part of the job."
+    };
+
+    StackPlan {
+        goal: goal.trim().to_string(),
+        scope_note: scope_note.to_string(),
+        roles,
+        gaps,
+        suggested_additions: suggested,
+        build_order,
+    }
+}
