@@ -200,6 +200,13 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
     let mut plan = plan_whole(tools, goal, constraints);
     if let Some(clause) = job_clause(goal) {
         let job = plan_whole(tools, &clause, constraints);
+        // The job itself is part of the plan: a part nothing on the shelf
+        // does is a gap, not dropped.
+        for gap in &job.gaps {
+            if !plan.gaps.contains(gap) {
+                plan.gaps.push(gap.clone());
+            }
+        }
         if let Some(role) = job.roles.into_iter().next() {
             let known = plan.roles.iter().any(|have| {
                 have.pick == role.pick

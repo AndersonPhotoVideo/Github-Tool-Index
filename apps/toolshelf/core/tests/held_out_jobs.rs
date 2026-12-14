@@ -153,6 +153,32 @@ fn confidence_separates_right_picks_from_jobs_nothing_fits() {
     assert!(low.is_empty(), "{low:#?}");
 }
 
+/// Naming the query's words is evidence, not proof. GSAP is
+/// "framework-agnostic"; OpenManus is an agent framework that names the
+/// ReAct pattern. When the meaning search says a tool is a weak fit, shared
+/// words alone must not report it as a sure thing.
+#[test]
+fn shared_words_alone_do_not_make_a_pick_sure() {
+    let tools = bundled_tools();
+    let confidence = |query: &str, name: &str| {
+        fused_ranked(&tools, query)
+            .into_iter()
+            .find(|row| tools[row.index].name == name)
+            .and_then(|row| row.confidence())
+            .expect("the meaning model is built in")
+    };
+    for name in ["Remotion", "OpenManus"] {
+        let got = confidence("web framework to build a react app", name);
+        assert!(got <= 0.6, "{name} at {got:.2}");
+    }
+    // A right pick worded unlike the query still clears the fit line.
+    let got = confidence("manage passwords and secrets", "Bitwarden");
+    assert!(got >= 0.5, "Bitwarden at {got:.2}");
+    // And the framework query now has a right answer at the top.
+    let order = relevant_order(&tools, "web framework to build a react app");
+    assert_eq!(tools[order[0]].name, "Next.js");
+}
+
 #[test]
 fn held_out_jobs_find_the_right_tool() {
     let tools = bundled_tools();

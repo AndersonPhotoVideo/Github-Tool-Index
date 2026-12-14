@@ -583,11 +583,19 @@ impl Ranked {
     /// under counts as none, 0.55 and over as sure, with a straight line
     /// between. A right pick worded unlike the query (Bitwarden for "manage
     /// passwords and secrets" fits only 0.25) still shows its named words.
+    ///
+    /// Named words alone lift a tool to at most `NAMED_CAP`: they say it
+    /// likely fits, never that it surely does. GSAP is "framework-agnostic"
+    /// and OpenManus names the ReAct pattern; both name "framework" and
+    /// "react" without being a React framework.
     pub fn confidence(&self) -> Option<f32> {
         let fit = self.fit?;
         let meaning = ((fit - 0.25) / 0.30).clamp(0.0, 1.0);
-        Some(meaning.max(self.named).clamp(0.0, 1.0))
+        Some(meaning.max(self.named.min(Self::NAMED_CAP)).clamp(0.0, 1.0))
     }
+
+    /// The most confidence shared words alone can give.
+    pub const NAMED_CAP: f32 = 0.6;
 }
 
 /// The rare-word share of the query a tool names in its own strong fields,

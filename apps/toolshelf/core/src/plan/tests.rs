@@ -55,6 +55,49 @@ fn a_web_app_gets_the_parts_a_website_gets() {
     assert!(got.iter().any(|pick| pick == "Stripe"), "{got:?}");
 }
 
+/// An app tied to a shop's existing systems gets an integration layer, and
+/// the inventory and sales system is named as a gap while the shelf has none,
+/// whichever brand the shop runs. These used to vanish from the plan.
+#[test]
+fn an_app_tied_to_existing_systems_gets_an_integration_and_names_the_gap() {
+    for goal in [
+        "build an online ordering app for a coffee shop that syncs with our inventory and sales system",
+        "build an app for a coffee shop so customers can place orders online that sends orders to our Toast POS",
+        "build a web app for my store that integrates with our point of sale",
+    ] {
+        let plan = plan_stack(&bundled_tools(), goal, None);
+        let names: Vec<&str> = plan.roles.iter().map(|role| role.pick.as_str()).collect();
+        assert!(
+            names.iter().any(|pick| *pick == "n8n" || *pick == "Zapier"),
+            "{goal}: {names:?}"
+        );
+        assert!(
+            plan.gaps.iter().any(|gap| gap.to_lowercase().contains("inventory")),
+            "{goal}: gaps {:?}",
+            plan.gaps
+        );
+    }
+}
+
+/// The job a plan is for is a gap when nothing on the shelf does it, not
+/// silently dropped.
+#[test]
+fn a_job_clause_nothing_does_is_a_gap() {
+    let plan = plan_stack(
+        &bundled_tools(),
+        "build a website that knits wool sweaters",
+        None,
+    );
+    assert!(!plan.gaps.is_empty(), "{:?}", plan.roles);
+}
+
+/// The web-app plan names the framework the app is written in.
+#[test]
+fn a_web_app_plan_names_its_framework() {
+    let got = picks("build a web app where people order food");
+    assert!(got.iter().any(|pick| pick == "Next.js"), "{got:?}");
+}
+
 #[test]
 fn a_clause_the_plan_already_covers_adds_no_second_pick() {
     let got = picks("build a web scraper that saves to a database");

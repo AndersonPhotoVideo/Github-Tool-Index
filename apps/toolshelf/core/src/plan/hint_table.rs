@@ -753,6 +753,72 @@ pub(super) const HINTS: &[Hint] = &[
         unless: &["backup", "backups", "posting", "social"],
         security_only: false,
     },
+    // An app tied to a system the business already runs (its POS, its
+    // inventory, its books) needs a layer that moves data between them. The
+    // brand does not matter: Toast, Square and an ERP are all reached through
+    // their APIs and webhooks.
+    Hint {
+        any: &[
+            "sync with",
+            "syncs with",
+            "synced with",
+            "integrate with",
+            "integrates with",
+            "connect to our",
+            "connects to our",
+            "sends orders to",
+            "existing system",
+            "point of sale",
+            "pos",
+        ],
+        also: &[],
+        search: "workflow automation connect apps",
+        label: "Integration with existing systems",
+        accept: &["workflow automation", "connect apps"],
+        also_focus: &[],
+        reject: &["penetration", "browser", "instagram"],
+        unless: &["backup", "backups"],
+        security_only: false,
+    },
+    Hint {
+        any: &[
+            "inventory",
+            "stock levels",
+            "point of sale",
+            "pos",
+            "sales system",
+            "erp",
+        ],
+        also: &[],
+        search: "inventory and point of sale system",
+        label: "Inventory and sales system",
+        accept: &["inventory management", "point of sale", "erp", "stock management"],
+        also_focus: &[],
+        reject: &["trading", "stock market", "stock screener", "options chain"],
+        unless: &["stock market", "stocks", "trading"],
+        security_only: false,
+    },
+    Hint {
+        any: WEB_APP,
+        also: &[],
+        search: "react web framework",
+        label: "Web framework",
+        // The accept phrases already keep out GSAP ("framework-agnostic") and
+        // agent frameworks. A reject here would also push those tools aside
+        // in a one-tool search that merely mentions a website.
+        accept: &["react framework", "web framework", "full-stack web"],
+        also_focus: &[],
+        reject: &[],
+        unless: &[
+            "scrape",
+            "scraper",
+            "crawler",
+            "vulnerability",
+            "vulnerabilities",
+            "pentest",
+        ],
+        security_only: false,
+    },
     Hint {
         any: &["local ai", "local model", "local llm", "run a local"],
         also: &[],
