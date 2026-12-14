@@ -3,10 +3,10 @@ use crate::Tool;
 use model2vec_rs::model::StaticModel;
 use std::sync::{Arc, Mutex, OnceLock};
 
-const TOKENIZER: &[u8] = include_bytes!("../.model/tokenizer.json");
-const WEIGHTS: &[u8] = include_bytes!("../.model/model.safetensors");
-const CONFIG: &[u8] = include_bytes!("../.model/config.json");
-const VECTORS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/tool_vectors.bin"));
+static TOKENIZER: &[u8] = include_bytes!("../.model/tokenizer.json");
+static WEIGHTS: &[u8] = include_bytes!("../.model/model.safetensors");
+static CONFIG: &[u8] = include_bytes!("../.model/config.json");
+static VECTORS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/tool_vectors.bin"));
 
 const STOP: &[&str] = &[
     "a", "an", "the", "my", "to", "of", "in", "on", "for", "with", "and", "or", "into", "your",
