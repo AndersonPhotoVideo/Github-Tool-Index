@@ -808,12 +808,12 @@ fn media_and_business_jobs_match_the_outcome() {
         ),
         (
             "color grade footage",
-            &["Blender"][..],
+            &["DaVinci Resolve MCP", "Blender"][..],
             &["Instagirl WAN 2.2", "ImageMagick"][..],
         ),
         (
             "grade the color of a film",
-            &["Blender"][..],
+            &["DaVinci Resolve MCP", "Blender"][..],
             &["Instagirl WAN 2.2", "ImageMagick"][..],
         ),
         (
@@ -1293,7 +1293,8 @@ fn free_filter_keeps_a_real_fit_or_a_gap() {
         eprintln!("PLAN {label}: {:?}", names_of(&plan));
     }
     let searches = [
-        ("color grade footage", &["Blender"][..]),
+        // DaVinci Resolve is the grading tool; Blender was the stand-in before it joined.
+        ("color grade footage", &["DaVinci Resolve MCP", "Blender"][..]),
         ("make a desktop app", &["Tauri"][..]),
         ("compress images", &["ImageMagick"][..]),
         ("add a database to my app", &["Supabase"][..]),
