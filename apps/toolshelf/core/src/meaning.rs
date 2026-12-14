@@ -440,6 +440,55 @@ pub fn mentions_query(tool: &Tool, query: &str) -> bool {
 }
 
 fn keyword_score(tool: &Tool, query: &str) -> i32 {
+    keyword_score_weighted(tool, query, &|_| 1.0)
+}
+
+/// How much each query word counts, from how many tools carry it. A word on
+/// one tool in twenty or fewer counts in full. A word on a third of the shelf,
+/// such as "code" (from "Claude Code"), counts for about a third, so it cannot
+/// outrank the rare words that say what the person wants.
+fn word_weights(tools: &[Tool], terms: &[String]) -> Vec<(String, f32)> {
+    let shelf = tools.len().max(1) as f32;
+    let texts: Vec<String> = tools
+        .iter()
+        .map(|tool| {
+            format!(
+                "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
+                tool.name,
+                tool.summary,
+                tool.keywords.join(" "),
+                tool.outcomes.join(" "),
+                tool.description,
+                tool.how_used,
+                tool.details,
+                tool.use_cases.join(" ")
+            )
+            .to_lowercase()
+        })
+        .collect();
+    terms
+        .iter()
+        .map(|word| {
+            let carried = texts
+                .iter()
+                .filter(|text| word_match(text, word) == 2)
+                .count()
+                .max(1) as f32;
+            let weight = ((shelf / carried).ln() / 20f32.ln()).clamp(0.2, 1.0);
+            (word.clone(), weight)
+        })
+        .collect()
+}
+
+fn weight_of(weights: &[(String, f32)], word: &str) -> f32 {
+    weights
+        .iter()
+        .find(|(known, _)| known == word)
+        .map(|(_, weight)| *weight)
+        .unwrap_or(1.0)
+}
+
+fn keyword_score_weighted(tool: &Tool, query: &str, weight: &dyn Fn(&str) -> f32) -> i32 {
     let name = tool.name.to_lowercase();
     let query = query_text(query);
     if name == query {
@@ -482,15 +531,18 @@ fn keyword_score(tool: &Tool, query: &str) -> i32 {
         if !short {
             exact_terms += 1;
         }
-        if strong_hit == 2 {
-            score += if short { 18 } else { 55 };
+        let points = if strong_hit == 2 {
+            if short { 18 } else { 55 }
         } else if strong_hit == 1 {
-            score += if short { 4 } else { 14 };
+            if short { 4 } else { 14 }
         } else if weak_hit == 2 {
-            score += if short { 4 } else { 10 };
+            if short { 4 } else { 10 }
         } else if weak_hit == 1 {
-            score += 3;
-        }
+            3
+        } else {
+            0
+        };
+        score += (points as f32 * weight(&word)).round() as i32;
         if !short && hit == 2 {
             exact_hits += 1;
         }
@@ -670,11 +722,14 @@ pub fn fused_ranked_mode(tools: &[Tool], query: &str, legacy_only: bool) -> Vec<
             .is_some_and(|packed| row.len() == packed.dim && packed.tools == tools.len())
     });
 
+    let terms = content_terms(&query);
+    let weights = word_weights(tools, &terms);
+    let weight = |word: &str| weight_of(&weights, word);
     let mut keyword: Vec<(i32, usize)> = tools
         .iter()
         .enumerate()
         .filter_map(|(index, tool)| {
-            let score = keyword_score(tool, &query);
+            let score = keyword_score_weighted(tool, &query, &weight);
             (score > 0).then_some((score, index))
         })
         .collect();
@@ -699,7 +754,6 @@ pub fn fused_ranked_mode(tools: &[Tool], query: &str, legacy_only: bool) -> Vec<
     for (rank, (_, index)) in meaning.iter().enumerate() {
         fused[*index] += meaning_weight / (K + rank as f32 + 1.0);
     }
-    let terms = content_terms(&query);
     for (index, tool) in tools.iter().enumerate() {
         if tool.name.to_lowercase() == query {
             fused[index] += 5.0;
@@ -715,8 +769,12 @@ pub fn fused_ranked_mode(tools: &[Tool], query: &str, legacy_only: bool) -> Vec<
             tool.keywords.join(" "),
             tool.outcomes.join(" ")
         );
-        let hits = terms.iter().filter(|word| word_hit(&strong, word)).count();
-        fused[index] += hits as f32 * 0.02;
+        let hit_words: Vec<&String> = terms.iter().filter(|word| word_hit(&strong, word)).collect();
+        let hits = hit_words.len();
+        // Each shared word is a smaller part of a long request, so its bonus
+        // shrinks past three words, the same point where meaning takes the lead.
+        let per_word = 0.02 * 3.0 / (terms.len().max(3) as f32);
+        fused[index] += hit_words.iter().map(|word| weight(word)).sum::<f32>() * per_word;
         if hits == terms.len() {
             fused[index] += 0.05;
         }
@@ -766,6 +824,31 @@ mod tests {
             .take(n)
             .map(|index| tools[index].name.clone())
             .collect()
+    }
+
+    #[test]
+    fn a_word_most_tools_share_does_not_outrank_the_rare_words_of_a_query() {
+        // "code" (from "Claude Code") and "repo" sit on a third of the shelf.
+        // "pull requests" sits on a handful. The handful decides.
+        let picks = top(
+            "automated code review of pull requests and code quality checks for a Rust and JavaScript repo",
+            8,
+        );
+        let place = |name: &str| picks.iter().position(|pick| pick == name).unwrap_or(99);
+        assert_eq!(place("GitHub CLI"), 0, "{picks:?}");
+        assert!(place("TradingView MCP") > place("GitHub CLI"), "{picks:?}");
+        assert!(place("lemo-opuscar") > place("GitHub CLI"), "{picks:?}");
+    }
+
+    #[test]
+    fn shared_words_alone_do_not_carry_a_long_request() {
+        // TradingView MCP shares four words with this request and ranks far
+        // down on meaning. Word overlap alone must not put it in the top five.
+        let picks = top(
+            "automated code review of pull requests and code quality checks for a Rust and JavaScript repo",
+            5,
+        );
+        assert!(!picks.contains(&"TradingView MCP".to_string()), "{picks:?}");
     }
 
     #[test]
