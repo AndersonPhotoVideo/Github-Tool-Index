@@ -12,11 +12,41 @@ const topics = JSON.parse(readFileSync(new URL("../design/topics.json", import.m
 const order = topics.map((topic) => topic.id);
 
 const all = filterEntries(entries, { cats: [], q: "" });
-assert.equal(all.length, 311, "empty filter keeps every entry");
+assert.equal(all.length, entries.length, "empty filter keeps every entry");
+
+const COSTS = new Set(["free", "freemium", "paid", "unknown"]);
+for (const entry of entries) {
+  assert.ok(COSTS.has(entry.cost), `${entry.name} cost`);
+  assert.ok(entry.cost_note, `${entry.name} cost note`);
+  assert.ok(String(entry.cost_source).startsWith("http"), `${entry.name} cost source`);
+}
+for (const cost of ["freemium", "paid", "unknown", "free_only"]) {
+  const matched = filterEntries(entries, { cost });
+  assert.ok(matched.length > 0, cost);
+  const expectTag = cost === "free_only" ? "free" : cost;
+  assert.ok(matched.every((entry) => entry.cost === expectTag), cost);
+}
+const usable = filterEntries(entries, { cost: "free" });
+assert.ok(usable.length > filterEntries(entries, { cost: "free_only" }).length);
+assert.ok(usable.every((entry) => entry.cost === "free" || entry.cost === "freemium"));
+assert.equal(filterEntries(entries, { cost: "" }).length, entries.length);
+assert.equal(filterEntries(entries, { cost: "nope" }).length, entries.length, "an unknown filter does not change the list");
+const free3d = filterEntries(entries, { cats: ["3d"], cost: "free_only" });
+assert.ok(free3d.every((entry) => entry.cost === "free" && entry.topics.includes("3d")));
+
+const uiDir = new URL("../apps/toolshelf/ui/", import.meta.url);
+const stateSrc = readFileSync(new URL("app-state.js", uiDir), "utf8");
+const toolsSrc = readFileSync(new URL("app-tools.js", uiDir), "utf8");
+// The desktop app's filter rules live in Rust (shelf_core::list_view, tested
+// there against this file's viewer/filter.js). The page only asks for them.
+assert.match(toolsSrc, /invoke\("list_view"/, "app-tools.js asks Rust for the list");
+for (const rule of ["function filterEntries", "function entryMatchesCost", 'tag === "freemium"']) {
+  assert.ok(!toolsSrc.includes(rule) && !stateSrc.includes(rule), `the app page holds no copy of the filter: ${rule}`);
+}
 
 const grouped = groupEntries(all, [], order);
 const groupedNames = new Set(grouped.flatMap((group) => group.items.map((entry) => entry.name)));
-assert.equal(groupedNames.size, 311, "every entry appears in the everything view");
+assert.equal(groupedNames.size, entries.length, "every entry appears in the everything view");
 const animationGroup = grouped.find((group) => group.id === "animation");
 assert.equal(
   animationGroup.items.length,
@@ -25,7 +55,7 @@ assert.equal(
 );
 
 const three = filterEntries(entries, { cats: ["3d"], q: "" });
-assert.ok(three.length > 0 && three.length < 258);
+assert.ok(three.length > 0 && three.length < entries.length);
 assert.ok(three.every((entry) => entry.topics.includes("3d")), "3D filter returned a non-3D item");
 
 const names = new Set(three.map((entry) => entry.name));
@@ -41,7 +71,7 @@ const both = filterEntries(entries, { cats: ["3d", "money"], q: "" });
 const overlap = three.filter((entry) => entry.topics.includes("money")).length;
 assert.equal(both.length, three.length + money.length - overlap);
 assert.ok(both.every((entry) => entry.topics.includes("3d") || entry.topics.includes("money")));
-assert.ok(both.length < 258);
+assert.ok(both.length < entries.length);
 
 const searched = filterEntries(entries, { cats: ["3d"], q: "blender" });
 assert.ok(searched.length >= 1);
@@ -49,7 +79,7 @@ assert.ok(searched.every((entry) => entry.topics.includes("3d")));
 assert.ok(searched.some((entry) => entry.name === "Blender"));
 
 const animation = filterEntries(entries, { cats: ["animation"], q: "" });
-assert.ok(animation.length > 0 && animation.length < 258);
+assert.ok(animation.length > 0 && animation.length < entries.length);
 assert.ok(animation.every((entry) => entry.topics.includes("animation")));
 for (const required of ["GSAP", "Remotion", "Blender", "lemo-opuscar"]) {
   assert.ok(animation.some((entry) => entry.name === required), `Animation missed ${required}`);

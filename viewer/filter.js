@@ -13,10 +13,25 @@ export const KIND_LABEL = {
   library: "Library",
 };
 
-export function filterEntries(entries, { cats = [], q = "" } = {}) {
+const COST_FILTERS = new Set(["free", "free_only", "freemium", "paid", "unknown"]);
+
+function entryMatchesCost(entry, cost) {
+  const want = String(cost || "").trim().toLowerCase();
+  if (!COST_FILTERS.has(want)) return true;
+  const tag = String(entry.cost || "").toLowerCase();
+  if (want === "free") return tag === "free" || tag === "freemium";
+  if (want === "free_only") return tag === "free";
+  return tag === want;
+}
+
+export function filterEntries(entries, { cats = [], q = "", cost = "" } = {}) {
   const selected = new Set(cats.filter(Boolean));
   const query = q.trim().toLowerCase();
+  const want = String(cost || "").trim().toLowerCase();
   return entries.filter((entry) => {
+    if (!entryMatchesCost(entry, want)) {
+      return false;
+    }
     if (selected.size > 0 && !entry.topics.some((topic) => selected.has(topic))) {
       return false;
     }

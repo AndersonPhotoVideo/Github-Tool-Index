@@ -1,7 +1,7 @@
 # Proposals
 
 Ideas for later, and repos that are not in the shelf yet.
-Nothing in this file was added to `tools.jsonl`. Tyler decides what joins.
+Nothing in this file was added to `tools.jsonl`. The maintainer decides what joins. To suggest a tool, open a **Suggest a tool** issue.
 
 Checked against GitHub on Dec 8, 2026. "Active" here means the repo is not
 archived and had a commit in the last few months. Stars are the count that day.
@@ -41,7 +41,7 @@ and Open Generative AI are the same repo. The card can say "Same as …".
 would help: 3D, Pictures & video, Skills. They are bookmarks, not a second filter.
 
 **Keep the install gate.** The page should never grow an Install button.
-`AGENTS.md` still stands: recommend, and wait for Tyler's go.
+`AGENTS.md` still stands: recommend, and wait for the person's yes.
 
 **AutoGen's successor.** `microsoft/autogen` is archived (last commit Nov 12, 2026,
 about 62k stars). Microsoft now pushes

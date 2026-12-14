@@ -1,0 +1,45 @@
+name: Trending lists
+
+# Once a day, build trending.json (the lists behind the shelf's Trending on
+# GitHub view) and publish it on its own branch, trending-data. The branch
+# holds one commit, replaced each day, so main gets no daily commits.
+on:
+  schedule:
+    - cron: '17 10 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trending
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch yesterday's lists, if there are any
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/trending-data/trending.json" -o previous.json || rm -f previous.json
+      - name: Build today's lists
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f previous.json ]; then
+            python3 scripts/build_trending.py out.json --previous previous.json
+          else
+            python3 scripts/build_trending.py out.json
+          fi
+      - name: Publish on the trending-data branch
+        run: |
+          mkdir publish
+          cp out.json publish/trending.json
+          cd publish
+          git init -q -b trending-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add trending.json
+          git commit -q -m "Trending lists for $(date -u +%Y-%m-%d)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" trending-data

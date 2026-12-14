@@ -4318,6 +4318,7 @@ dependencies = [
  "shelf-core",
  "tauri",
  "tauri-build",
+ "toolshelf-router",
  "ureq",
 ]
 

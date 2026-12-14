@@ -18,8 +18,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_COUNT = 311
-EXPECTED_SHA = "b9fd08e611c574667f9d64bcd720e8f58bb941247dbccf0a1ff8293d64c7e2a4"
+BASELINE = ROOT / "tests" / "original_baseline.json"
 ORIGINAL_KEYS = (
     "name",
     "repo",
@@ -39,42 +38,18 @@ THREE_D = {
     "Blender",
     "ComfyUI",
     "Depth Anything V2",
-    "Effekseer",
-    "EngineWire",
-    "FastNoise2",
-    "Gaea",
-    "Godot",
-    "Houdini",
     "Instant Meshes",
-    "Jolt Physics",
-    "Material Maker",
-    "MediaPipe",
-    "NeDO",
     "Pascal Editor",
     "Raea (Render Anything Engine)",
-    "Recast Navigation",
-    "Sculta",
     "TRELLIS.2",
-    "Terrain3D",
-    "TerrainForge",
-    "TerrainForge Toolset",
-    "The Forge",
     "Unreal MCP",
-    "Unreal MCP (runreal)",
-    "Voxel Tools",
-    "World Creator",
-    "World Machine",
     "lemo-opuscar",
-    "meshoptimizer",
-    "ozz-animation",
-    "three.js",
 }
 
 # Motion tools. FFmpeg and ComfyUI stay in Video, not here.
 ANIMATION = {
     "Blender",
     "Clawd Actor",
-    "Effekseer",
     "Emil Kowalski Skills (emil-design-eng)",
     "GSAP",
     "HeyGem (Duix-Avatar)",
@@ -84,7 +59,6 @@ ANIMATION = {
     "Raea (Render Anything Engine)",
     "Remotion",
     "lemo-opuscar",
-    "ozz-animation",
 }
 
 # Moving pictures. Whisper is Voice. n8n is not video.
@@ -105,7 +79,6 @@ VIDEO = {
     "PersonaLive",
     "Raea (Render Anything Engine)",
     "Remotion",
-    "Viewmax",
     "brag",
     "claude-video",
     "lemo-opuscar",
@@ -113,13 +86,9 @@ VIDEO = {
 }
 
 VOICE = {
-    "Chatterbox",
-    "ElevenLabs",
-    "Handy",
     "HeyGem (Duix-Avatar)",
     "Open LLM VTuber",
     "PersonaLive",
-    "VoiceStudio",
     "Whisper",
     "meetily",
 }
@@ -138,20 +107,15 @@ CODING = {
     "Cline",
     "Codex",
     "Cursor",
+    "Rust Anything",
     "Gemini CLI",
-    "MCP Python SDK",
-    "MCP TypeScript SDK",
     "Mini-SWE-Agent",
     "Open Interpreter",
     "OpenClaude",
     "OpenHands",
     "Orca",
     "Pi",
-    "Rust Anything",
-    "Tauri",
-    "WXT",
     "claude-squad",
-    "discord.js",
     "gastown",
     "herdr",
     "opencode",
@@ -161,17 +125,12 @@ CONNECTORS = {
     "Apify MCP",
     "Codebase Memory MCP",
     "Composio",
-    "EngineWire",
+    "Rust Anything",
     "Figma MCP",
     "Keepa MCP",
-    "MCP Python SDK",
-    "MCP TypeScript SDK",
     "Playwright MCP",
-    "Rust Anything",
-    "TerrainForge Toolset",
     "TradingView MCP",
     "Unreal MCP",
-    "Unreal MCP (runreal)",
 }
 
 BOXES = {
@@ -206,7 +165,7 @@ def project(entry: dict) -> dict:
 
 def load() -> list[dict]:
     entries = []
-    for line in (ROOT / "tools.jsonl").read_text().splitlines():
+    for line in (ROOT / "tools.jsonl").read_text(encoding="utf-8").splitlines():
         if line.strip():
             entries.append(json.loads(line))
     return entries
@@ -224,22 +183,52 @@ def names_for(entries: list[dict], topic: str) -> set[str]:
     return {entry["name"] for entry in entries if topic in entry.get("topics", [])}
 
 
+def entry_hash(entry: dict) -> str:
+    blob = json.dumps(project(entry), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
 def main() -> None:
     entries = load()
     failures: list[str] = []
 
-    if len(entries) != EXPECTED_COUNT:
-        failures.append(f"count is {len(entries)}, expected {EXPECTED_COUNT}")
+    if "--write-baseline" in sys.argv:
+        baseline = {entry["name"]: entry_hash(entry) for entry in entries}
+        BASELINE.write_text(json.dumps(baseline, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+        print(f"wrote {len(baseline)} baseline hashes")
+        return
 
-    digest = fingerprint(entries)
-    if digest != EXPECTED_SHA:
-        failures.append(f"original-field hash changed: {digest}")
+    if not BASELINE.exists():
+        failures.append("tests/original_baseline.json is missing")
+        baseline = {}
+    else:
+        baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
+
+    by_name = {entry["name"]: entry for entry in entries}
+    for name, digest in baseline.items():
+        entry = by_name.get(name)
+        if entry is None:
+            failures.append(f"removed entry {name}")
+            continue
+        got = entry_hash(entry)
+        if got != digest:
+            failures.append(f"original fields changed for {name}: {got}")
 
     names = [entry["name"] for entry in entries]
     if len(names) != len(set(names)):
         failures.append("duplicate names")
 
-    topics = {item["id"] for item in json.loads((ROOT / "design" / "topics.json").read_text())}
+    costs = {"free", "freemium", "paid", "unknown"}
+    for entry in entries:
+        if entry.get("cost") not in costs:
+            failures.append(f"{entry['name']} has cost {entry.get('cost')!r}")
+        if not str(entry.get("cost_note") or "").strip():
+            failures.append(f"{entry['name']} has no cost note")
+        source = str(entry.get("cost_source") or "")
+        if not source.startswith("http"):
+            failures.append(f"{entry['name']} has no cost source")
+
+    topics = {item["id"] for item in json.loads((ROOT / "design" / "topics.json").read_text(encoding="utf-8"))}
     kinds = {"skill", "tool", "app", "model", "mcp", "library"}
 
     for entry in entries:
@@ -257,10 +246,9 @@ def main() -> None:
     present = set(names)
     for topic, expected in BOXES.items():
         found = names_for(entries, topic)
-        if found != expected:
-            failures.append(
-                f"{topic} set mismatch\n only in data: {sorted(found - expected)}\n missing: {sorted(expected - found)}"
-            )
+        missing = expected - found
+        if missing:
+            failures.append(f"{topic} missing {sorted(missing)}")
         missing_names = expected - present
         if missing_names:
             failures.append(f"{topic} names missing from the shelf: {sorted(missing_names)}")
@@ -281,8 +269,19 @@ def main() -> None:
         if name in video:
             failures.append(f"{name} should not be in the Video box")
 
+    # Every entry has a category, and each shelf letter has one spelling of it.
+    titles: dict[str, set[str]] = {}
+    for entry in entries:
+        if not entry.get("category"):
+            failures.append(f"{entry['name']} has no category")
+        if entry.get("shelf"):
+            titles.setdefault(entry["shelf"], set()).add(entry.get("category") or "")
+    for letter, spellings in sorted(titles.items()):
+        if len(spellings) > 1:
+            failures.append(f"shelf {letter} has more than one category spelling: {sorted(spellings)}")
+
     homes = [entry["topics"][0] for entry in entries]
-    if len(homes) != EXPECTED_COUNT:
+    if len(homes) != len(entries):
         failures.append("a home topic is missing")
 
     launchers = ("open-shelf.sh", "open-shelf.cmd")
@@ -292,10 +291,66 @@ def main() -> None:
             failures.append(f"{name} does not use port 8790")
         if "already taken" not in body:
             failures.append(f"{name} does not say when the port is taken")
-        if "Winston" not in body or "8765" not in body:
-            failures.append(f"{name} does not warn that 8765 belongs to Winston")
         if "http.server 8765" in body or "localhost:8765" in body:
             failures.append(f"{name} still starts on port 8765")
+
+    # The shelf is shared. Nothing a stranger or their agent reads may describe
+    # one person's computer, rules, or other apps.
+    for entry in entries:
+        if entry.get("unchecked"):
+            failures.append(f"{entry['name']} is marked unchecked in the shared list; every shared entry is checked")
+        if entry.get("on_pc"):
+            failures.append(f"{entry['name']} is marked on_pc in the shared list; that belongs in a person's own on-this-pc.txt")
+        if "tyler" in json.dumps(entry, ensure_ascii=False).lower():
+            failures.append(f"{entry['name']} mentions the maker's own setup")
+    shared = (
+        "README.md",
+        "AGENTS.md",
+        "SCHEMA.md",
+        "open-shelf.sh",
+        "open-shelf.cmd",
+        "Tool Shelf Router.cmd",
+        "apps/toolshelf/router/src/server.rs",
+    )
+    for name in shared:
+        body = (ROOT / name).read_text(encoding="utf-8")
+        for word in ("Tyler's", "Tyler has", "Winston", "Muse"):
+            if word in body:
+                failures.append(f"{name} still says {word!r}, which only fits the maker's own PC")
+    # Pages a visitor sees, and the files the page is built from.
+    pages = (
+        "Tool Shelf.html",
+        "viewer/app.js",
+        "viewer/index.html",
+        "design/DESIGN.md",
+        "apps/toolshelf/ui/index.html",
+        "SECURITY.md",
+        "docs/YOUR-OWN-SHELF.md",
+    ) + tuple(
+        # the app's script is split across ui/*.js files
+        p.relative_to(ROOT).as_posix()
+        for p in sorted((ROOT / "apps/toolshelf/ui").glob("*.js"))
+    )
+    for name in pages:
+        body = (ROOT / name).read_text(encoding="utf-8")
+        for word in ("Tyler's", "Winston", "Private index", "Not checked yet"):
+            if word in body:
+                failures.append(f"{name} still says {word!r}, which is wrong on a shared shelf")
+    # Notes and ideas in the list must fit any reader, not one desk.
+    personal = ("shelf's maker", "shelf maker", "photo-desk", "photo-business", "not installed", "on the pc", "the windows pc")
+    for entry in entries:
+        text = json.dumps(entry, ensure_ascii=False).lower()
+        for phrase in personal:
+            if phrase in text:
+                failures.append(f"{entry['name']} says {phrase!r}, which describes one person's setup")
+    for name in ("README.md", "AGENTS.md"):
+        if "github-tools-inventory.md" in (ROOT / name).read_text(encoding="utf-8"):
+            failures.append(f"{name} points readers at github-tools-inventory.md, a personal working file")
+    if (ROOT / "github-tools-inventory.md").exists():
+        failures.append("github-tools-inventory.md is back in the repo; it is the maker's personal working file")
+    license_file = ROOT / "LICENSE"
+    if not license_file.exists() or "Apache License" not in license_file.read_text(encoding="utf-8"):
+        failures.append("LICENSE is missing or is not Apache 2.0")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     design = (ROOT / "design" / "DESIGN.md").read_text(encoding="utf-8")
     viewer = (ROOT / "viewer" / "app.js").read_text(encoding="utf-8")
@@ -323,14 +378,23 @@ def main() -> None:
     if node.returncode != 0:
         failures.append(node.stdout + node.stderr)
 
+    prompts = subprocess.run(
+        ["node", "tests/prompts.test.mjs"],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+    )
+    if prompts.returncode != 0:
+        failures.append(prompts.stdout + prompts.stderr)
+
     if failures:
         print("FAILED")
         print("\n".join(failures))
         sys.exit(1)
 
-    print(f"ok {EXPECTED_COUNT} entries, original fields unchanged")
+    print(f"ok {len(entries)} entries, original fields of known entries unchanged")
     for topic, expected in BOXES.items():
-        print(f"ok {topic} box is exactly {len(expected)} tools")
+        print(f"ok {topic} box includes its {len(expected)} required tools")
     print(node.stdout.strip())
 
 

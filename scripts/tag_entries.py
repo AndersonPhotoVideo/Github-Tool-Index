@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PATH = ROOT / "tools.jsonl"
-TOPICS = json.loads((ROOT / "design" / "topics.json").read_text())
+TOPICS = json.loads((ROOT / "design" / "topics.json").read_text(encoding="utf-8"))
 TOPIC_IDS = {item["id"] for item in TOPICS}
 
 SHELF_TOPIC = {
@@ -286,7 +286,7 @@ def kind_for(entry: dict) -> str:
 
 
 def main() -> None:
-    lines = PATH.read_text().splitlines()
+    lines = PATH.read_text(encoding="utf-8").splitlines()
     entries = [json.loads(line) for line in lines if line.strip()]
     out_lines = []
     for entry in entries:
@@ -301,7 +301,7 @@ def main() -> None:
         original["kind"] = kind
         original["topics"] = topics
         out_lines.append(json.dumps(original, ensure_ascii=False, separators=(", ", ": ")))
-    PATH.write_text("\n".join(out_lines) + "\n")
+    PATH.write_text("\n".join(out_lines) + "\n", encoding="utf-8", newline="\n")
     print(f"tagged {len(out_lines)} entries")
 
 

@@ -185,7 +185,7 @@ def main() -> None:
         else:
             partial += 1
         out_lines.append(json.dumps(entry, ensure_ascii=False, separators=(", ", ": ")))
-    PATH.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
+    PATH.write_text("\n".join(out_lines) + "\n", encoding="utf-8", newline="\n")
     print(f"full {full} partial {partial}")
 
 
