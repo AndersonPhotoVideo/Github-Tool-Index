@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_COUNT = 311
-EXPECTED_SHA = "debb3309c7dc54101f65f74af48d81955d3fc0eb1807272e9484a2fedf560988"
+EXPECTED_SHA = "b9fd08e611c574667f9d64bcd720e8f58bb941247dbccf0a1ff8293d64c7e2a4"
 ORIGINAL_KEYS = (
     "name",
     "repo",
