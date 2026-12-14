@@ -355,13 +355,29 @@ fn router_start() -> Result<String, String> {
     Ok("on".into())
 }
 
+/// Stops the router this app started, if any. Routers started any other way
+/// (another ToolShelfRouter.exe copy, a Claude session) are never in `ROUTER`.
+fn stop_router() -> Result<(), String> {
+    let child = ROUTER.lock().map_err(|err| err.to_string())?.take();
+    if let Some(mut child) = child {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn router_stop() -> Result<String, String> {
-    let mut slot = ROUTER.lock().map_err(|err| err.to_string())?;
-    if let Some(mut child) = slot.take() {
-        let _ = child.kill();
-    }
+    stop_router()?;
     Ok("off".into())
+}
+
+/// Closing the app must not leave its router running: an orphan keeps port
+/// 8792 and locks target\release\ToolShelfRouter.exe.
+fn handle_run_event(event: &tauri::RunEvent) {
+    if let tauri::RunEvent::Exit = event {
+        let _ = stop_router();
+    }
 }
 
 #[tauri::command]
@@ -473,6 +489,37 @@ pub fn run() {
             open_repo,
             shelf_self_test_result
         ])
-        .run(tauri::generate_context!())
-        .expect("ToolShelf failed to start");
+        .build(tauri::generate_context!())
+        .expect("ToolShelf failed to start")
+        .run(|_app, event| handle_run_event(&event));
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    fn pid_alive(pid: u32) -> bool {
+        let out = std::process::Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/NH"])
+            .output()
+            .expect("tasklist runs");
+        String::from_utf8_lossy(&out.stdout).contains(&pid.to_string())
+    }
+
+    #[test]
+    fn app_exit_stops_the_router_it_started() {
+        let child = std::process::Command::new("ping")
+            .args(["-n", "120", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .expect("stand-in router starts");
+        let pid = child.id();
+        *ROUTER.lock().unwrap() = Some(child);
+        assert!(pid_alive(pid));
+
+        handle_run_event(&tauri::RunEvent::Exit);
+
+        assert!(ROUTER.lock().unwrap().is_none());
+        assert!(!pid_alive(pid), "router {pid} still running after the app exited");
+    }
 }
