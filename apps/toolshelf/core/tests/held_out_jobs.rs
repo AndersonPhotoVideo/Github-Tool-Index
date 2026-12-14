@@ -3,7 +3,7 @@
 //! and plan_stack must pick at least one right tool for each whole job.
 //! A miss list is printed so a regression names the job it broke.
 
-use shelf_core::{bundled_tools, plan_stack, relevant_order};
+use shelf_core::{bundled_tools, fused_ranked, plan_stack, relevant_order};
 
 const ROUTE: &[(&str, &[&str])] = &[
     ("remove the background from a product photo", &["rembg"]),
@@ -99,6 +99,59 @@ const PLAN: &[(&str, &[&str])] = &[
     // The site is the wrapper. The job is the cutout, so the plan must name a cutout tool.
     ("build a website that removes the background from product photos", &["rembg"]),
 ];
+
+/// Jobs nothing on the shelf does. route_tool may still list a first place,
+/// but its confidence must say it does not fit.
+const NO_FIT: &[&str] = &[
+    "bake a sourdough bread",
+    "file my taxes in germany",
+    "train my dog to sit",
+    "book a flight to tokyo",
+    "knit a wool sweater",
+    "repair a leaking kitchen faucet",
+    "write a wedding speech for my brother",
+    "find a good dentist near me",
+    "learn to play the guitar",
+    "plan a vegetarian meal for the week",
+    "fix the brakes on my bike",
+    "choose a paint color for my bedroom",
+    "get rid of ants in the kitchen",
+    "what should i name my cat",
+    "renew my passport",
+];
+
+fn top_confidence(tools: &[shelf_core::Tool], query: &str) -> (String, f32) {
+    let ranked = fused_ranked(tools, query);
+    let top = relevant_order(tools, query)
+        .first()
+        .copied()
+        .unwrap_or(ranked[0].index);
+    let confidence = ranked
+        .iter()
+        .find(|row| row.index == top)
+        .and_then(|row| row.confidence())
+        .expect("the meaning model is built in");
+    (tools[top].name.clone(), confidence)
+}
+
+#[test]
+fn confidence_separates_right_picks_from_jobs_nothing_fits() {
+    let tools = bundled_tools();
+    let mut low = Vec::new();
+    for (query, want) in ROUTE {
+        let (name, confidence) = top_confidence(&tools, query);
+        if want.contains(&name.as_str()) && confidence < 0.3 {
+            low.push(format!("{query:?}: {name} at {confidence:.2}"));
+        }
+    }
+    for query in NO_FIT {
+        let (name, confidence) = top_confidence(&tools, query);
+        if confidence > 0.1 {
+            low.push(format!("no fit {query:?}: {name} at {confidence:.2}"));
+        }
+    }
+    assert!(low.is_empty(), "{low:#?}");
+}
 
 #[test]
 fn held_out_jobs_find_the_right_tool() {

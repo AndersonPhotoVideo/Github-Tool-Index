@@ -558,6 +558,72 @@ pub struct Ranked {
     pub index: usize,
     pub score: f32,
     pub keyword: i32,
+    /// How close the tool's text is to the query in meaning (cosine of its
+    /// best whole-text chunk). `None` when the meaning model is not loaded.
+    /// Unlike `score`, it does not depend on what else is on the shelf.
+    pub fit: Option<f32>,
+    /// The rare-word share of the query that the tool names in its own name,
+    /// summary, keywords or outcomes, counted only when it names two or more
+    /// of the query's words. One shared word is a coincidence; two is evidence.
+    pub named: f32,
+}
+
+impl Ranked {
+    /// How sure the shelf is that this tool does the job, 0 to 1, on its own
+    /// terms rather than against the other tools. `None` without the meaning
+    /// model.
+    ///
+    /// Measured on the shelf: right picks for plain jobs fit 0.32 to 0.72 in
+    /// meaning, and first places for jobs nothing on the shelf does (bake
+    /// bread, file taxes, name a cat) fit 0.10 to 0.26. So a fit of 0.25 and
+    /// under counts as none, 0.55 and over as sure, with a straight line
+    /// between. A right pick worded unlike the query (Bitwarden for "manage
+    /// passwords and secrets" fits only 0.25) still shows its named words.
+    pub fn confidence(&self) -> Option<f32> {
+        let fit = self.fit?;
+        let meaning = ((fit - 0.25) / 0.30).clamp(0.0, 1.0);
+        Some(meaning.max(self.named).clamp(0.0, 1.0))
+    }
+}
+
+/// The rare-word share of the query a tool names in its own strong fields,
+/// or 0 when it names fewer than two of the query's words.
+fn named_share(tool: &Tool, weights: &[(String, f32)]) -> f32 {
+    let strong = format!(
+        "{}\n{}\n{}\n{}",
+        tool.name,
+        tool.summary,
+        tool.keywords.join(" "),
+        tool.outcomes.join(" ")
+    )
+    .to_lowercase();
+    let named: Vec<f32> = weights
+        .iter()
+        .filter(|(word, _)| word_match(&strong, word) == 2)
+        .map(|(_, weight)| *weight)
+        .collect();
+    if named.len() < 2 {
+        return 0.0;
+    }
+    let total: f32 = weights.iter().map(|(_, weight)| weight).sum();
+    (named.iter().sum::<f32>() / total.max(1e-6)).clamp(0.0, 1.0)
+}
+
+/// Cosine of each tool's best whole-text chunk against the query.
+fn meaning_fit(packed: &Packed, query: &[f32], n_tools: usize) -> Vec<f32> {
+    let query_norm = query.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-6);
+    let mut best = vec![0f32; n_tools];
+    for index in 0..packed.owners.len() {
+        let owner = packed.owners[index] as usize;
+        if owner >= n_tools || packed.methods[index] != 0 {
+            continue;
+        }
+        let row = &packed.data[index * packed.dim..(index + 1) * packed.dim];
+        let row_norm = row.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-6);
+        let dot: f32 = row.iter().zip(query).map(|(a, b)| a * b).sum();
+        best[owner] = best[owner].max(dot / (row_norm * query_norm));
+    }
+    best
 }
 
 /// Rank tools by the original one-text chunk. The other chunking methods
@@ -704,6 +770,8 @@ pub fn fused_ranked_mode(tools: &[Tool], query: &str, legacy_only: bool) -> Vec<
                 index,
                 score: 0.0,
                 keyword: 0,
+                fit: None,
+                named: 0.0,
             })
             .collect();
     }
@@ -736,8 +804,10 @@ pub fn fused_ranked_mode(tools: &[Tool], query: &str, legacy_only: bool) -> Vec<
     keyword.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
 
     let mut meaning: Vec<(f32, usize)> = Vec::new();
+    let mut fits: Option<Vec<f32>> = None;
     if let (Some(packed), Some(embedded)) = (packed.as_ref(), embedded.as_ref()) {
         meaning = method_fusion(packed, embedded, tools.len(), legacy_only);
+        fits = Some(meaning_fit(packed, embedded, tools.len()));
     }
 
     let content_words = query
@@ -790,6 +860,8 @@ pub fn fused_ranked_mode(tools: &[Tool], query: &str, legacy_only: bool) -> Vec<
             index,
             score: fused[index],
             keyword: keyword_score(&tools[index], &query),
+            fit: fits.as_ref().map(|fits| fits[index]),
+            named: named_share(&tools[index], &weights),
         })
         .collect();
     order.sort_by(|a, b| {

@@ -1,6 +1,17 @@
 use super::*;
 use crate::bundled_tools;
 
+#[test]
+fn a_plan_for_a_job_nothing_fits_does_not_claim_a_sure_pick() {
+    let tools = bundled_tools();
+    for goal in ["bake a sourdough bread", "train my dog to sit", "learn to play the guitar"] {
+        let plan = plan_stack(&tools, goal, None);
+        for role in &plan.roles {
+            assert!(role.confidence <= 0.2, "{goal}: {} at {}", role.pick, role.confidence);
+        }
+    }
+}
+
 fn picks(goal: &str) -> Vec<String> {
     plan_stack(&bundled_tools(), goal, None)
         .roles

@@ -125,13 +125,8 @@ fn why_line(tool: &Tool) -> String {
     }
 }
 
-fn pick_json(tools: &[Tool], index: usize, score: f32, best: f32, alts: &[usize]) -> Value {
+fn pick_json(tools: &[Tool], index: usize, confidence: f32, alts: &[usize]) -> Value {
     let tool = &tools[index];
-    let confidence = if best <= 0.0 {
-        0.0
-    } else {
-        (score / best).clamp(0.0, 1.0)
-    };
     json!({
         "name": tool.name,
         "why": why_line(tool),
@@ -265,7 +260,7 @@ impl Shelf {
     }
 
     #[tool(
-        description = "Pick the best single tool on the shelf for one query. Uses the same meaning search as the Tool Shelf app. Returns ranked picks with why, confidence, how to use it, whether it is on this PC, and alternatives. If the pick is an MCP server, the result includes how to connect it. Call plan_stack instead when the person is starting a whole project or job. Optional cost filters the shelf first. cost free means usable at no cost, including freemium. cost free_only is the strict free tag. A filtered query with no relevant match returns no picks. Unknown-cost matches are listed separately."
+        description = "Pick the best single tool on the shelf for one query. Uses the same meaning search as the Tool Shelf app. Returns ranked picks with why, confidence (0 to 1: how well the pick fits the query on its own, not just that it came first; under 0.2 means nothing on the shelf likely does the job), how to use it, whether it is on this PC, and alternatives. If the pick is an MCP server, the result includes how to connect it. Call plan_stack instead when the person is starting a whole project or job. Optional cost filters the shelf first. cost free means usable at no cost, including freemium. cost free_only is the strict free tag. A filtered query with no relevant match returns no picks. Unknown-cost matches are listed separately."
     )]
     fn route_tool(
         &self,
@@ -310,19 +305,18 @@ impl Shelf {
             .take(top_k)
             .enumerate()
             .map(|(place, index)| {
-                let score = ranked
-                    .iter()
-                    .find(|row| row.index == *index)
-                    .map(|row| row.score)
-                    .unwrap_or(0.0);
+                let row = ranked.iter().find(|row| row.index == *index);
+                // How well the pick fits the query on its own terms. Without
+                // the meaning model, fall back to its score against the best one.
+                let confidence = match row.and_then(|row| row.confidence()) {
+                    Some(confidence) => confidence,
+                    None => {
+                        let score = row.map(|row| row.score).unwrap_or(0.0);
+                        if best <= 0.0 { 0.0 } else { (score / best).clamp(0.0, 1.0) }
+                    }
+                };
                 let alts: Vec<usize> = order.iter().skip(place + 1).take(2).copied().collect();
-                pick_json(
-                    tools,
-                    *index,
-                    score.max(best * 0.01),
-                    best.max(score),
-                    &alts,
-                )
+                pick_json(tools, *index, confidence, &alts)
             })
             .collect();
         text_result(json!({
@@ -620,6 +614,33 @@ mod tests {
         let value = serde_json::to_value(result.expect("tool answers")).unwrap();
         let text = value["content"][0]["text"].as_str().expect("text block");
         serde_json::from_str(text).unwrap()
+    }
+
+    fn top_confidence(shelf: &Shelf, query: &str) -> Option<f64> {
+        let got = payload(shelf.route_tool(Parameters(RouteArgs {
+            query: query.into(),
+            top_k: Some(3),
+            constraints: None,
+            cost: None,
+        })));
+        got["picks"][0]["confidence"].as_f64()
+    }
+
+    #[test]
+    fn confidence_says_how_well_the_pick_fits_not_only_that_it_came_first() {
+        let shelf = Shelf::with_tools(Arc::new(bundled_tools()));
+        let sure = top_confidence(&shelf, "remove the background from a product photo");
+        assert!(sure.is_some_and(|c| c >= 0.8), "rembg fits: {sure:?}");
+        // Bitwarden is worded unlike the query, so its meaning fit is low,
+        // but it names both "passwords" and "secrets" itself.
+        let named = top_confidence(&shelf, "manage passwords and secrets");
+        assert!(named.is_some_and(|c| c >= 0.5), "Bitwarden fits: {named:?}");
+        // Nothing on the shelf bakes bread or files taxes. A first place
+        // that does not fit must not be reported as a sure thing.
+        for query in ["bake a sourdough bread", "file my taxes in germany", "train my dog to sit"] {
+            let weak = top_confidence(&shelf, query);
+            assert!(weak.map_or(true, |c| c <= 0.2), "{query}: {weak:?}");
+        }
     }
 
     #[test]

@@ -417,20 +417,13 @@ pub(super) fn plan_whole(tools: &[Tool], goal: &str, constraints: Option<&str>) 
         }
     }
     if let Some((_, index)) = chosen {
-        push_role(
-            &mut roles,
-            &label,
-            &tools[index],
-            None,
-            confidence(
-                ranked
-                    .iter()
-                    .find(|row| row.index == index)
-                    .map(|row| row.score)
-                    .unwrap_or(0.0),
-                best_score,
-            ),
-        );
+        let row = ranked.iter().find(|row| row.index == index);
+        // How well the pick fits the goal on its own terms; without the
+        // meaning model, its score against the best one.
+        let sure = row.and_then(|row| row.confidence()).unwrap_or_else(|| {
+            confidence(row.map(|row| row.score).unwrap_or(0.0), best_score)
+        });
+        push_role(&mut roles, &label, &tools[index], None, sure);
     } else {
         gaps.push(label);
     }
