@@ -38,6 +38,23 @@ fn a_website_that_does_a_job_also_gets_the_tool_for_that_job() {
     assert!(got.len() >= 3, "the website roles stay: {got:?}");
 }
 
+/// A web app is a website by another name: it needs the same backend and
+/// hosting. "an app ... to place orders online" used to plan only Payments.
+#[test]
+fn a_web_app_gets_the_parts_a_website_gets() {
+    for goal in [
+        "build an app for a coffee shop so customers can place orders online (menu, cart, checkout/payment, order queue for staff)",
+        "build a web app where people order food",
+        "make an online store for my bakery",
+    ] {
+        let got = picks(goal);
+        assert!(got.iter().any(|pick| pick == "Supabase"), "{goal}: {got:?}");
+        assert!(got.iter().any(|pick| pick == "Coolify"), "{goal}: {got:?}");
+    }
+    let got = picks("build an app for a coffee shop so customers can place orders online (menu, cart, checkout/payment, order queue for staff)");
+    assert!(got.iter().any(|pick| pick == "Stripe"), "{got:?}");
+}
+
 #[test]
 fn a_clause_the_plan_already_covers_adds_no_second_pick() {
     let got = picks("build a web scraper that saves to a database");

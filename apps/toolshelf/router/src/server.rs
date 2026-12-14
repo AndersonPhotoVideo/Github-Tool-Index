@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use shelf_core::{
     asks_for_database, cost_filter_active, cost_match, fits_query, fused_ranked, mentions_query,
-    plan_stack, relevant_order_for_cost, route_order, usable, Tool,
+    plan_stack, relevant_order_for_cost, route_order, usable, Ranked, Tool,
 };
 use std::sync::Arc;
 
@@ -260,7 +260,7 @@ impl Shelf {
     }
 
     #[tool(
-        description = "Pick the best single tool on the shelf for one query. Uses the same meaning search as the Tool Shelf app. Returns ranked picks with why, confidence (0 to 1: how well the pick fits the query on its own, not just that it came first; under 0.2 means nothing on the shelf likely does the job), how to use it, whether it is on this PC, and alternatives. If the pick is an MCP server, the result includes how to connect it. Call plan_stack instead when the person is starting a whole project or job. Optional cost filters the shelf first. cost free means usable at no cost, including freemium. cost free_only is the strict free tag. A filtered query with no relevant match returns no picks. Unknown-cost matches are listed separately."
+        description = "Pick the best single tool on the shelf for one query. Uses the same meaning search as the Tool Shelf app. Returns ranked picks with why, confidence (0 to 1: how well the pick fits the query on its own, not just that it came first; a tool under 0.2 does not do the job and is left out. When nothing fits, picks is empty, the note says so, and closest names the nearest tool: report a gap, do not recommend it), how to use it, whether it is on this PC, and alternatives. If the pick is an MCP server, the result includes how to connect it. Call plan_stack instead when the person is starting a whole project or job. Optional cost filters the shelf first. cost free means usable at no cost, including freemium. cost free_only is the strict free tag. A filtered query with no relevant match returns no picks. Unknown-cost matches are listed separately."
     )]
     fn route_tool(
         &self,
@@ -300,23 +300,46 @@ impl Shelf {
         }
         let top_k = args.top_k.unwrap_or(5).clamp(1, 12) as usize;
         let best = ranked.first().map(|row| row.score).unwrap_or(1.0);
-        let picks: Vec<Value> = order
+        // How well a tool fits the query on its own terms, and whether that is
+        // measured. Without the meaning model, fall back to its score against
+        // the best one, which says nothing about fit.
+        let fit = |index: usize| -> (f32, bool) {
+            let row = ranked.iter().find(|row| row.index == index);
+            match row.and_then(|row| row.confidence()) {
+                Some(confidence) => (confidence, true),
+                None => {
+                    let score = row.map(|row| row.score).unwrap_or(0.0);
+                    let relative = if best <= 0.0 { 0.0 } else { (score / best).clamp(0.0, 1.0) };
+                    (relative, false)
+                }
+            }
+        };
+        // A tool under the fit line does not do the job, so it is not a pick.
+        let fitting: Vec<usize> = order
+            .iter()
+            .copied()
+            .filter(|index| {
+                let (confidence, measured) = fit(*index);
+                !measured || confidence >= Ranked::FIT_LINE
+            })
+            .collect();
+        if fitting.is_empty() {
+            let closest = order[0];
+            return text_result(json!({
+                "query": args.query,
+                "picks": [],
+                "note": "Nothing on the shelf fits this job. Report it as a gap; do not recommend the closest tool for it.",
+                "closest": pick_json(tools, closest, fit(closest).0, &[]),
+                "unknown_cost": unknown,
+            }));
+        }
+        let picks: Vec<Value> = fitting
             .iter()
             .take(top_k)
             .enumerate()
             .map(|(place, index)| {
-                let row = ranked.iter().find(|row| row.index == *index);
-                // How well the pick fits the query on its own terms. Without
-                // the meaning model, fall back to its score against the best one.
-                let confidence = match row.and_then(|row| row.confidence()) {
-                    Some(confidence) => confidence,
-                    None => {
-                        let score = row.map(|row| row.score).unwrap_or(0.0);
-                        if best <= 0.0 { 0.0 } else { (score / best).clamp(0.0, 1.0) }
-                    }
-                };
-                let alts: Vec<usize> = order.iter().skip(place + 1).take(2).copied().collect();
-                pick_json(tools, *index, confidence, &alts)
+                let alts: Vec<usize> = fitting.iter().skip(place + 1).take(2).copied().collect();
+                pick_json(tools, *index, fit(*index).0, &alts)
             })
             .collect();
         text_result(json!({
@@ -641,6 +664,45 @@ mod tests {
             let weak = top_confidence(&shelf, query);
             assert!(weak.map_or(true, |c| c <= 0.2), "{query}: {weak:?}");
         }
+    }
+
+    fn route(shelf: &Shelf, query: &str) -> Value {
+        payload(shelf.route_tool(Parameters(RouteArgs {
+            query: query.into(),
+            top_k: Some(5),
+            constraints: None,
+            cost: None,
+        })))
+    }
+
+    /// A first place that does not fit is not a pick. The answer says
+    /// nothing fits and names the closest tool, so an agent reports a gap
+    /// instead of recommending a portrait animator for an order queue.
+    #[test]
+    fn a_pick_under_the_fit_line_is_not_returned() {
+        let shelf = Shelf::with_tools(Arc::new(bundled_tools()));
+        for query in [
+            "live order queue screen for staff, real-time updates",
+            "bake a sourdough bread",
+        ] {
+            let got = route(&shelf, query);
+            assert_eq!(got["picks"].as_array().map(Vec::len), Some(0), "{query}: {got}");
+            assert!(got["closest"]["name"].is_string(), "{query}: {got}");
+            assert!(got["note"].as_str().unwrap_or("").contains("fits"), "{query}: {got}");
+        }
+        for query in [
+            "customer login and accounts",
+            "host and deploy a website",
+            "remove the background from a product photo",
+        ] {
+            let got = route(&shelf, query);
+            for pick in got["picks"].as_array().unwrap() {
+                let confidence = pick["confidence"].as_f64().unwrap();
+                assert!(confidence >= 0.2, "{query}: {} at {confidence}", pick["name"]);
+            }
+        }
+        let got = route(&shelf, "remove the background from a product photo");
+        assert_eq!(got["picks"][0]["name"], "rembg", "{got}");
     }
 
     #[test]

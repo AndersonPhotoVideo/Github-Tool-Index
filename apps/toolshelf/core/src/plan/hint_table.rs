@@ -6,6 +6,42 @@
 /// the original hints worked. `reject` drops a tool whose own focus is a
 /// different job (a password vault is not an app database; a spyware check
 /// is not an app scan).
+/// Words for something people open in a browser. A web app or an online
+/// store needs the same backend and hosting a website does.
+const WEB_APP: &[&str] = &[
+    "website",
+    "web site",
+    "web app",
+    "webapp",
+    "web application",
+    "online store",
+    "online shop",
+    "storefront",
+    "order online",
+    "orders online",
+    "online ordering",
+    "ecommerce",
+    "e commerce",
+];
+
+/// `WEB_APP` and a landing page, which needs design and hosting but no backend.
+const WEB_PAGE: &[&str] = &[
+    "website",
+    "web site",
+    "web app",
+    "webapp",
+    "web application",
+    "online store",
+    "online shop",
+    "storefront",
+    "order online",
+    "orders online",
+    "online ordering",
+    "ecommerce",
+    "e commerce",
+    "landing page",
+];
+
 pub(super) struct Hint {
     pub(super) any: &'static [&'static str],
     pub(super) also: &'static [&'static str],
@@ -102,7 +138,7 @@ pub(super) const HINTS: &[Hint] = &[
         security_only: true,
     },
     Hint {
-        any: &["website", "web site", "landing page"],
+        any: WEB_PAGE,
         also: &[],
         search: "website design",
         label: "Website design",
@@ -125,7 +161,7 @@ pub(super) const HINTS: &[Hint] = &[
         security_only: false,
     },
     Hint {
-        any: &["website", "web site", "landing page"],
+        any: WEB_PAGE,
         also: &[],
         search: "deploy hosting",
         label: "Website hosting",
@@ -146,7 +182,7 @@ pub(super) const HINTS: &[Hint] = &[
         security_only: false,
     },
     Hint {
-        any: &["website", "web site"],
+        any: WEB_APP,
         also: &[],
         search: "website database and auth",
         label: "Website backend",
@@ -595,7 +631,7 @@ pub(super) const HINTS: &[Hint] = &[
         accept: &["self-hosting", "self-hosted", "paas", "deploy"],
         also_focus: &[],
         reject: &["job search", "job application", "resume"],
-        unless: &["website", "web site", "landing page"],
+        unless: WEB_PAGE,
         security_only: false,
     },
     Hint {

@@ -569,6 +569,10 @@ pub struct Ranked {
 }
 
 impl Ranked {
+    /// Under this confidence the tool does not do the job: right picks sit
+    /// at 0.3 and over, first places for jobs nothing fits at 0.1 and under.
+    pub const FIT_LINE: f32 = 0.2;
+
     /// How sure the shelf is that this tool does the job, 0 to 1, on its own
     /// terms rather than against the other tools. `None` without the meaning
     /// model.
