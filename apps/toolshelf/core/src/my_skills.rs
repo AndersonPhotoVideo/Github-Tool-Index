@@ -296,7 +296,9 @@ pub fn read_skill_text(text: &str, folder_name: &str) -> (String, String) {
         }
     }
     let name = name.trim().to_string();
-    let name = if name.is_empty() { folder_name.to_string() } else { name };
+    // A name that leaves nothing to compare by (blank, or only dashes) is no
+    // name: the folder's name is used.
+    let name = if slug(&name).is_empty() { folder_name.to_string() } else { name };
     let description = description.trim().to_string();
     let description = if description.is_empty() {
         first_paragraph(&lines[body_from.min(lines.len())..])
@@ -511,6 +513,9 @@ pub fn merge_my_skills(tools: &mut Vec<Tool>, skills: &[LocalSkill]) {
     let mut own: std::collections::HashSet<String> = std::collections::HashSet::new();
     for skill in skills {
         let key = slug(&skill.name);
+        // A skill is never dropped for its name: when even the folder name
+        // is only dashes, the name itself is the key.
+        let key = if key.is_empty() { skill.name.trim().to_lowercase() } else { key };
         if key.is_empty() || !own.insert(key.clone()) {
             continue;
         }
@@ -621,6 +626,25 @@ mod tests {
         let mut names: Vec<String> = tools.iter().map(|tool| tool.name.clone()).collect();
         names.sort();
         assert_eq!(names, vec!["plain", "写作助手", "🎨", "🚀"]);
+    }
+
+    #[test]
+    fn a_name_of_only_dashes_falls_back_to_the_folder_and_is_never_dropped() {
+        // A dash-only name gives no key to compare by, so the folder name is used.
+        let (name, _) = read_skill_text("---\nname: \"- -\"\ndescription: d\n---\n", "only-dashes");
+        assert_eq!(name, "only-dashes");
+
+        let shelf = Tmp::new();
+        shelf.skill("only-dashes", "---\nname: \"- -\"\ndescription: Dashes.\n---\n");
+        // Even a folder whose own name is only dashes is still listed.
+        shelf.skill("--", "---\nname: \"---\"\ndescription: More dashes.\n---\n");
+        let skills = scan(shelf.path());
+        assert_eq!(skills.len(), 2);
+        let mut tools: Vec<Tool> = Vec::new();
+        merge_my_skills(&mut tools, &skills);
+        let mut names: Vec<String> = tools.iter().map(|tool| tool.name.clone()).collect();
+        names.sort();
+        assert_eq!(names, vec!["--", "only-dashes"]);
     }
 
     #[test]
