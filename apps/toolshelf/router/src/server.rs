@@ -242,7 +242,7 @@ const MAX_RECOMMENDED: usize = 8;
 const HOW_TO_ADD: &[&str] = &[
     "Show the person this list: each skill's name and why, and say which ones are theirs (yours: true).",
     "Wait for a clear yes on each skill. Copy nothing before that.",
-    "For each approved skill, copy the whole skill folder into the project's skills folder with your own file tools: .claude/skills for Claude Code, .agents/skills for Codex, .cursor/skills for Cursor. Copy from local_path when the skill is yours. Otherwise call read_skill: it returns the SKILL.md text, plus repo, branch, skill_dir and files (that skill's own files in the repo). Save SKILL.md, then fetch each other listed file from that repo and branch into the same sub-folder. Keep the folder name.",
+    "For each approved skill, copy the whole skill folder into the project's skills folder with your own file tools: .claude/skills for Claude Code, .agents/skills for Codex, .cursor/skills for Cursor. Copy from local_path when the skill is yours. Otherwise call read_skill: it returns the SKILL.md text, plus repo, branch, skill_dir and files (that skill's own files in the repo). Each path in files starts with skill_dir. Save SKILL.md, then fetch each other listed file from that repo and branch and save it under its path with the skill_dir part taken off the front (skills/x/scripts/a.py becomes scripts/a.py). Keep the folder name.",
     "If in_project says the project already has that skill (current, out_of_date or changed_in_project), ask before replacing it, and keep the old copy: move it to .claude/.toolshelf-old/skills/ (.agents/.toolshelf-old/skills/ for Codex, .cursor/.toolshelf-old/skills/ for Cursor), beside the skills folder and never inside it.",
     "Tell the person what was copied and where.",
 ];

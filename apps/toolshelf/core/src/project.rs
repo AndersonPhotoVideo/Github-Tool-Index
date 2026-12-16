@@ -178,6 +178,22 @@ impl From<std::io::Error> for CopyError {
     }
 }
 
+/// True when `path` is inside the project once links are followed. The
+/// nearest piece of it that already exists is the one checked, so nothing has
+/// to be made first to find out.
+fn stays_inside(path: &Path, project_abs: &Path) -> bool {
+    let mut nearest = path;
+    while std::fs::symlink_metadata(nearest).is_err() {
+        match nearest.parent() {
+            Some(parent) => nearest = parent,
+            None => break,
+        }
+    }
+    std::fs::canonicalize(nearest)
+        .map(|real| real.starts_with(project_abs))
+        .unwrap_or(false)
+}
+
 /// Copy the skill folder `src` into the project's skills folder for `agent`.
 ///
 /// The destination is `<project>/<agent folder>/<the source folder's name>`.
@@ -260,17 +276,7 @@ fn copy_inner(
 
     // Check where the skills folder really leads before making any part of
     // it: the nearest piece that already exists must be inside the project.
-    let mut nearest = skills.as_path();
-    while std::fs::symlink_metadata(nearest).is_err() {
-        match nearest.parent() {
-            Some(parent) => nearest = parent,
-            None => break,
-        }
-    }
-    let starts_inside = std::fs::canonicalize(nearest)
-        .map(|path| path.starts_with(&project_abs))
-        .unwrap_or(false);
-    if !starts_inside {
+    if !stays_inside(&skills, &project_abs) {
         return Err(CopyError::Overlap(format!(
             "The skills folder {dir} leads outside the project."
         )));
@@ -320,6 +326,14 @@ fn copy_inner(
             .unwrap_or(&project_abs)
             .join(OLD_COPIES)
             .join("skills");
+        // The old copy holds the person's own edits, so it must stay inside
+        // the project too. Checked before anything is made or moved.
+        if !stays_inside(&old_dir, &project_abs) {
+            let _ = std::fs::remove_dir_all(&temp);
+            return Err(CopyError::Overlap(format!(
+                "The folder for old copies ({OLD_COPIES}) leads outside the project."
+            )));
+        }
         let moved = std::fs::create_dir_all(&old_dir).and_then(|_| {
             let mut target = old_dir.join(format!("{name}-{}", stamp.as_secs()));
             let mut extra = 1;
@@ -668,6 +682,45 @@ mod tests {
             std::fs::read_dir(&target).unwrap().next().is_none(),
             "nothing may be created outside the project"
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_old_copies_folder_that_leads_outside_the_project_stops_the_replace() {
+        let shelf = Tmp::new();
+        let proj = project();
+        let outside = Tmp::new();
+        let src = make_skill(shelf.path(), "swap", "# shelf version\n");
+        let dest = proj.path().join(".claude/skills/swap");
+        write(&dest.join("SKILL.md"), "# the project's edited version\n");
+        let target = outside.path().join("far");
+        std::fs::create_dir_all(&target).unwrap();
+        let link = proj.path().join(".claude").join(".toolshelf-old");
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&link)
+            .arg(&target)
+            .output()
+            .expect("mklink runs");
+        assert!(made.status.success(), "junction not made: {}", String::from_utf8_lossy(&made.stderr));
+
+        let err = copy_skill(&src, proj.path(), "claude-code", true).unwrap_err();
+        assert!(matches!(err, CopyError::Overlap(_)), "{err}");
+        assert!(
+            std::fs::read_dir(&target).unwrap().next().is_none(),
+            "the old copy must not be moved outside the project"
+        );
+        // The project's copy is still in place, untouched, and no temp copy is left.
+        assert_eq!(
+            std::fs::read_to_string(dest.join("SKILL.md")).unwrap(),
+            "# the project's edited version\n"
+        );
+        let left: Vec<String> = std::fs::read_dir(proj.path().join(".claude/skills"))
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(left, vec!["swap"]);
     }
 
     #[test]

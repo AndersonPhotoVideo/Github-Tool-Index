@@ -33,14 +33,25 @@ impl LocalSkill {
 /// The router's rule for comparing names: lowercase, letters and digits, one
 /// dash between the rest.
 pub fn slug(name: &str) -> String {
-    name.to_lowercase()
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-        .collect::<String>()
-        .split('-')
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join("-")
+    let joined = |keep: &dyn Fn(char) -> bool| {
+        name.to_lowercase()
+            .chars()
+            .map(|c| if keep(c) { c } else { '-' })
+            .collect::<String>()
+            .split('-')
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("-")
+    };
+    // Letters and digits of any script, so a name in Chinese, Greek or
+    // Cyrillic keeps its letters.
+    let letters = joined(&|c| c.is_alphanumeric());
+    if !letters.is_empty() {
+        return letters;
+    }
+    // A name with no letters at all (an emoji, a symbol) keeps itself, so two
+    // different such names never collapse into the same empty key.
+    joined(&|c| !c.is_whitespace() && c != '-')
 }
 
 /// Where the chosen folders are kept. It is never uploaded.
@@ -585,6 +596,31 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn a_skill_named_without_plain_letters_is_still_listed() {
+        // Names in other scripts keep their letters; a name that is only a
+        // symbol keeps itself, so it never collapses to nothing.
+        assert_eq!(slug("Blender Workflow!"), "blender-workflow");
+        assert_eq!(slug("写作助手"), "写作助手");
+        assert_eq!(slug("Café Menu"), "café-menu");
+        assert_eq!(slug("🚀"), "🚀");
+        assert_eq!(slug("🚀 🎨"), "🚀-🎨");
+        assert_eq!(slug("   "), "");
+
+        let shelf = Tmp::new();
+        shelf.skill("writing-helper", "---\nname: 写作助手\ndescription: Helps with writing.\n---\n");
+        shelf.skill("rocket", "---\nname: 🚀\ndescription: Launch things.\n---\n");
+        shelf.skill("paint", "---\nname: 🎨\ndescription: Paint things.\n---\n");
+        shelf.skill("plain", "---\nname: plain\ndescription: Plain.\n---\n");
+        let skills = scan(shelf.path());
+        assert_eq!(skills.len(), 4);
+        let mut tools: Vec<Tool> = Vec::new();
+        merge_my_skills(&mut tools, &skills);
+        let mut names: Vec<String> = tools.iter().map(|tool| tool.name.clone()).collect();
+        names.sort();
+        assert_eq!(names, vec!["plain", "写作助手", "🎨", "🚀"]);
     }
 
     #[test]
