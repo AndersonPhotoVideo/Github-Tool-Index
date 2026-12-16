@@ -15,6 +15,7 @@ pub use meaning::{
 };
 
 pub mod catalog;
+pub mod kit;
 pub mod claude_setup;
 pub mod mcpconfig;
 pub mod my_skills;

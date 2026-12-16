@@ -23,6 +23,22 @@ pub fn is_skill(tool: &Tool) -> bool {
     tool.kind == "skill"
 }
 
+/// One line on why a skill fits: the first sentence of its description, cut at
+/// about 220 characters. The router and the app both show it.
+pub fn why_line(tool: &Tool) -> String {
+    let source = if !tool.description.is_empty() {
+        tool.description.as_str()
+    } else {
+        tool.summary.as_str()
+    };
+    let sentence = source.split(". ").next().unwrap_or(source).trim();
+    if sentence.chars().count() > 220 {
+        format!("{}…", sentence.chars().take(217).collect::<String>())
+    } else {
+        sentence.to_string()
+    }
+}
+
 /// Up to `limit` skills for `goal`, best first. A skill that does not fit the
 /// goal is left out, the same fit line `route_tool` uses, so a weak first place
 /// is never recommended. A goal nothing fits gives an empty list.

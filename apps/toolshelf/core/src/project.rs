@@ -476,7 +476,7 @@ fn skill_dirs(skills: &Path) -> Vec<(String, PathBuf)> {
 }
 
 /// The shelf entry with a copy on this computer that a project folder came from.
-fn shelf_copy<'a>(shelf_tools: &'a [Tool], name: &str) -> Option<&'a Tool> {
+pub fn shelf_copy<'a>(shelf_tools: &'a [Tool], name: &str) -> Option<&'a Tool> {
     shelf_tools.iter().find(|tool| {
         !tool.local_path.trim().is_empty()
             && (slug(&tool.name) == slug(name)

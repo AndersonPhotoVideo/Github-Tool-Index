@@ -38,6 +38,9 @@ const CATS = [
 const KIND_LABEL = { skill: "Skill", tool: "Tool", app: "App", model: "Model", mcp: "Connector", library: "Library" };
 const KIND_FACE = { skill: "Skill", tool: "Tool", app: "App", model: "AI model", mcp: "Add-on (MCP)", library: "Library" };
 
+// Views that are not the main list. "trending", "myskills" and "kit" can be in the URL.
+const VIEWS = ["trending", "myskills", "kit"];
+
 const state = { tools: [], unusable: new Set(), cat: "", q: "", cost: "", shut: new Set(), allShut: false, active: "", meaning: null, list: null, view: "shelf", trend: { data: null, error: "", loading: false, scope: "ai", period: "week" } };
 const TREND_PERIODS = [
   ["week", "This week", "Stars gained in the last 7 days"],

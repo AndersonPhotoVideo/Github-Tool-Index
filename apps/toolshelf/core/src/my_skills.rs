@@ -50,7 +50,7 @@ pub fn my_skills_path() -> PathBuf {
 
 /// A folder as a comparable string: one kind of slash, no trailing slash, and
 /// no difference in letter case on Windows.
-fn path_key(path: &Path) -> String {
+pub fn path_key(path: &Path) -> String {
     let mut text = path.to_string_lossy().to_string();
     if cfg!(windows) {
         text = text.replace('\\', "/").to_lowercase();

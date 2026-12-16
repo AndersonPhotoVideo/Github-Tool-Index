@@ -15,7 +15,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use shelf_core::{
     asks_for_database, cost_filter_active, cost_match, fits_query, fused_ranked, mentions_query,
-    plan_stack, recommend_skills, relevant_order_for_cost, route_order, usable, Ranked, Tool,
+    plan_stack, recommend::why_line, recommend_skills, relevant_order_for_cost, route_order, usable,
+    Ranked, Tool,
 };
 use std::sync::Arc;
 
@@ -165,20 +166,6 @@ fn how_to_use(tool: &Tool) -> String {
     }
     parts.retain(|part| !part.trim().is_empty());
     parts.join(" ")
-}
-
-fn why_line(tool: &Tool) -> String {
-    let source = if !tool.description.is_empty() {
-        tool.description.as_str()
-    } else {
-        tool.summary.as_str()
-    };
-    let sentence = source.split(". ").next().unwrap_or(source).trim();
-    if sentence.chars().count() > 220 {
-        format!("{}…", sentence.chars().take(217).collect::<String>())
-    } else {
-        sentence.to_string()
-    }
 }
 
 fn pick_json(tools: &[Tool], index: usize, confidence: f32, alts: &[usize]) -> Value {

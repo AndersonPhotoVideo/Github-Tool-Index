@@ -27,5 +27,7 @@ jobs:
         run: node tests/best-pick.test.mjs
       - name: Motion values and reduced-motion switches
         run: node tests/motion.test.mjs
+      - name: My skills and Project kit views are drawn right
+        run: node tests/kit-view.test.mjs
       - name: Trending job reads GitHub's page
         run: python3 tests/trending_test.py

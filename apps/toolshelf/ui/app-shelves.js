@@ -158,3 +158,39 @@ function paintDiscover() {
   });
   list.append(item);
 }
+
+// The Yours group: My skills and Project kit. Built once, then updated in place.
+const YOURS = [
+  ["myskills", "My skills", '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'],
+  ["kit", "Project kit", '<path d="M4 8h16v12H4z"/><path d="M9 8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3M4 13h16"/>'],
+];
+
+function mineCount() {
+  return state.tools.filter((tool) => tool.mine).length;
+}
+
+function goView(view) {
+  if (state.view === view) return;
+  state.view = view;
+  closePopover();
+  if (!writeUrl()) render();
+}
+
+function paintYours() {
+  const list = document.getElementById("yours");
+  if (!list) return;
+  if (!list.querySelector("li")) {
+    for (const [view, label, path] of YOURS) {
+      const item = el(`<li class="on" data-view="${view}"><span class="sl"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg></span><span class="sn">${label}</span><span class="sc num"></span></li>`);
+      item.addEventListener("click", () => goView(view));
+      list.append(item);
+    }
+  }
+  list.querySelectorAll("li").forEach((item) => {
+    const here = state.view === item.dataset.view;
+    item.classList.toggle("here", here);
+    if (here) item.setAttribute("aria-current", "true");
+    else item.removeAttribute("aria-current");
+    item.querySelector(".sc").textContent = item.dataset.view === "myskills" ? String(mineCount()) : "";
+  });
+}

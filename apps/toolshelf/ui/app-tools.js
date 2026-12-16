@@ -4,6 +4,7 @@ function kindLabel(kind) { return KIND_LABEL[kind] || ""; }
 function face(kind) { return KIND_FACE[kind] || "Tool"; }
 function statusTag(tool) {
   if (tool.unchecked) return `<span class="tag unv">Not checked</span>`;
+  if (tool.mine) return `<span class="tag yours" title="In a skills folder you added. It stays on this computer.">Yours</span>`;
   return tool.on_pc ? `<span class="tag pc">On your PC</span>` : "";
 }
 function costLabel(cost) {

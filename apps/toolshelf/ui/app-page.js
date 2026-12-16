@@ -23,6 +23,8 @@ function icon(name) {
     chev: '<path d="m6 9 6 6 6-6"/>',
     chevRight: '<path d="m9 18 6-6-6-6"/>',
     out: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    kit: '<path d="M4 8h16v12H4z"/><path d="M9 8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3M4 13h16"/>',
   };
   const stroke = name === "grid" || name === "cube" ? "1.8" : "1.8";
   return `<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ""}</svg>`;
@@ -41,14 +43,15 @@ function readUrl() {
   const cost = (params.get("cost") || "").toLowerCase();
   state.cost = COST_FILTERS.has(cost) ? cost : "";
   state.q = params.get("q") || "";
-  state.view = params.get("view") === "trending" ? "trending" : "shelf";
+  const view = params.get("view");
+  state.view = VIEWS.includes(view) ? view : "shelf";
   const input = document.getElementById("q");
   if (input && input.value !== state.q) input.value = state.q;
 }
 
 function writeUrl() {
   const params = new URLSearchParams();
-  if (state.view === "trending") params.set("view", "trending");
+  if (state.view !== "shelf") params.set("view", state.view);
   if (state.cat) params.set("cat", state.cat);
   if (state.cost) params.set("cost", state.cost);
   if (state.q.trim()) params.set("q", state.q.trim());

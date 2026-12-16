@@ -65,7 +65,8 @@ fn write_cache(text: &str) {
 }
 
 /// Lay this person's own files over the shared list: the tools they marked
-/// as on their PC, and the repos they added themselves.
+/// as on their PC, the repos they added themselves, and the skills in their
+/// own skills folders. With no folder set the last step changes nothing.
 fn personalize(tools: &mut Vec<Tool>) {
     if let Some(mine) = read_text(&on_pc_path()) {
         mark_on_pc(tools, &mine);
@@ -73,6 +74,7 @@ fn personalize(tools: &mut Vec<Tool>) {
     if let Some(own) = read_text(&own_path()) {
         merge_own(tools, &own);
     }
+    shelf_core::apply_my_skills(tools);
 }
 
 /// The list the window shows. A tools.jsonl from TOOLSHELF_JSONL or beside
@@ -437,6 +439,216 @@ fn open_repo(repo: String) -> Result<(), String> {
     cmd.spawn().map(|_| ()).map_err(|err| err.to_string())
 }
 
+// ---- My skills and Project kit ------------------------------------------------
+// The logic lives in shelf_core::kit and is tested there. These commands only
+// read and write the person's own files and pass the answer to the window.
+
+/// The folder the person's own files live in, for a path that is not set up.
+fn home_dir() -> Option<std::path::PathBuf> {
+    std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(std::path::PathBuf::from)
+}
+
+fn write_text(path: &std::path::Path, text: &str) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|err| format!("The disk refused {}: {err}", parent.display()))?;
+    }
+    std::fs::write(path, text).map_err(|err| format!("The disk refused {}: {err}", path.display()))
+}
+
+fn my_skills_snapshot() -> shelf_core::kit::MySkillsState {
+    let env = std::env::var("TOOLSHELF_SKILLS_DIR").ok();
+    let file = read_text(&shelf_core::my_skills_path()).unwrap_or_default();
+    shelf_core::kit::my_skills_state(env.as_deref(), &file)
+}
+
+/// Read the shelf again so a changed skills folder shows up. The shared list
+/// is not fetched again: the saved copy is used.
+fn rescan_tools() -> Result<(), String> {
+    remember(resolve_index(false)?);
+    Ok(())
+}
+
+/// Which skills folders are in use, how many skills each holds, and the total.
+#[tauri::command(async)]
+fn my_skills_state() -> shelf_core::kit::MySkillsState {
+    my_skills_snapshot()
+}
+
+/// Ask the person for a folder, save it, and read the shelf again. Returns
+/// nothing when they cancel the picker.
+#[tauri::command]
+async fn my_skills_add_folder(
+    window: tauri::WebviewWindow,
+) -> Result<Option<shelf_core::kit::MySkillsState>, String> {
+    let picked = rfd::AsyncFileDialog::new()
+        .set_title("Pick a folder that holds your skills")
+        .set_parent(&window)
+        .pick_folder()
+        .await;
+    let Some(folder) = picked else {
+        return Ok(None);
+    };
+    let path = shelf_core::my_skills_path();
+    let text = shelf_core::add_folder(&read_text(&path).unwrap_or_default(), folder.path());
+    write_text(&path, &text)?;
+    rescan_tools()?;
+    Ok(Some(my_skills_snapshot()))
+}
+
+/// Add one of the suggested folders. Only called from a click on that suggestion.
+#[tauri::command(async)]
+fn my_skills_add_suggested(path: String) -> Result<shelf_core::kit::MySkillsState, String> {
+    let folder = std::path::PathBuf::from(&path);
+    if !folder.is_dir() {
+        return Err("That folder is not there any more.".into());
+    }
+    let file = shelf_core::my_skills_path();
+    let text = shelf_core::add_folder(&read_text(&file).unwrap_or_default(), &folder);
+    write_text(&file, &text)?;
+    rescan_tools()?;
+    Ok(my_skills_snapshot())
+}
+
+/// Stop reading one saved folder. The folder and its skills are not touched.
+#[tauri::command(async)]
+fn my_skills_remove_folder(path: String) -> Result<shelf_core::kit::MySkillsState, String> {
+    let file = shelf_core::my_skills_path();
+    let text = shelf_core::remove_folder(&read_text(&file).unwrap_or_default(), std::path::Path::new(&path));
+    write_text(&file, &text)?;
+    rescan_tools()?;
+    Ok(my_skills_snapshot())
+}
+
+#[tauri::command(async)]
+fn my_skills_rescan() -> Result<shelf_core::kit::MySkillsState, String> {
+    rescan_tools()?;
+    Ok(my_skills_snapshot())
+}
+
+/// The usual skills folders that exist and hold a skill, and are not in use.
+/// Offered only: nothing is added until the person clicks.
+#[tauri::command(async)]
+fn my_skills_suggestions() -> Vec<shelf_core::kit::FolderSuggestion> {
+    let Some(home) = home_dir() else {
+        return Vec::new();
+    };
+    let in_use: Vec<std::path::PathBuf> = my_skills_snapshot()
+        .folders
+        .iter()
+        .map(|folder| std::path::PathBuf::from(&folder.path))
+        .collect();
+    shelf_core::kit::folder_suggestions(&home, &in_use)
+}
+
+/// The agents a skill can be added for, with their names and skills folders.
+#[tauri::command]
+fn agent_choices() -> Vec<shelf_core::kit::AgentChoice> {
+    shelf_core::kit::agent_choices()
+}
+
+fn remember_recent(project: &std::path::Path) {
+    let path = shelf_core::kit::projects_path();
+    let text = shelf_core::kit::remember_project(&read_text(&path).unwrap_or_default(), project);
+    let _ = write_text(&path, &text);
+}
+
+/// The projects used lately that are still there, newest first.
+#[tauri::command(async)]
+fn recent_projects() -> Vec<String> {
+    let text = read_text(&shelf_core::kit::projects_path()).unwrap_or_default();
+    shelf_core::kit::existing_recent(&text)
+        .iter()
+        .map(|path| path.to_string_lossy().to_string())
+        .collect()
+}
+
+/// Ask the person for a project folder and remember it. Nothing when they cancel.
+#[tauri::command]
+async fn pick_project(window: tauri::WebviewWindow) -> Result<Option<String>, String> {
+    let picked = rfd::AsyncFileDialog::new()
+        .set_title("Pick the project folder")
+        .set_parent(&window)
+        .pick_folder()
+        .await;
+    Ok(picked.map(|folder| {
+        remember_recent(folder.path());
+        folder.path().to_string_lossy().to_string()
+    }))
+}
+
+/// Copy one skill into a project and record it. A different copy already there
+/// comes back as status "conflict" and nothing changes until `replace` is true.
+#[tauri::command(async)]
+fn add_skill_to_project(
+    name: String,
+    project: String,
+    agent: String,
+    replace: bool,
+) -> Result<shelf_core::kit::AddResult, String> {
+    let tools = current_tools()?;
+    let folder = std::path::Path::new(&project);
+    let result = shelf_core::kit::add_skill(&tools, &name, folder, &agent, replace)?;
+    remember_recent(folder);
+    Ok(result)
+}
+
+/// Every skill in the project's skills folder for one agent, with its state.
+#[tauri::command(async)]
+fn project_status(project: String, agent: String) -> Result<Vec<shelf_core::project::ProjectSkill>, String> {
+    let tools = current_tools()?;
+    Ok(shelf_core::project::project_status(std::path::Path::new(&project), &agent, &tools))
+}
+
+/// Bring one out-of-date skill in the project up to the shelf's copy. The old
+/// copy is kept.
+#[tauri::command(async)]
+fn update_project_skill(
+    name: String,
+    project: String,
+    agent: String,
+) -> Result<shelf_core::kit::AddResult, String> {
+    let tools = current_tools()?;
+    shelf_core::kit::update_project_skill(&tools, &name, std::path::Path::new(&project), &agent)
+}
+
+/// Skills that fit what the project is, from the same ranking the router uses.
+#[tauri::command(async)]
+fn project_suggestions(goal: String, project: Option<String>) -> Result<Vec<shelf_core::kit::Suggestion>, String> {
+    let tools = current_tools()?;
+    let project = project.filter(|path| !path.trim().is_empty());
+    Ok(shelf_core::kit::suggest(
+        &tools,
+        &goal,
+        project.as_deref().map(std::path::Path::new),
+    ))
+}
+
+/// The picks an agent saved in the project, or nothing when it saved none.
+#[tauri::command(async)]
+fn project_picks(project: String) -> Result<Option<shelf_core::kit::PicksView>, String> {
+    let tools = current_tools()?;
+    Ok(shelf_core::kit::read_picks(std::path::Path::new(&project), &tools))
+}
+
+/// The Send to Claude text for one skill. The window copies it.
+#[tauri::command(async)]
+fn skill_prompt(name: String, project: Option<String>) -> Result<String, String> {
+    let tools = current_tools()?;
+    let tool = shelf_core::kit::find_skill(&tools, &name)
+        .ok_or_else(|| format!("'{name}' is not a skill on your shelf."))?;
+    let project = project.filter(|path| !path.trim().is_empty());
+    Ok(shelf_core::kit::skill_prompt(tool, project.as_deref().map(std::path::Path::new)))
+}
+
+/// The Ask Claude text for the Project kit. The window copies it.
+#[tauri::command]
+fn ask_claude_prompt(project: Option<String>, goal: String) -> String {
+    let project = project.filter(|path| !path.trim().is_empty());
+    shelf_core::kit::ask_claude_prompt(project.as_deref().map(std::path::Path::new), &goal)
+}
+
 #[tauri::command]
 fn shelf_self_test_result(ok: bool, detail: String, app: tauri::AppHandle) {
     if std::env::var_os("TOOLSHELF_SELF_TEST").is_none() {
@@ -487,6 +699,22 @@ pub fn run() {
             window_maximize,
             window_close,
             open_repo,
+            my_skills_state,
+            my_skills_add_folder,
+            my_skills_add_suggested,
+            my_skills_remove_folder,
+            my_skills_rescan,
+            my_skills_suggestions,
+            agent_choices,
+            recent_projects,
+            pick_project,
+            add_skill_to_project,
+            project_status,
+            update_project_skill,
+            project_suggestions,
+            project_picks,
+            skill_prompt,
+            ask_claude_prompt,
             shelf_self_test_result
         ])
         .build(tauri::generate_context!())
