@@ -140,17 +140,36 @@ fn continuation<'a>(lines: &[&'a str], from: usize) -> Vec<&'a str> {
     rest
 }
 
+/// How many space characters of any kind a line starts with.
+fn leading_spaces(line: &str) -> usize {
+    line.chars().take_while(|c| c.is_whitespace()).count()
+}
+
+/// The line without its first `count` space characters. It steps one whole
+/// character at a time, so a wide space (non-breaking, full-width) is never
+/// cut in the middle.
+fn without_indent(line: &str, count: usize) -> &str {
+    let mut rest = line;
+    for _ in 0..count {
+        match rest.chars().next() {
+            Some(c) if c.is_whitespace() => rest = &rest[c.len_utf8()..],
+            _ => break,
+        }
+    }
+    rest
+}
+
 /// A `>` (folded) or `|` (literal) block: the lines without their common indent.
 fn block_value(folded: bool, rest: &[&str]) -> String {
     let indent = rest
         .iter()
         .filter(|line| !line.trim().is_empty())
-        .map(|line| line.len() - line.trim_start().len())
+        .map(|line| leading_spaces(line))
         .min()
         .unwrap_or(0);
     let lines: Vec<&str> = rest
         .iter()
-        .map(|line| if line.len() >= indent { line[indent..].trim_end() } else { "" })
+        .map(|line| without_indent(line, indent).trim_end())
         .collect();
     if !folded {
         return lines.join("\n").trim().to_string();
@@ -566,6 +585,21 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn an_odd_space_after_the_indent_does_not_crash_the_reader() {
+        // A non-breaking space is 2 bytes and a full-width space is 3, so
+        // cutting the indent by byte count lands inside the character.
+        let folded = "---\nname: wrap\ndescription: >\n  First line\n \u{a0}second line\n---\nbody\n";
+        let (name, description) = read_skill_text(folded, "nbsp-skill");
+        assert_eq!(name, "wrap");
+        assert_eq!(description, "First line second line");
+
+        let literal = "---\nname: wide\ndescription: |\n  First line\n \u{3000}second line\n \u{a0}\n---\n";
+        let (name, description) = read_skill_text(literal, "wide-skill");
+        assert_eq!(name, "wide");
+        assert_eq!(description, "First line\nsecond line");
     }
 
     fn named(skills: &[LocalSkill]) -> Vec<String> {

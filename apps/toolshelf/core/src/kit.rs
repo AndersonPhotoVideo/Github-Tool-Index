@@ -483,7 +483,7 @@ pub fn skill_prompt(tool: &Tool, project: Option<&Path>) -> String {
         )
     } else {
         format!(
-            "Load it with the read_skill tool from the tool-shelf MCP server: call read_skill with the name \"{}\", then write each file it lists into the new folder.",
+            "Load it with the read_skill tool from the tool-shelf MCP server: call read_skill with the name \"{}\". It returns the SKILL.md text, plus the repo, the branch, skill_dir and files, which are that skill's own files in the repo. Save SKILL.md, then fetch each other listed file from that repo and branch and save it under the same sub-folder inside the new folder.",
             tool.name
         )
     };

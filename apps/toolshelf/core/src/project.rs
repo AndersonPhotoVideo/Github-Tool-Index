@@ -258,6 +258,24 @@ fn copy_inner(
         }
     }
 
+    // Check where the skills folder really leads before making any part of
+    // it: the nearest piece that already exists must be inside the project.
+    let mut nearest = skills.as_path();
+    while std::fs::symlink_metadata(nearest).is_err() {
+        match nearest.parent() {
+            Some(parent) => nearest = parent,
+            None => break,
+        }
+    }
+    let starts_inside = std::fs::canonicalize(nearest)
+        .map(|path| path.starts_with(&project_abs))
+        .unwrap_or(false);
+    if !starts_inside {
+        return Err(CopyError::Overlap(format!(
+            "The skills folder {dir} leads outside the project."
+        )));
+    }
+
     std::fs::create_dir_all(&skills)?;
     let inside = std::fs::canonicalize(&skills)
         .map(|path| path.starts_with(&project_abs))
@@ -624,6 +642,32 @@ mod tests {
             "local_path": local.to_string_lossy(),
         }))
         .unwrap()
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_skills_folder_that_leads_outside_the_project_is_refused_and_nothing_is_made_there() {
+        let shelf = Tmp::new();
+        let proj = project();
+        let outside = Tmp::new();
+        let src = make_skill(shelf.path(), "probe", "# probe\n");
+        let target = outside.path().join("claude_target");
+        std::fs::create_dir_all(&target).unwrap();
+        let link = proj.path().join(".claude");
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&link)
+            .arg(&target)
+            .output()
+            .expect("mklink runs");
+        assert!(made.status.success(), "junction not made: {}", String::from_utf8_lossy(&made.stderr));
+
+        let err = copy_skill(&src, proj.path(), "claude-code", false).unwrap_err();
+        assert!(matches!(err, CopyError::Overlap(_)), "{err}");
+        assert!(
+            std::fs::read_dir(&target).unwrap().next().is_none(),
+            "nothing may be created outside the project"
+        );
     }
 
     #[test]
