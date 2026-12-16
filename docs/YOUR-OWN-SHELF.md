@@ -99,8 +99,9 @@ there for you, or hand the job to Claude.
    your shelf."
 
 If the project already has a different copy, Tool Shelf asks before replacing it.
-The old copy is moved to `.toolshelf-old` inside that skills folder. Nothing is
-deleted. A copy that is already identical is left alone.
+The old copy is moved to a `.toolshelf-old\skills` folder next to the skills
+folder (for Claude Code, `.claude\.toolshelf-old\skills`), not inside it, so no
+agent can load it as a second skill. Nothing is deleted. A copy that is already identical is left alone.
 
 Tool Shelf writes a small record, `.toolshelf.json`, in the project's skills
 folder. It holds the skill's name, where it came from (`my-skills`, or
@@ -116,18 +117,24 @@ was copied. A shelf skill with no copy on your computer has only this button.
 
 - **In this project**: every skill in the project's skills folder. It says
   **Up to date**, **Shelf copy is newer** (with an **Update** button; the old copy
-  is kept), **Edited in this project** (never overwritten), or **Not added by
-  Tool Shelf**.
+  is kept), **Changed in this project** (never overwritten), or **Not from your
+  shelf**.
 - **Suggested by Tool Shelf**: type what the project is. Tool Shelf ranks skills
   the same way the router's `recommend_skills` does, with a line on why. Tick the
   ones you want and click **Add N selected**.
 - **Recommended by Claude**: if Claude saved its picks in
   `.claude\skills\.toolshelf-picks.json` in the project, they are listed first.
   A name that is not on your shelf is marked and cannot be ticked.
+  The view reads the project again each time you open it. **Refresh**, next to
+  the project, reads it again on demand.
 - **Ask Claude** copies a prompt that has Claude recommend skills with the router,
   save them to that file, and add only the ones you approve.
 
 Nothing is copied until you click an Add button.
+
+Copy buttons (Send to Claude, Ask Claude, Copy MCP config and the others) first
+try the window's clipboard, then Windows' clipboard from the app itself. If both
+refuse, the text is shown in a box so you can select it and copy it by hand.
 
 ## Add your own tools, or use your own list
 

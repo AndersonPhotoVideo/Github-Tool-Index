@@ -43,7 +43,8 @@ assert.match(saved, /data-kit="remove-folder" data-path="D:\\my-skills"/);
 assert.match(saved, /3 skills/);
 const fromEnv = kit.folderRowHtml({ path: "D:\\env", count: 1, from_env: true });
 assert.doesNotMatch(fromEnv, /remove-folder/, "a folder set in the settings cannot be removed here");
-assert.match(fromEnv, /From settings/);
+assert.match(fromEnv, /Set by the TOOLSHELF_SKILLS_DIR setting\. Change it there\./, "the row says why there is no Remove");
+assert.doesNotMatch(saved, /Set by the TOOLSHELF_SKILLS_DIR/);
 assert.match(kit.folderRowHtml({ path: "D:\\empty", count: 0, from_env: false }), /No skills found/);
 assert.equal(kit.foldersHtml({ folders: [] }), "");
 assert.match(kit.emptyHtml(), /data-kit="add-folder"[^>]*>Add folder<\/button>/);
@@ -67,12 +68,16 @@ for (const html of [
 
 // The state of a project skill, and when Update is offered.
 assert.equal(kit.stateText("out_of_date"), "Shelf copy is newer");
-assert.equal(kit.stateText("changed_in_project"), "Edited in this project");
-assert.equal(kit.stateText("not_from_shelf"), "Not added by Tool Shelf");
+assert.equal(kit.stateText("changed_in_project"), "Changed in this project");
+assert.equal(kit.stateText("not_from_shelf"), "Not from your shelf");
 assert.equal(kit.stateText("current"), "Up to date");
 assert.equal(kit.stateText("???"), "");
 const old = kit.projectRowHtml({ name: "tidy", folder: ".claude/skills/tidy", state: "out_of_date" });
 assert.match(old, /data-kit="update" data-name="tidy">Update<\/button>/);
+// Every project row shows its state in words.
+for (const [state, words] of [["current", "Up to date"], ["out_of_date", "Shelf copy is newer"], ["changed_in_project", "Changed in this project"], ["not_from_shelf", "Not from your shelf"]]) {
+  assert.match(kit.projectRowHtml({ name: "n", folder: "f", state }), new RegExp(`class="tag[^"]*">${words}</span>`), state);
+}
 for (const state of ["current", "changed_in_project", "not_from_shelf"]) {
   assert.doesNotMatch(kit.projectRowHtml({ name: "tidy", folder: "f", state }), /Update/, `${state} offers no update`);
 }
@@ -84,7 +89,7 @@ assert.equal(kit.tickable({ on_shelf: true, can_add: false }), false);
 assert.equal(kit.tickable({ on_shelf: false, can_add: true }), false);
 assert.equal(kit.tickable({ can_add: true }), true, "a suggestion has no on_shelf field");
 const unknown = kit.pickRowHtml({ name: "made-up", why: "x", on_shelf: false, can_add: false }, new Set(["made-up"]), "picks");
-assert.match(unknown, /Not on your shelf/);
+assert.match(unknown, /<span class="tag unv">Not on your shelf<\/span>/, "a visible tag, not only a greyed box");
 assert.match(unknown, /disabled/);
 assert.doesNotMatch(unknown, /checked/, "an unknown name is never ticked");
 const noCopy = kit.pickRowHtml({ name: "pdf-forms", why: "x", on_shelf: true, can_add: false }, new Set(), "picks");
@@ -120,5 +125,11 @@ assert.match(conflict, /old copy is kept/);
 assert.doesNotMatch(kit.resultLineHtml("tidy", { status: "copied", message: "Added 3 files. Copy checked against your shelf." }), /replace/);
 assert.equal(kit.projectLabel("D:\\work\\my site\\"), "my site");
 assert.equal(kit.projectLabel(""), "");
+
+// The by-hand copy box holds the text escaped, in a read-only box that can be selected.
+const box = kit.copyBoxHtml('Add <b>x</b> & "y"');
+assert.match(box, /<textarea[^>]*readonly[^>]*>Add &lt;b&gt;x&lt;\/b&gt; &amp; &quot;y&quot;<\/textarea>/);
+assert.match(box, /data-copybox="close"/);
+assert.match(box, /Select the text below/);
 
 console.log("kit-view ok");

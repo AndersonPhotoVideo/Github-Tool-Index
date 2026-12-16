@@ -13,6 +13,7 @@ state.kit = {
   ticked: new Set(),
   results: [],
   loaded: false,
+  stale: false,
   error: "",
 };
 
@@ -47,7 +48,7 @@ async function copyPrompt(button, make) {
   const label = button.textContent;
   let ok = false;
   try {
-    ok = await copyText(await make());
+    ok = await copyWithFallback(await make());
   } catch (err) {
     const note = document.getElementById("showing");
     if (note) note.textContent = String(err);
@@ -88,7 +89,7 @@ function paintPanel() {
   const tool = state.tools.find((item) => item.name === panel.name);
   if (!tool) return;
   const where = kitView.destination(state.kit.agents, panel.agent, tool);
-  box.innerHTML = `<div class="kp-card" role="dialog" aria-label="Add to project"><button type="button" class="kp-x" data-kit="panel-close" aria-label="Close">${icon("x")}</button><h2>Add ${kitView.esc(tool.name)} to a project</h2><label class="kp-l" for="kp-project">Project</label><div class="kp-row"><select id="kp-project" class="kin">${projectOptions(panel.project, state.kit.recent)}</select><button type="button" class="kb quiet" data-kit="panel-browse">Browse…</button></div><label class="kp-l" for="kp-agent">For</label><select id="kp-agent" class="kin">${agentOptions(panel.agent)}</select><p class="knote">${panel.project ? `Copied to <span class="mono">${kitView.esc(where)}</span> inside the project. Nothing leaves this computer.` : "Pick the folder you work in. Nothing is copied until you press Add."}</p><div class="kp-result">${panel.result}</div><div class="kp-actions"><button type="button" class="kb" data-kit="panel-add"${panel.project ? "" : " disabled"}>Add to project</button><button type="button" class="kb quiet" data-kit="panel-close">Close</button></div></div>`;
+  box.innerHTML = `<div class="kp-card" role="dialog" aria-label="Add to project"><button type="button" class="kp-x" data-kit="panel-close" aria-label="Close">${icon("x")}</button><h2>Add ${kitView.esc(tool.name)} to a project</h2><label class="kp-l" for="kp-project">Project</label><div class="kp-row"><select id="kp-project" class="kin">${projectOptions(panel.project, state.kit.recent)}</select><button type="button" class="kb quiet" data-kit="panel-browse">Browse…</button></div><label class="kp-l" for="kp-agent">For</label><select id="kp-agent" class="kin">${agentOptions(panel.agent)}</select><p class="knote">${panel.project ? `Goes to <span class="mono">${kitView.esc(where)}</span> inside the project. Nothing leaves this computer.` : "Pick the folder you work in. Nothing is copied until you press Add."}</p><div class="kp-result">${panel.result}</div><div class="kp-actions"><button type="button" class="kb" data-kit="panel-add"${panel.project ? "" : " disabled"}>Add to project</button><button type="button" class="kb quiet" data-kit="panel-close">Close</button></div></div>`;
   box.querySelector("#kp-project").addEventListener("change", (event) => {
     panel.project = event.target.value;
     panel.result = "";
@@ -282,7 +283,14 @@ function renderKit() {
     sub.textContent = "Project kit works in the Tool Shelf app.";
     return;
   }
+  if (kit.loaded && kit.stale) {
+    // The view was just opened: read the project again, so files written since
+    // (such as picks Claude saved) show up. What was drawn last stays until then.
+    kit.stale = false;
+    kitRefresh().then(() => { if (state.view === "kit") render(); });
+  }
   if (!kit.loaded) {
+    kit.stale = false;
     sub.textContent = kit.error || "Reading your projects…";
     if (!kit.error) {
       loadKitBasics().then(async () => {
@@ -297,7 +305,7 @@ function renderKit() {
 
   const box = el(`<div class="kit"></div>`);
   if (kit.error) box.append(el(`<p class="kresult" data-status="error">${kitView.esc(kit.error)}</p>`));
-  box.insertAdjacentHTML("beforeend", `<section class="kitcard kpick-bar"><label class="kp-l" for="kit-project">Project</label><div class="kp-row"><select id="kit-project" class="kin">${projectOptions(kit.project, kit.recent)}</select><button type="button" class="kb quiet" data-kit="kit-browse">Browse…</button></div><label class="kp-l" for="kit-agent">For</label><select id="kit-agent" class="kin">${agentOptions(kit.agent)}</select></section>`);
+  box.insertAdjacentHTML("beforeend", `<section class="kitcard kpick-bar"><label class="kp-l" for="kit-project">Project</label><div class="kp-row"><select id="kit-project" class="kin">${projectOptions(kit.project, kit.recent)}</select><button type="button" class="kb quiet" data-kit="kit-browse">Browse…</button><button type="button" class="kb quiet" data-kit="kit-refresh" title="Read the project again">Refresh</button></div><label class="kp-l" for="kit-agent">For</label><select id="kit-agent" class="kin">${agentOptions(kit.agent)}</select></section>`);
   if (!kit.project) {
     box.append(el(`<p class="knote">Pick the folder you work in. Tool Shelf only reads it until you add something.</p>`));
     list.append(box);
@@ -361,6 +369,10 @@ document.addEventListener("click", async (event) => {
   if (act === "add-folder" || act === "rescan") return mineAct(act);
   if (act === "use-folder" || act === "remove-folder") return mineAct(act, button.dataset.path);
   if (act === "kit-browse") return kitBrowse();
+  if (act === "kit-refresh") {
+    await kitRefresh();
+    return render();
+  }
   if (act === "suggest") return kitSuggest();
   if (act === "add-selected") return kitAddSelected();
   if (act === "update") return kitUpdate(name);

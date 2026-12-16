@@ -47,6 +47,8 @@ function render() {
 let shownView = "";
 function paint() {
   const switched = !!shownView && shownView !== state.view;
+  // Opening the Project kit reads the project again (see renderKit).
+  if (state.view === "kit" && shownView !== "kit") state.kit.stale = true;
   shownView = state.view;
   drawView();
   if (switched) enterView();

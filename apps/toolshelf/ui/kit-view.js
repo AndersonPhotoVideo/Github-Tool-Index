@@ -60,10 +60,10 @@
   }
 
   function folderRowHtml(folder) {
-    const env = folder.from_env ? `<span class="tag" title="Set by the TOOLSHELF_SKILLS_DIR setting, so it cannot be removed here">From settings</span>` : "";
+    const why = folder.from_env ? `<p class="kwhy">Set by the TOOLSHELF_SKILLS_DIR setting. Change it there.</p>` : "";
     const missing = folder.count === 0 ? `<span class="tag unv">No skills found</span>` : "";
     const action = folder.from_env ? "" : `<button type="button" class="kb quiet" data-kit="remove-folder" data-path="${esc(folder.path)}">Remove</button>`;
-    return `<article class="row krow"><span class="kt">${FOLDER_SVG}</span><div class="rb"><h2 class="mono">${esc(folder.path)}</h2><p>${countLabel(folder.count, "skill", "skills")}</p></div><div class="rt">${env}${missing}</div><div class="act">${action}</div></article>`;
+    return `<article class="row krow"><span class="kt">${FOLDER_SVG}</span><div class="rb"><h2 class="mono">${esc(folder.path)}</h2><p>${countLabel(folder.count, "skill", "skills")}</p>${why}</div><div class="rt">${missing}</div><div class="act">${action}</div></article>`;
   }
 
   function foldersHtml(info) {
@@ -89,14 +89,14 @@
   const STATE_TEXT = {
     current: "Up to date",
     out_of_date: "Shelf copy is newer",
-    changed_in_project: "Edited in this project",
-    not_from_shelf: "Not added by Tool Shelf",
+    changed_in_project: "Changed in this project",
+    not_from_shelf: "Not from your shelf",
   };
   function stateText(state) { return STATE_TEXT[state] || ""; }
   function stateTag(state) {
     const text = stateText(state);
     if (!text) return "";
-    const cls = state === "current" ? " pc" : state === "out_of_date" ? " gain" : " unv";
+    const cls = state === "current" ? " pc" : state === "out_of_date" ? " newer" : " unv";
     return `<span class="tag${cls}">${esc(text)}</span>`;
   }
 
@@ -120,7 +120,7 @@
     if (item.on_shelf === false) return `<span class="tag unv">Not on your shelf</span>`;
     if (!item.can_add) return `<span class="tag unv">No copy on this PC</span>`;
     if (item.in_project === "current") return `<span class="tag pc">Already in project</span>`;
-    if (item.in_project === "out_of_date") return `<span class="tag gain">In project, older</span>`;
+    if (item.in_project === "out_of_date") return `<span class="tag newer">In project, older</span>`;
     if (item.in_project === "changed_in_project") return `<span class="tag unv">In project, edited</span>`;
     return "";
   }
@@ -162,6 +162,11 @@
     return `<p class="kresult" data-status="error"><b>${esc(name)}</b> ${esc(message)}</p>`;
   }
 
+  // The box shown when neither the window nor Rust could put text on the clipboard.
+  function copyBoxHtml(text) {
+    return `<div class="kp-card" role="dialog" aria-label="Copy by hand"><h2>Copy it by hand</h2><p class="knote">The clipboard did not take it. Select the text below, press Ctrl C, then paste it where you need it.</p><textarea class="kin kcopy" readonly rows="10" spellcheck="false">${esc(text)}</textarea><div class="kp-actions"><button type="button" class="kb" data-copybox="close">Close</button></div></div>`;
+  }
+
   function projectLabel(path) {
     const parts = String(path || "").split(/[\\/]+/).filter(Boolean);
     return parts.length ? parts[parts.length - 1] : String(path || "");
@@ -174,6 +179,6 @@
     emptyHtml: emptyHtml, stateText: stateText, stateTag: stateTag, projectRowHtml: projectRowHtml,
     projectListHtml: projectListHtml, tickable: tickable, pickNote: pickNote, pickRowHtml: pickRowHtml,
     pickListHtml: pickListHtml, selectedNames: selectedNames, addSelectedLabel: addSelectedLabel,
-    resultLineHtml: resultLineHtml, errorLineHtml: errorLineHtml, projectLabel: projectLabel,
+    resultLineHtml: resultLineHtml, errorLineHtml: errorLineHtml, projectLabel: projectLabel, copyBoxHtml: copyBoxHtml,
   };
 })(typeof window !== "undefined" ? window : globalThis);

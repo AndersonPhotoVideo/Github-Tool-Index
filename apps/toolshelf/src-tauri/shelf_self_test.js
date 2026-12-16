@@ -9,7 +9,13 @@
     const invoke = window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke;
     if (invoke) invoke("shelf_self_test_result", { ok: ok, detail: detail });
   };
+  const rust = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args || {});
+  let savedClipboard = null;
+  let clipboardSaved = false;
   try {
+    // What the clipboard held, so the test can put it back at the end.
+    savedClipboard = await rust("clipboard_read");
+    clipboardSaved = true;
     for (let i = 0; i < 800 && !document.querySelector("#shelves li"); i += 1) await wait(10);
     const listReadyMs = Math.round(performance.now());
     const finance = () => document.querySelector('#shelves li[data-shelf="F"]');
@@ -57,6 +63,25 @@
       hashBefore: hashBefore,
     };
     const backOk = backResult.hit && backResult.detailHidden && backResult.listVisible && Math.abs(backResult.scroll - scrollBefore) < 4 && backResult.hash === hashBefore;
+    // The Rust clipboard path, without a focused window: the window's own copy is made to
+    // fail (as it does when the window is not in front), copyText must fall back to Rust,
+    // and the text is read back through a second command.
+    const marker = `toolshelf self-test ${Date.now()}`;
+    const realWebCopy = window.webCopy;
+    window.webCopy = async () => false;
+    const viaRust = await window.copyText(marker);
+    window.webCopy = realWebCopy;
+    const readBack = await rust("clipboard_read");
+    const rustClip = { copied: viaRust, readBack: readBack === marker };
+    // If everything fails the text is shown in a box to copy by hand.
+    const handText = "Add the skill \"x\" <b>here</b>";
+    showCopyBox(handText);
+    const handBox = {
+      shown: !document.getElementById("copy-box").hidden,
+      text: (document.querySelector("#copy-box textarea") || {}).value === handText,
+    };
+    closeCopyBox();
+    handBox.closed = document.getElementById("copy-box").hidden;
     const copyIds = ["copy-mcp", "copy-setup", "copy-use"];
     const copyState = {};
     for (const id of copyIds) {
@@ -67,7 +92,10 @@
       const b = document.getElementById(id);
       if (b) { b.click(); await wait(400); copyState[id].copied = b.dataset.copied || ""; }
     }
-    const copyOk = copyIds.every((id) => copyState[id].present && copyState[id].shown);
+    closeCopyBox();
+    const copyOk = copyIds.every((id) => copyState[id].present && copyState[id].shown)
+      && copyState["copy-setup"].copied === "yes" && copyState["copy-use"].copied === "yes"
+      && rustClip.copied && rustClip.readBack && handBox.shown && handBox.text && handBox.closed;
     // My skills and Project kit open and draw without a script error.
     const waitFor = async (test, ms) => {
       for (let i = 0; i < ms / 100 && !test(); i += 1) await wait(100);
@@ -126,9 +154,12 @@
     const rowsOk = rowButtons.skillRows === 0 || (rowButtons.send === rowButtons.skillRows && (ownTotal > 0 || rowButtons.add === 0));
     const noErrors = scriptErrors.length === 0;
     const kit = { mine: mine, kit: kitView, rowButtons: rowButtons, panelOk: panelOk, errors: scriptErrors };
+    // Put the person's clipboard back (its text, or empty).
+    if (clipboardSaved) await rust("clipboard_restore", { text: savedClipboard });
     const ok = mineOk && kitOk && rowsOk && panelOk && noErrors && copyOk && first.near && first.here && first.open && first.moved && cleared && shown && backOk;
-    report(ok, JSON.stringify({ listReadyMs: listReadyMs, kit: kit, copy: copyState, first: first, cleared: cleared, shown: shown, hash: location.hash, back: backResult }));
+    report(ok, JSON.stringify({ listReadyMs: listReadyMs, rustClip: rustClip, handBox: handBox, kit: kit, copy: copyState, first: first, cleared: cleared, shown: shown, hash: location.hash, back: backResult }));
   } catch (err) {
+    if (clipboardSaved) { try { await rust("clipboard_restore", { text: savedClipboard }); } catch (e) { /* nothing to do */ } }
     report(false, String(err && err.stack || err));
   }
 })();

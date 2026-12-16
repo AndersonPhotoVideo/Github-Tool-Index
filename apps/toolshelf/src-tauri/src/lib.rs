@@ -649,6 +649,47 @@ fn ask_claude_prompt(project: Option<String>, goal: String) -> String {
     shelf_core::kit::ask_claude_prompt(project.as_deref().map(std::path::Path::new), &goal)
 }
 
+// ---- Clipboard from Rust ------------------------------------------------------
+// The window's own clipboard call fails whenever the window is not focused, so
+// copyText falls back to these. clipboard_read and clipboard_restore exist only
+// so the self-test can prove the Rust path; outside it they refuse, because the
+// window has no business reading what the person copied elsewhere.
+
+/// Put text on the clipboard. Used when the window's own clipboard call failed.
+#[tauri::command(async)]
+fn clipboard_write(text: String) -> Result<(), String> {
+    arboard::Clipboard::new()
+        .and_then(|mut clipboard| clipboard.set_text(text))
+        .map_err(|err| format!("The clipboard refused: {err}"))
+}
+
+fn self_test_only() -> Result<(), String> {
+    if std::env::var_os("TOOLSHELF_SELF_TEST").is_some() {
+        Ok(())
+    } else {
+        Err("That command only runs in the self-test.".into())
+    }
+}
+
+/// The clipboard's text, or nothing when it holds something else. Self-test only.
+#[tauri::command(async)]
+fn clipboard_read() -> Result<Option<String>, String> {
+    self_test_only()?;
+    Ok(arboard::Clipboard::new().ok().and_then(|mut clipboard| clipboard.get_text().ok()))
+}
+
+/// Put back what the clipboard held before the self-test: its text, or empty.
+#[tauri::command(async)]
+fn clipboard_restore(text: Option<String>) -> Result<(), String> {
+    self_test_only()?;
+    let mut clipboard = arboard::Clipboard::new().map_err(|err| err.to_string())?;
+    match text {
+        Some(text) => clipboard.set_text(text),
+        None => clipboard.clear(),
+    }
+    .map_err(|err| err.to_string())
+}
+
 #[tauri::command]
 fn shelf_self_test_result(ok: bool, detail: String, app: tauri::AppHandle) {
     if std::env::var_os("TOOLSHELF_SELF_TEST").is_none() {
@@ -715,6 +756,9 @@ pub fn run() {
             project_picks,
             skill_prompt,
             ask_claude_prompt,
+            clipboard_write,
+            clipboard_read,
+            clipboard_restore,
             shelf_self_test_result
         ])
         .build(tauri::generate_context!())
