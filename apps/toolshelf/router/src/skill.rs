@@ -6,14 +6,7 @@ use std::time::Duration;
 const MAX_CHARS: usize = 60_000;
 
 pub fn slug(name: &str) -> String {
-    name.to_lowercase()
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-        .collect::<String>()
-        .split('-')
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join("-")
+    shelf_core::slug(name)
 }
 
 pub fn path_matches_tool(path: &str, tool: &Tool) -> bool {
@@ -239,10 +232,49 @@ fn offline(tool: &Tool, message: &str) -> Value {
     })
 }
 
-/// The skill's instructions. A configured local folder is checked first.
-/// Otherwise the repo's SKILL.md is fetched and cached. Offline, the cache
-/// is returned, or a clear message when there is no cache.
+/// The most files listed for one of the person's own skills.
+const MAX_OWN_FILES: usize = 200;
+
+/// An own skill, read from its own folder on this computer. Nothing is
+/// fetched. The file list is that folder's files only.
+fn read_own(tool: &Tool) -> Option<Value> {
+    if tool.local_path.trim().is_empty() {
+        return None;
+    }
+    let dir = Path::new(&tool.local_path);
+    let file = shelf_core::skill_file(dir)?;
+    let raw = std::fs::read_to_string(&file).ok()?;
+    let (text, truncated) = clip(&raw);
+    let files = shelf_core::skill_files(dir, MAX_OWN_FILES);
+    let skill_path = file
+        .strip_prefix(dir)
+        .unwrap_or(&file)
+        .to_string_lossy()
+        .replace('\\', "/");
+    Some(json!({
+        "ok": true,
+        "name": tool.name,
+        "source": "local",
+        "yours": true,
+        "local_path": tool.local_path,
+        "repo": tool.repo,
+        "docs_url": docs(tool),
+        "skill_path": skill_path,
+        "skill_paths": [skill_path],
+        "files": files,
+        "truncated": truncated,
+        "text": text,
+    }))
+}
+
+/// The skill's instructions. A skill in the person's own folder is read from
+/// that folder first. Then a configured local folder is checked. Otherwise the
+/// repo's SKILL.md is fetched and cached. Offline, the cache is returned, or a
+/// clear message when there is no cache.
 pub fn read_skill(tool: &Tool) -> Value {
+    if let Some(own) = read_own(tool) {
+        return own;
+    }
     if let Ok(dir) = std::env::var("TOOLSHELF_SKILLS_DIR") {
         let dir = dir.trim();
         if !dir.is_empty() {
@@ -392,5 +424,38 @@ mod tests {
             value["error"].as_str().unwrap().contains("no GitHub"),
             "{value}"
         );
+    }
+
+    #[test]
+    fn an_own_skill_is_read_from_its_own_folder_and_lists_only_that_folders_files() {
+        let root =
+            std::env::temp_dir().join(format!("toolshelf-own-skill-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let mine = root.join("mine");
+        std::fs::create_dir_all(mine.join("assets")).unwrap();
+        std::fs::create_dir_all(mine.join(".git")).unwrap();
+        std::fs::write(mine.join("skill.md"), "---\nname: Mine\n---\nDo my thing.\n").unwrap();
+        std::fs::write(mine.join("assets").join("a.txt"), "a").unwrap();
+        std::fs::write(mine.join(".git").join("HEAD"), "ref").unwrap();
+        std::fs::create_dir_all(root.join("neighbour")).unwrap();
+        std::fs::write(root.join("neighbour").join("SKILL.md"), "# Not mine\n").unwrap();
+        let mut tool = sample("Mine", "");
+        tool.mine = true;
+        tool.local_path = mine.to_string_lossy().to_string();
+        // No repo and no env folder: only the own folder can answer.
+        let value = read_skill(&tool);
+        assert_eq!(value["ok"], true, "{value}");
+        assert_eq!(value["source"], "local");
+        assert_eq!(value["yours"], true);
+        assert!(value["text"].as_str().unwrap().contains("Do my thing"), "{value}");
+        assert_eq!(value["skill_path"], "skill.md");
+        let files: Vec<&str> = value["files"].as_array().unwrap().iter().filter_map(|f| f.as_str()).collect();
+        assert_eq!(files, ["assets/a.txt", "skill.md"]);
+
+        // A folder that has gone away falls back to the old lookup, then to a clear answer.
+        tool.local_path = root.join("gone").to_string_lossy().to_string();
+        let value = read_skill(&tool);
+        assert_eq!(value["ok"], false, "{value}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

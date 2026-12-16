@@ -20,6 +20,7 @@ pub mod mcpconfig;
 pub mod my_skills;
 pub mod own;
 pub mod plan;
+pub mod recommend;
 pub use catalog::{cache_dir, choose_tools, mark_on_pc, on_pc_path, REFRESH_URL};
 pub use own::{
     add_own, merge_own, own_entry, own_path, parse_trending, remove_own, TrendRow, Trending,
@@ -31,6 +32,7 @@ pub use my_skills::{
     merge_my_skills, my_skills_path, read_folders, read_skill_text, remove_folder, scan, skill_tool,
     skill_file, skill_files, slug, LocalSkill,
 };
+pub use recommend::{is_skill, recommend_skills, SkillPick};
 pub use plan::{
     asks_for_database, plan_stack, relevant_order, relevant_order_for_cost, route_order, usable,
 };

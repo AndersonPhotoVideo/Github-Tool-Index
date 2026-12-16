@@ -15,7 +15,12 @@ If the Tool Shelf router is connected (MCP server `tool-shelf`), use it:
 2. `route_tool` for one tool for one need, in plain words, such as
    "remove the background from a photo".
 3. `read_skill` to load a skill's SKILL.md before following it.
-4. `install_guide` for the docs link and install steps. It installs nothing.
+4. `recommend_skills` with the job (and the project folder, when you know it)
+   returns the skills that fit, including the person's own skills (marked
+   `yours: true`, and `read_skill` loads those from their own folder). It only
+   reads: show the list, wait for a yes, then copy the approved skill folders
+   into the project's skills folder yourself.
+5. `install_guide` for the docs link and install steps. It installs nothing.
 
 ## Without the router: the file
 
