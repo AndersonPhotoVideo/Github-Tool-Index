@@ -35,6 +35,100 @@ In the app, open **Trending on GitHub** and click **Add to shelf** on a repo.
 
 If the shared list later adds the same repo, the checked entry replaces yours.
 
+## Add your own skills
+
+A skill is a folder with a `SKILL.md` file in it. If you keep your own skills
+in a folder, Tool Shelf can list them next to the shared ones.
+
+In the app:
+
+1. Open **My skills** in the sidebar, under **Yours**.
+2. Click **Add folder** and pick the folder that holds your skills, for example
+   `D:\my-skills`. If the usual places (`.claude\skills`, `.agents\skills`,
+   `.codex\skills`, `.cursor\skills` in your user folder) hold skills, the
+   view offers them. Nothing is added until you click.
+3. Your skills now show on the shelf with a **Yours** tag, in search, and in
+   **My skills**. **Rescan** reads the folder again after you add or edit a
+   skill. **Remove** stops reading a folder. It never touches the folder or the
+   skills in it.
+
+What counts as a skill:
+
+- A folder that holds `SKILL.md` is one skill. Tool Shelf does not look inside it
+  for more.
+- Folders that do not hold `SKILL.md` are searched for skills, two levels down.
+- Folders that start with a dot, `node_modules` and `target` are skipped.
+  Links to other folders are not followed.
+- The name and description come from the top of `SKILL.md` (the lines between
+  the two `---` marks). With none, the folder name and the first plain
+  paragraph are used.
+
+Your agent gets them too. The router reads the same folders each time a session
+starts, so `search_tools`, `route_tool` and `plan_stack` can pick your skills, and
+`read_skill` loads one from your own folder. The answer says `"yours": true`. The
+router's `recommend_skills` tool lists the skills that fit a job, yours included.
+
+If one of your skills has the same name as a skill on the shelf, the checked
+entry stays and is marked **Yours**, and your folder is what gets loaded. If it
+has the same name as an app, tool, connector, model or library (a skill folder
+called `comfyui` next to the ComfyUI app, say), the app is left as it was and
+your skill is added beside it as **comfyui (your skill)**.
+
+Where it is saved: the folders you add are in `my-skills.json` in
+`%LOCALAPPDATA%\ToolShelf`. To use a folder without the app, set the
+`TOOLSHELF_SKILLS_DIR` environment variable to its full path. It is read first.
+
+This stays on your computer. The folder choice and your skills are never
+uploaded and never written to `tools.jsonl`. Without a folder set, Tool Shelf
+looks and works as it did before.
+
+## Add a skill to a project
+
+Skills work from inside a project's own skills folder. Tool Shelf can copy one
+there for you, or hand the job to Claude.
+
+**Add to project** (a skill with a copy on your computer: yours):
+
+1. Click **Add to project** on the skill's row, or in its detail page.
+2. Pick the project (the last few are listed, or **Browse**) and who it is for:
+   **Claude Code** (`.claude\skills`), **Codex** (`.agents\skills`) or **Cursor**
+   (`.cursor\skills`). The panel shows where the copy will go, relative to the
+   project.
+3. Click **Add to project**. The whole skill folder is copied and the copy is
+   checked against the original. You see "Added 3 files. Copy checked against
+   your shelf."
+
+If the project already has a different copy, Tool Shelf asks before replacing it.
+The old copy is moved to `.toolshelf-old` inside that skills folder. Nothing is
+deleted. A copy that is already identical is left alone.
+
+Tool Shelf writes a small record, `.toolshelf.json`, in the project's skills
+folder. It holds the skill's name, where it came from (`my-skills`, or
+`github:owner/repo`), a hash and the date. It never holds a folder from your
+computer, so it is safe in a public repo.
+
+**Send to Claude** copies a ready prompt. Paste it into Claude. It names the skill,
+says where to read it (your folder, or `read_skill` through the router), asks
+Claude to check with you before replacing anything, and asks for a list of what
+was copied. A shelf skill with no copy on your computer has only this button.
+
+**Project kit** (sidebar, under **Yours**) shows one project at a time:
+
+- **In this project**: every skill in the project's skills folder. It says
+  **Up to date**, **Shelf copy is newer** (with an **Update** button; the old copy
+  is kept), **Edited in this project** (never overwritten), or **Not added by
+  Tool Shelf**.
+- **Suggested by Tool Shelf**: type what the project is. Tool Shelf ranks skills
+  the same way the router's `recommend_skills` does, with a line on why. Tick the
+  ones you want and click **Add N selected**.
+- **Recommended by Claude**: if Claude saved its picks in
+  `.claude\skills\.toolshelf-picks.json` in the project, they are listed first.
+  A name that is not on your shelf is marked and cannot be ticked.
+- **Ask Claude** copies a prompt that has Claude recommend skills with the router,
+  save them to that file, and add only the ones you approve.
+
+Nothing is copied until you click an Add button.
+
 ## Add your own tools, or use your own list
 
 Put a file named `tools.jsonl` in the same folder as `ToolShelf.exe` (and
