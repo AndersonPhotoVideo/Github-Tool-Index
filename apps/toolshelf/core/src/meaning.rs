@@ -1014,6 +1014,8 @@ mod tests {
             cost: String::new(),
             cost_note: String::new(),
             cost_source: String::new(),
+            mine: false,
+            local_path: String::new(),
         });
         let ranked = fused_ranked(&more, "Shelf Probe");
         assert_eq!(ranked.len(), more.len());

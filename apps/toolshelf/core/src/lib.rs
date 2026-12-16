@@ -17,6 +17,7 @@ pub use meaning::{
 pub mod catalog;
 pub mod claude_setup;
 pub mod mcpconfig;
+pub mod my_skills;
 pub mod own;
 pub mod plan;
 pub use catalog::{cache_dir, choose_tools, mark_on_pc, on_pc_path, REFRESH_URL};
@@ -25,6 +26,11 @@ pub use own::{
     TRENDING_URL,
 };
 pub use mcpconfig::{mcp_launch, render_mcp_config, McpLaunch};
+pub use my_skills::{
+    add_folder, apply_my_skills, configured_folders, load_my_skills, load_my_skills_from,
+    merge_my_skills, my_skills_path, read_folders, read_skill_text, remove_folder, scan, skill_tool,
+    skill_file, skill_files, slug, LocalSkill,
+};
 pub use plan::{
     asks_for_database, plan_stack, relevant_order, relevant_order_for_cost, route_order, usable,
 };
@@ -33,7 +39,7 @@ fn string_or_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String,
     Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 pub struct Tool {
     pub name: String,
     #[serde(default, deserialize_with = "string_or_empty")]
@@ -85,6 +91,14 @@ pub struct Tool {
     pub cost_note: String,
     #[serde(default)]
     pub cost_source: String,
+    /// True when this entry is also in a skills folder the person pointed Tool
+    /// Shelf at. Personal: the shared list never sets it.
+    #[serde(default)]
+    pub mine: bool,
+    /// The skill's folder on this computer, or empty. Personal: the shared
+    /// list never sets it, and it is never written into a project.
+    #[serde(default)]
+    pub local_path: String,
 }
 
 const COST_VALUES: &[&str] = &["free", "free_only", "freemium", "paid", "unknown"];
