@@ -537,3 +537,70 @@ async fn with_no_skills_folder_the_shelf_is_the_same_as_before() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// An own skill whose name is also the name of an app on the shelf is its own
+/// entry. The app stays an app, and both can be reached.
+#[tokio::test]
+async fn an_own_skill_named_like_an_app_does_not_mark_or_replace_the_app() {
+    let root = std::env::temp_dir().join(format!("toolshelf-clash-rt-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (cache, skills) = (root.join("cache"), root.join("skills"));
+    std::fs::create_dir_all(&cache).unwrap();
+    let list = root.join("list.jsonl");
+    std::fs::write(
+        &list,
+        concat!(
+            "{\"name\":\"Zed Box\",\"repo\":\"example/zed-box\",\"category\":\"Coding\",\"summary\":\"Zed Box is a desktop app that folds paper cranes\",\"description\":\"Zed Box is a desktop app that folds paper cranes\",\"keywords\":[\"zed\",\"box\",\"paper\",\"cranes\"],\"topics\":[\"coding\"],\"kind\":\"app\",\"outcomes\":[\"coding\"]}\n",
+            "{\"name\":\"Beta\",\"repo\":\"example/beta\",\"category\":\"Coding\",\"summary\":\"Beta helps with the job\",\"keywords\":[\"beta\"],\"topics\":[\"coding\"],\"kind\":\"tool\"}\n"
+        ),
+    )
+    .unwrap();
+    let folder = skills.join("zed-box");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("SKILL.md"),
+        "---\nname: zed-box\ndescription: Fold paper cranes with the Zed Box app step by step.\n---\n# Zed Box skill\n\nCrease the paper twice.\n",
+    )
+    .unwrap();
+
+    let client = own_router(&list, &cache, Some(&skills)).await;
+
+    // The app is untouched: still an app, not yours, no local path.
+    let app = payload(&call(&client, "get_tool", json!({"name": "Zed Box"})).await);
+    assert_eq!(app["name"], "Zed Box", "{app}");
+    assert_eq!(app["kind"], "app", "{app}");
+    assert!(app["yours"].is_null() && app["local_path"].is_null(), "{app}");
+    let guide = payload(&call(&client, "install_guide", json!({"name": "Zed Box"})).await);
+    assert!(guide.to_string().contains("Zed Box"), "{guide}");
+    assert!(!guide.to_string().contains("zed-box\\"), "the app's guide is not the skill's: {guide}");
+
+    // The skill is its own entry, reached by its listed name.
+    let listed = payload(&call(&client, "get_tool", json!({"name": "zed-box (your skill)"})).await);
+    assert_eq!(listed["kind"], "skill", "{listed}");
+    assert_eq!(listed["yours"], json!(true), "{listed}");
+
+    // read_skill with the bare folder name loads the person's skill, not the app.
+    for name in ["zed-box", "Zed Box", "zed-box (your skill)"] {
+        let skill = payload(&call(&client, "read_skill", json!({"name": name})).await);
+        assert_eq!(skill["ok"], json!(true), "{name}: {skill}");
+        assert_eq!(skill["source"], "local", "{name}: {skill}");
+        assert!(skill["text"].as_str().unwrap_or("").contains("Crease the paper twice"), "{name}: {skill}");
+    }
+
+    // Only the skill is ever recommended as a skill.
+    let picks = payload(&call(&client, "recommend_skills", json!({"goal": "fold paper cranes"})).await);
+    let names = names_of(&picks["picks"]);
+    assert_eq!(names, ["zed-box (your skill)"], "{picks}");
+    assert_eq!(picks["picks"][0]["yours"], json!(true), "{picks}");
+
+    // The list has both, and the app is not counted as My skills.
+    let cats = payload(&call(&client, "list_categories", json!({})).await);
+    let mine = cats["categories"]
+        .as_array()
+        .and_then(|rows| rows.iter().find(|row| row["name"] == "My skills"))
+        .cloned()
+        .unwrap_or_else(|| panic!("no My skills category: {cats}"));
+    assert_eq!(mine["count"], json!(1), "{cats}");
+    drop(client);
+    let _ = std::fs::remove_dir_all(&root);
+}

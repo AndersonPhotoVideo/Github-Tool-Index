@@ -16,11 +16,11 @@ pub struct SkillPick {
     pub confidence: f32,
 }
 
-/// Is this entry a skill the person can add to a project? Shelf skills are. An
-/// entry that is also in their own skills folder is too, even when the shared
-/// list files it under another kind, because it has a skill folder to copy.
+/// Is this entry a skill? Only entries whose kind is "skill" are. An own skill
+/// that shares a name with an app is added as its own skill entry (see
+/// `merge_my_skills`), so the app is never recommended in its place.
 pub fn is_skill(tool: &Tool) -> bool {
-    tool.kind == "skill" || (tool.mine && !tool.local_path.is_empty())
+    tool.kind == "skill"
 }
 
 /// Up to `limit` skills for `goal`, best first. A skill that does not fit the
@@ -133,6 +133,27 @@ mod tests {
             "a gardening skill does not fit an invoice"
         );
         assert!(recommend_skills(&tools, "bake a sourdough bread", 8).is_empty());
+    }
+
+    #[test]
+    fn an_app_that_shares_a_name_with_an_own_skill_is_never_recommended_as_a_skill() {
+        let mut tools = vec![shelf(
+            "ComfyUI",
+            "app",
+            "Node based app that runs image generation workflows.",
+        )];
+        merge_my_skills(
+            &mut tools,
+            &[own("comfyui", "Run an image generation job in ComfyUI: queue a workflow, save the picture.")],
+        );
+        assert_eq!(tools.len(), 2);
+        let picks = recommend_skills(&tools, "run an image generation job in ComfyUI", 8);
+        assert!(!picks.is_empty());
+        for pick in &picks {
+            assert_eq!(tools[pick.index].kind, "skill", "{}", tools[pick.index].name);
+        }
+        assert_eq!(tools[picks[0].index].name, "comfyui (your skill)");
+        assert!(!tools[0].mine, "the app was not marked");
     }
 
     #[test]

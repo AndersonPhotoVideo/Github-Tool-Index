@@ -457,13 +457,26 @@ pub fn skill_tool(skill: &LocalSkill) -> Tool {
     }
 }
 
-/// Put own skills on the shelf. A shelf entry with the same name keeps its
-/// checked text and is only marked as the person's own; any other skill is
-/// added. Two own skills with one name keep the first.
+/// The mark added to an own skill's name when the shelf already has a tool,
+/// app, connector, model or library with that name. It keeps both entries
+/// reachable by name.
+const YOUR_SKILL: &str = " (your skill)";
+
+/// Put own skills on the shelf. A shelf entry of kind "skill" with the same
+/// name keeps its checked text and is only marked as the person's own. When
+/// the same name belongs to anything else (an app, a tool, a connector, a model
+/// or a library), that entry is left exactly as it was and the skill is added as
+/// its own entry named "<name> (your skill)", so no two entries share a name.
+/// Two own skills with one name keep the first.
 pub fn merge_my_skills(tools: &mut Vec<Tool>, skills: &[LocalSkill]) {
-    let mut at: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut skill_at: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut taken: std::collections::HashSet<String> = std::collections::HashSet::new();
     for (index, tool) in tools.iter().enumerate() {
-        at.entry(slug(&tool.name)).or_insert(index);
+        let key = slug(&tool.name);
+        if tool.kind == "skill" {
+            skill_at.entry(key.clone()).or_insert(index);
+        }
+        taken.insert(key);
     }
     let mut own: std::collections::HashSet<String> = std::collections::HashSet::new();
     for skill in skills {
@@ -471,15 +484,27 @@ pub fn merge_my_skills(tools: &mut Vec<Tool>, skills: &[LocalSkill]) {
         if key.is_empty() || !own.insert(key.clone()) {
             continue;
         }
-        if let Some(index) = at.get(&key).copied() {
+        if let Some(index) = skill_at.get(&key).copied() {
             let tool = &mut tools[index];
             tool.mine = true;
             tool.on_pc = true;
             tool.local_path = skill.folder.to_string_lossy().to_string();
-        } else {
-            tools.push(skill_tool(skill));
-            at.insert(key, tools.len() - 1);
+            continue;
         }
+        let mut entry = skill_tool(skill);
+        if taken.contains(&key) {
+            let base = format!("{}{YOUR_SKILL}", skill.name.trim());
+            let mut name = base.clone();
+            let mut extra = 1;
+            while taken.contains(&slug(&name)) {
+                extra += 1;
+                name = format!("{base} {extra}");
+            }
+            entry.name = name;
+        }
+        taken.insert(slug(&entry.name));
+        skill_at.insert(slug(&entry.name), tools.len());
+        tools.push(entry);
     }
 }
 
@@ -769,7 +794,7 @@ mod tests {
 
     #[test]
     fn a_name_the_shelf_already_has_keeps_the_checked_entry_and_marks_it() {
-        let mut tools = vec![shelf_tool("Skill Creator"), shelf_tool("Other")];
+        let mut tools = vec![shelf_kind("Skill Creator", "skill"), shelf_tool("Other")];
         let own = [
             sk("skill-creator", "my copy", Path::new("/mine/skill-creator")),
             sk("brand-new", "only mine", Path::new("/mine/brand-new")),
@@ -786,6 +811,54 @@ mod tests {
         assert!(tools[1].local_path.is_empty());
         assert_eq!(tools[2].name, "brand-new");
         assert!(tools[2].mine);
+    }
+
+    fn shelf_kind(name: &str, kind: &str) -> Tool {
+        serde_json::from_value(serde_json::json!({
+            "name": name, "repo": "example/shelf", "summary": "checked entry",
+            "kind": kind, "topics": ["coding"], "category": "Coding",
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn an_own_skill_with_an_apps_name_is_added_beside_the_app_and_does_not_mark_it() {
+        for kind in ["app", "tool", "mcp", "model", "library"] {
+            let mut tools = vec![shelf_kind("ComfyUI", kind), shelf_tool("Other")];
+            let own = [sk("comfyui", "Run image jobs in ComfyUI.", Path::new("/mine/comfyui"))];
+            merge_my_skills(&mut tools, &own);
+            assert_eq!(tools.len(), 3, "{kind}");
+            let app = &tools[0];
+            assert_eq!(app.name, "ComfyUI", "{kind}");
+            assert_eq!(app.kind, kind);
+            assert!(!app.mine && app.local_path.is_empty() && !app.on_pc, "{kind}: the app is untouched");
+            assert_eq!(app.summary, "checked entry");
+            let skill = &tools[2];
+            assert_eq!(skill.name, "comfyui (your skill)", "{kind}");
+            assert_eq!(skill.kind, "skill");
+            assert!(skill.mine && skill.on_pc);
+            assert_eq!(skill.local_path, "/mine/comfyui");
+            let slugs: std::collections::HashSet<String> = tools.iter().map(|tool| slug(&tool.name)).collect();
+            assert_eq!(slugs.len(), tools.len(), "{kind}: no two names collide");
+        }
+    }
+
+    #[test]
+    fn when_the_shelf_has_an_app_and_a_skill_of_one_name_the_skill_is_the_one_marked() {
+        let mut tools = vec![shelf_kind("ComfyUI", "app"), shelf_kind("comfyui", "skill")];
+        merge_my_skills(&mut tools, &[sk("ComfyUI", "mine", Path::new("/mine/comfyui"))]);
+        assert_eq!(tools.len(), 2);
+        assert!(!tools[0].mine, "the app is not marked");
+        assert!(tools[1].mine && tools[1].local_path == "/mine/comfyui");
+    }
+
+    #[test]
+    fn the_added_name_stays_unique_even_when_the_shelf_already_uses_it() {
+        let mut tools = vec![shelf_kind("Blender", "app"), shelf_kind("blender (your skill)", "tool")];
+        merge_my_skills(&mut tools, &[sk("blender", "mine", Path::new("/mine/blender"))]);
+        assert_eq!(tools.len(), 3);
+        assert_eq!(tools[2].name, "blender (your skill) 2");
+        assert!(tools[2].mine && tools[2].kind == "skill");
     }
 
     #[test]

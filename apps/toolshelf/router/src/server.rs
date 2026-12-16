@@ -124,6 +124,29 @@ fn mark_yours(value: &mut Value, tool: &Tool) {
     }
 }
 
+/// The skill `read_skill` should load for a name. A skill with that exact name
+/// wins. Then comes one of the person's own skills, by its name or by its
+/// folder name, so a folder called `comfyui` loads their skill even when the
+/// shelf also has an app called ComfyUI. Any other entry is last, which keeps
+/// the old answer for a tool that is not a skill.
+fn find_skill<'a>(tools: &'a [Tool], name: &str) -> Option<&'a Tool> {
+    let needle = name.trim().to_lowercase();
+    let folder_is = |tool: &Tool| {
+        std::path::Path::new(&tool.local_path)
+            .file_name()
+            .is_some_and(|folder| folder.to_string_lossy().to_lowercase() == needle)
+    };
+    tools
+        .iter()
+        .find(|tool| tool.kind == "skill" && tool.name.to_lowercase() == needle)
+        .or_else(|| {
+            tools
+                .iter()
+                .find(|tool| tool.mine && tool.kind == "skill" && folder_is(tool))
+        })
+        .or_else(|| find(tools, name))
+}
+
 fn how_to_use(tool: &Tool) -> String {
     let mut parts = vec![tool.how_used.clone()];
     if !tool.link.is_empty() {
@@ -487,13 +510,13 @@ impl Shelf {
     }
 
     #[tool(
-        description = "Load a skill's real instructions. Returns the SKILL.md text and the file list. A skill in the person's own skills folder (yours: true) is read from that folder, and its name or its folder name both work. Otherwise it comes from the skill's repo, or from TOOLSHELF_SKILLS_DIR when that folder is set. Cached. If the machine is offline and nothing is cached, returns a clear message and the repo link instead of failing the session."
+        description = "Load a skill's real instructions. Returns the SKILL.md text and the file list. A skill in the person's own skills folder (yours: true) is read from that folder, and its name or its folder name both work. When an app or tool on the shelf has the same name as one of their skills, the skill is listed as \"<name> (your skill)\", and read_skill with the bare name loads the skill. Otherwise it comes from the skill's repo, or from TOOLSHELF_SKILLS_DIR when that folder is set. Cached. If the machine is offline and nothing is cached, returns a clear message and the repo link instead of failing the session."
     )]
     fn read_skill(
         &self,
         Parameters(args): Parameters<NameArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let Some(tool) = find(&self.tools, &args.name) else {
+        let Some(tool) = find_skill(&self.tools, &args.name) else {
             return text_result(
                 json!({ "ok": false, "error": "That name is not on the shelf.", "name": args.name }),
             );
