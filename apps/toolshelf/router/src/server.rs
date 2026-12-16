@@ -243,7 +243,7 @@ const HOW_TO_ADD: &[&str] = &[
     "Show the person this list: each skill's name and why, and say which ones are theirs (yours: true).",
     "Wait for a clear yes on each skill. Copy nothing before that.",
     "For each approved skill, copy the whole skill folder into the project's skills folder with your own file tools: .claude/skills for Claude Code, .agents/skills for Codex, .cursor/skills for Cursor. Copy from local_path when the skill is yours. Otherwise call read_skill and write the files it lists. Keep the folder name.",
-    "If in_project says the project already has that skill (current, out_of_date or changed_in_project), ask before replacing it, and keep the old copy.",
+    "If in_project says the project already has that skill (current, out_of_date or changed_in_project), ask before replacing it, and keep the old copy: move it to .claude/.toolshelf-old/skills/ (.agents/.toolshelf-old/skills/ for Codex, .cursor/.toolshelf-old/skills/ for Cursor), beside the skills folder and never inside it.",
     "Tell the person what was copied and where.",
 ];
 

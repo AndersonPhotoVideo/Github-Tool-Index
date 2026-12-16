@@ -115,7 +115,7 @@ const USUAL_FOLDERS: &[&str] = &[".claude/skills", ".agents/skills", ".codex/ski
 pub fn folder_suggestions(home: &Path, in_use: &[PathBuf]) -> Vec<FolderSuggestion> {
     USUAL_FOLDERS
         .iter()
-        .map(|rel| home.join(rel))
+        .map(|rel| rel.split('/').fold(home.to_path_buf(), |path, part| path.join(part)))
         .filter(|folder| folder.is_dir())
         .filter(|folder| !in_use.iter().any(|used| path_key(used) == path_key(folder)))
         .filter_map(|folder| {
@@ -491,7 +491,7 @@ pub fn skill_prompt(tool: &Tool, project: Option<&Path>) -> String {
         "Add the skill \"{name}\" to {place}.\n\n\
 1. {read}\n\
 2. Put it in {folder}/{folder_name}/ inside {place}, keeping the folder name and the file names.\n\
-3. If {folder}/{folder_name}/ already exists and is different, stop and ask me before replacing it, and keep the old copy (move it aside, never delete it).\n\
+3. If {folder}/{folder_name}/ already exists and is different, stop and ask me before replacing it. If I say yes, keep the old copy: move it to .claude/.toolshelf-old/skills/ (beside the skills folder, never inside it) and never delete it.\n\
 4. Do not write any path from my computer into the project.\n\
 5. When you are done, tell me which files you copied and where.\n",
         name = tool.name,
@@ -517,7 +517,7 @@ pub fn ask_claude_prompt(project: Option<&Path>, goal: &str) -> String {
 1. Call recommend_skills with the goal{path}. It only reads; it copies nothing.\n\
 2. Show me the list: each skill's name and why, and which ones are mine (yours: true).\n\
 3. Save your picks to {picks} inside the project, as {{\"goal\": \"what the project is\", \"picks\": [{{\"name\": \"skill name\", \"why\": \"one line\"}}]}}, so I can review them in the Tool Shelf app. Do not put any path from my computer in that file.\n\
-4. Wait for my yes on each skill. Add only the ones I approve into .claude/skills/, keeping the folder names. Ask before replacing anything that is already there, and keep the old copy.\n\
+4. Wait for my yes on each skill. Add only the ones I approve into .claude/skills/, keeping the folder names. Ask before replacing anything that is already there, and keep the old copy: move it to .claude/.toolshelf-old/skills/ (beside the skills folder, never inside it), never delete it.\n\
 5. Tell me what you added.\n",
         path = match project {
             Some(path) => format!(" and project_path {}", path.display()),
@@ -641,6 +641,9 @@ mod tests {
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].count, 1);
         assert!(got[0].path.replace('\\', "/").ends_with(".claude/skills"));
+        if cfg!(windows) {
+            assert!(!got[0].path.contains('/'), "Windows shows backslashes throughout: {}", got[0].path);
+        }
         assert!(folder_suggestions(&home.path().join("no-home"), &[]).is_empty());
     }
 
@@ -836,6 +839,7 @@ mod tests {
         assert!(text.contains(".claude/skills/photo-cleaner/"), "{text}");
         assert!(text.contains("ask me before replacing"), "{text}");
         assert!(text.contains("tell me which files"), "{text}");
+        assert!(text.contains(".claude/.toolshelf-old/skills/"), "old copies go beside the skills folder: {text}");
         assert!(!text.contains("read_skill"), "an own skill is read from its folder: {text}");
 
         let shelf_skill = shelf("pdf-forms", "skill");
@@ -855,6 +859,7 @@ mod tests {
         assert!(text.contains(".claude/skills/.toolshelf-picks.json"), "{text}");
         assert!(text.contains("Wait for my yes"), "{text}");
         assert!(text.contains("keep the old copy"), "{text}");
+        assert!(text.contains(".claude/.toolshelf-old/skills/"), "{text}");
         let none = ask_claude_prompt(None, "  ");
         assert!(none.contains("looking at it") && !none.contains("project_path"), "{none}");
     }

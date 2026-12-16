@@ -34,6 +34,9 @@ pub fn agent_skills_dir(agent: &str) -> Option<&'static str> {
     }
 }
 
+/// Where replaced copies go, beside an agent's skills folder.
+const OLD_COPIES: &str = ".toolshelf-old";
+
 /// Folders that are never copied or hashed.
 fn left_out(name: &str) -> bool {
     name == ".git" || name.eq_ignore_ascii_case("node_modules")
@@ -180,7 +183,10 @@ impl From<std::io::Error> for CopyError {
 /// The destination is `<project>/<agent folder>/<the source folder's name>`.
 /// An identical copy there is left alone (`AlreadyCurrent`). A different copy
 /// is a `Conflict` unless `replace` is true, and then it is moved to
-/// `<agent folder>/.toolshelf-old/<name>-<unix seconds>`, never deleted. The new
+/// `<parent of the agent folder>/.toolshelf-old/skills/<name>-<unix seconds>`
+/// (for Claude Code `.claude/.toolshelf-old/skills/...`), beside the skills folder
+/// and not inside it, so no agent can load an old copy as a second skill. It is
+/// never deleted. The new
 /// copy is made beside the destination, checked against the source with
 /// `tree_hash`, and only then put in place, so a failed copy leaves nothing.
 /// Nothing is written outside the destination, and a source that holds the
@@ -291,7 +297,11 @@ fn copy_inner(
     let mut old_copy = None;
     let mut moved_to: Option<PathBuf> = None;
     if exists {
-        let old_dir = skills.join(".toolshelf-old");
+        let old_dir = skills
+            .parent()
+            .unwrap_or(&project_abs)
+            .join(OLD_COPIES)
+            .join("skills");
         let moved = std::fs::create_dir_all(&old_dir).and_then(|_| {
             let mut target = old_dir.join(format!("{name}-{}", stamp.as_secs()));
             let mut extra = 1;
@@ -303,8 +313,9 @@ fn copy_inner(
         });
         match moved {
             Ok(target) => {
+                let parent = dir.rsplit_once('/').map(|(parent, _)| parent).unwrap_or("");
                 old_copy = Some(format!(
-                    "{dir}/.toolshelf-old/{}",
+                    "{parent}/{OLD_COPIES}/skills/{}",
                     target.file_name().unwrap_or_default().to_string_lossy()
                 ));
                 moved_to = Some(target);
@@ -700,7 +711,7 @@ mod tests {
         let again = copy_skill(&src, proj.path(), "claude-code", true).unwrap();
         assert_eq!(again.outcome, CopyOutcome::AlreadyCurrent);
         assert_eq!(again.old_copy, None);
-        assert!(!proj.path().join(".claude/skills/.toolshelf-old").exists());
+        assert!(!proj.path().join(".claude/.toolshelf-old").exists());
     }
 
     #[test]
@@ -714,7 +725,7 @@ mod tests {
         assert!(matches!(err, CopyError::Conflict(_)), "{err:?}");
         assert_eq!(std::fs::read_to_string(dest.join("SKILL.md")).unwrap(), "# The project's own version\n");
         assert!(!dest.join("scripts").exists());
-        assert!(!proj.path().join(".claude/skills/.toolshelf-old").exists());
+        assert!(!proj.path().join(".claude/.toolshelf-old").exists());
         assert_eq!(std::fs::read_dir(proj.path().join(".claude/skills")).unwrap().count(), 1);
     }
 
@@ -734,11 +745,34 @@ mod tests {
         assert!(!dest.join("mine.txt").exists());
 
         let old = report.old_copy.expect("the old copy is reported");
-        assert!(old.starts_with(".claude/skills/.toolshelf-old/swap-"), "{old}");
+        assert!(old.starts_with(".claude/.toolshelf-old/skills/swap-"), "{old}");
+        // Old copies live beside the skills folder, never inside it, so no agent can load one.
+        assert!(!proj.path().join(".claude/skills/.toolshelf-old").exists());
+        let inside: Vec<String> = std::fs::read_dir(proj.path().join(".claude/skills"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(inside, ["swap"], "{inside:?}");
         let moved = proj.path().join(&old);
         assert_eq!(std::fs::read_to_string(moved.join("SKILL.md")).unwrap(), "# The project's own version\n");
         assert_eq!(std::fs::read_to_string(moved.join("mine.txt")).unwrap(), "my edit");
         assert!(!old.contains(':') && !old.starts_with('/'), "never an absolute path: {old}");
+    }
+
+    #[test]
+    fn each_agents_old_copies_sit_beside_its_own_skills_folder() {
+        let shelf = Tmp::new();
+        let proj = project();
+        let src = make_skill(shelf.path(), "swap", "# Shelf version\n");
+        for (agent, parent) in [("claude-code", ".claude"), ("codex", ".agents"), ("cursor", ".cursor")] {
+            let dest = proj.path().join(parent).join("skills/swap");
+            write(&dest.join("SKILL.md"), "mine");
+            let report = copy_skill(&src, proj.path(), agent, true).unwrap();
+            let old = report.old_copy.unwrap();
+            assert!(old.starts_with(&format!("{parent}/.toolshelf-old/skills/swap-")), "{agent}: {old}");
+            assert_eq!(std::fs::read_to_string(proj.path().join(&old).join("SKILL.md")).unwrap(), "mine");
+            assert!(!proj.path().join(parent).join("skills/.toolshelf-old").exists(), "{agent}");
+        }
     }
 
     #[test]
@@ -788,7 +822,7 @@ mod tests {
         .unwrap_err();
         assert!(matches!(err, CopyError::HashMismatch(_)));
         assert_eq!(std::fs::read_to_string(dest.join("SKILL.md")).unwrap(), "mine");
-        assert!(!proj.path().join(".claude/skills/.toolshelf-old").exists());
+        assert!(!proj.path().join(".claude/.toolshelf-old").exists());
     }
 
     #[test]
@@ -850,7 +884,9 @@ mod tests {
         // One the person made themselves, plus noise that is not a skill.
         write(&skills.join("homemade").join("SKILL.md"), "# Mine\n");
         write(&skills.join("notes-only").join("readme.txt"), "not a skill");
+        // Old copies: one in the old place inside the skills folder, one beside it.
         write(&skills.join(".toolshelf-old").join("x-1").join("SKILL.md"), "# old\n");
+        write(&proj.path().join(".claude/.toolshelf-old/skills/y-1/SKILL.md"), "# older\n");
 
         let tools = vec![
             shelf_tool("current-skill", &current),
