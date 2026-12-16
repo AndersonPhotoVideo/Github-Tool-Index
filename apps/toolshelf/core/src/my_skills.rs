@@ -282,7 +282,7 @@ fn skipped(name: &str) -> bool {
 }
 
 /// True for a symlink or, on Windows, a junction or any other reparse point.
-fn is_link(entry: &std::fs::DirEntry) -> bool {
+pub(crate) fn is_link(entry: &std::fs::DirEntry) -> bool {
     let Ok(kind) = entry.file_type() else {
         return true;
     };

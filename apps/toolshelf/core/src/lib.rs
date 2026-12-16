@@ -20,6 +20,7 @@ pub mod mcpconfig;
 pub mod my_skills;
 pub mod own;
 pub mod plan;
+pub mod project;
 pub mod recommend;
 pub use catalog::{cache_dir, choose_tools, mark_on_pc, on_pc_path, REFRESH_URL};
 pub use own::{

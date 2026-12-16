@@ -78,7 +78,8 @@ pub struct RecommendArgs {
     /// What the project or job is, in plain words.
     pub goal: String,
     /// The project's folder on this computer. When it is given, each pick says
-    /// whether that project already has the skill. Nothing is written there.
+    /// in_project: no, current, out_of_date or changed_in_project. Nothing is
+    /// written there.
     #[serde(default)]
     pub project_path: Option<String>,
 }
@@ -509,18 +510,28 @@ impl Shelf {
     ) -> Result<CallToolResult, McpError> {
         let tools: &[Tool] = &self.tools;
         let picks = recommend_skills(tools, &args.goal, MAX_RECOMMENDED);
+        let project = args
+            .project_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|path| !path.is_empty())
+            .map(std::path::Path::new);
         let rows: Vec<Value> = picks
             .iter()
             .map(|pick| {
                 let tool = &tools[pick.index];
-                json!({
+                let mut row = json!({
                     "name": tool.name,
                     "why": why_line(tool),
                     "yours": tool.mine,
                     "local_path": if tool.mine { json!(tool.local_path) } else { Value::Null },
                     "confidence": (pick.confidence * 100.0).round() / 100.0,
                     "repo": tool.repo,
-                })
+                });
+                if let Some(project) = project {
+                    row["in_project"] = json!(shelf_core::project::in_project(project, tool));
+                }
+                row
             })
             .collect();
         let mut value = json!({
@@ -533,6 +544,9 @@ impl Shelf {
                 "shape": { "goal": "what the project is", "picks": [{ "name": "skill name", "why": "one line" }] },
             },
         });
+        if project.is_some_and(|path| !path.is_dir()) {
+            value["project_note"] = json!("That project folder was not found, so in_project says no for every pick. Check the path.");
+        }
         if rows.is_empty() {
             value["note"] = json!("No skill on the shelf or in your own skills fits this goal. Report it as a gap; do not recommend a skill that does not fit.");
         }
@@ -927,5 +941,47 @@ mod tests {
         assert!(alpha["yours"].is_null() && alpha["local_path"].is_null(), "{alpha}");
         let plain = payload(shelf.get_tool(Parameters(NameArgs { name: "alpha-x".into() })));
         assert!(plain["error"].is_string(), "{plain}");
+    }
+
+    #[test]
+    fn recommend_skills_says_whether_the_project_already_has_each_skill() {
+        let root = std::env::temp_dir().join(format!("toolshelf-recommend-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let folder = root.join("mine").join("zebra-polish");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("SKILL.md"), "# Zebra\n").unwrap();
+        let project = root.join("project");
+        std::fs::create_dir_all(&project).unwrap();
+        let tools = vec![shelf_core::skill_tool(&shelf_core::LocalSkill {
+            name: "Zebra Lacquer Polish".into(),
+            description: "Polish zebra lacquer on antique furniture with a soft cloth.".into(),
+            folder: folder.clone(),
+        })];
+        let shelf = Shelf::with_tools(Arc::new(tools));
+        let ask = |path: &std::path::Path| {
+            payload(shelf.recommend_skills(Parameters(RecommendArgs {
+                goal: "polish zebra lacquer on antique furniture".into(),
+                project_path: Some(path.to_string_lossy().to_string()),
+            })))
+        };
+        assert_eq!(ask(&project)["picks"][0]["in_project"], "no");
+
+        shelf_core::project::copy_skill(&folder, &project, "claude-code", false).unwrap();
+        assert_eq!(ask(&project)["picks"][0]["in_project"], "current");
+        std::fs::write(folder.join("SKILL.md"), "# Zebra v2\n").unwrap();
+        let got = ask(&project);
+        assert_eq!(got["picks"][0]["in_project"], "changed_in_project", "no record, differs from the shelf: {got}");
+        // The router only read: the project holds exactly what the copy put there.
+        let held: Vec<String> = std::fs::read_dir(project.join(".claude/skills"))
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(held, ["zebra-polish"]);
+
+        let missing = ask(&root.join("no-such-project"));
+        assert_eq!(missing["picks"][0]["in_project"], "no");
+        assert!(missing["project_note"].is_string(), "{missing}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

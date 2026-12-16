@@ -459,6 +459,23 @@ async fn an_own_skill_is_found_chosen_recommended_and_read_from_disk() {
     assert!(picks["picks"][0]["why"].as_str().unwrap_or("").contains("zebra"), "{picks}");
     assert!(picks["how_to_add"].as_array().is_some_and(|steps| steps.len() >= 4), "{picks}");
     assert!(picks["picks"].as_array().unwrap().len() <= 8);
+    assert!(picks["picks"][0]["in_project"].is_null(), "no project given: {picks}");
+    let project = root.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let with_project = payload(
+        &call(
+            &client,
+            "recommend_skills",
+            json!({"goal": "polish zebra lacquer on antique furniture", "project_path": project}),
+        )
+        .await,
+    );
+    assert_eq!(with_project["picks"][0]["in_project"], "no", "{with_project}");
+    assert_eq!(
+        std::fs::read_dir(&project).unwrap().count(),
+        0,
+        "the router wrote nothing into the project"
+    );
     assert!(
         !names_of(&picks["picks"]).iter().any(|name| name == "Alpha"),
         "a tool is not a skill: {picks}"
