@@ -1,0 +1,1238 @@
+{
+ "updated": "Dec 18, 2026",
+ "ai": {
+  "week": [
+   {
+    "repo": "stablyai/orca",
+    "about": "Orca lets you run a fleet of bots with your own subscription (e.g. Claude Code, Grok, Agy, Codex). Available on desktop, mobile and remote runtime.",
+    "stars": 194017,
+    "gained": 19640,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-ide",
+     "ai-agents",
+     "automation",
+     "bot",
+     "claude-code",
+     "codex",
+     "ghostty",
+     "grok-bot"
+    ]
+   },
+   {
+    "repo": "BitterSecurity/Decepticon",
+    "about": "Autonomous Hacking Agent for Red Team",
+    "stars": 19788,
+    "gained": 8324,
+    "lang": "Python",
+    "topics": [
+     "agent",
+     "ai",
+     "ai-penetration-testing",
+     "autonomous-exploit-testing",
+     "cybersecurity",
+     "generative-ai",
+     "hacking",
+     "langchain"
+    ]
+   },
+   {
+    "repo": "mksglu/context-mode",
+    "about": "Free, local plugin that keeps tool output out of your coding agent's context window. Sandbox and SQLite FTS5 search, 99% fewer bytes in context. Works with Claude Code, Codex, Pi, OMP, OpenCode, Gemin",
+    "stars": 42416,
+    "gained": 6461,
+    "lang": "JavaScript",
+    "topics": [
+     "antigravity",
+     "claude",
+     "claude-code",
+     "claude-code-hooks",
+     "claude-code-plugins",
+     "claude-code-skill",
+     "codex",
+     "codex-cli"
+    ]
+   },
+   {
+    "repo": "magnitudedev/magnitude",
+    "about": "Open source inference engine that spreads models across your GPU, RAM, and SSD so they run on everyday Macs and PCs. Works on Apple Silicon, NVIDIA, AMD, Intel, or just a CPU.",
+    "stars": 22148,
+    "gained": 5835,
+    "lang": "Rust",
+    "topics": []
+   },
+   {
+    "repo": "langbot-app/LangBot",
+    "about": "AI agents that work in your chats - 让 AI 在对话里干活 / Workflow、Agent、Knowledge、Plugins / Bots for Discord / Slack / LINE / Telegram / WeChat(企业微信, 企微智能机器人, 公众号) / 飞书 / 钉钉 / QQ / WhatsApp / Matrix e.g. Int",
+    "stars": 25780,
+    "gained": 4378,
+    "lang": "Python",
+    "topics": [
+     "agent",
+     "coze",
+     "deepseek",
+     "dify",
+     "dingtalk",
+     "discord",
+     "feishu",
+     "kook"
+    ]
+   },
+   {
+    "repo": "NousResearch/hermes-agent",
+    "about": "The agent that grows with you",
+    "stars": 274166,
+    "gained": 4257,
+    "lang": "Python",
+    "topics": [
+     "ai",
+     "ai-agent",
+     "ai-agents",
+     "anthropic",
+     "chatgpt",
+     "claude",
+     "claude-code",
+     "codex"
+    ]
+   },
+   {
+    "repo": "koala73/worldmonitor",
+    "about": "Open-source real-time global intelligence dashboard, REST API, and MCP server — live geopolitics, conflicts, shipping chokepoints, markets, and country risk.",
+    "stars": 95556,
+    "gained": 3418,
+    "lang": "TypeScript",
+    "topics": [
+     "agent",
+     "ai",
+     "dashboard",
+     "gemini-cli-extension",
+     "geopolitics",
+     "mcp",
+     "mcp-server",
+     "monitoring"
+    ]
+   },
+   {
+    "repo": "jesdga95/basalt",
+    "about": "Local inference engine optimized for NVIDIA Blackwell",
+    "stars": 8229,
+    "gained": 2461,
+    "lang": "C++",
+    "topics": []
+   },
+   {
+    "repo": "shanraisshan/claude-code-best-practice",
+    "about": "from vibe coding to agentic engineering - practice makes claude perfect",
+    "stars": 73239,
+    "gained": 2256,
+    "lang": "HTML",
+    "topics": [
+     "agentic-ai",
+     "agentic-coding",
+     "agentic-engineering",
+     "agentic-workflow",
+     "ai",
+     "ai-agents",
+     "anthropic",
+     "best-practices"
+    ]
+   },
+   {
+    "repo": "openai/plugins",
+    "about": "OpenAI Plugins",
+    "stars": 11867,
+    "gained": 2209,
+    "lang": "JavaScript",
+    "topics": []
+   }
+  ],
+  "month": [
+   {
+    "repo": "stablyai/orca",
+    "about": "Orca lets you run a fleet of bots with your own subscription (e.g. Claude Code, Grok, Agy, Codex). Available on desktop, mobile and remote runtime.",
+    "stars": 194017,
+    "gained": 64558,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-ide",
+     "ai-agents",
+     "automation",
+     "bot",
+     "claude-code",
+     "codex",
+     "ghostty",
+     "grok-bot"
+    ]
+   },
+   {
+    "repo": "pingdotgg/t3code",
+    "about": "The best way to control Claude Code, Codex and more from any computer or phone",
+    "stars": 104615,
+    "gained": 40810,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-orchestration",
+     "agents",
+     "ai",
+     "chatgpt",
+     "claude",
+     "claude-code",
+     "code",
+     "vibe-coding"
+    ]
+   },
+   {
+    "repo": "BaaRai/ARTEX",
+    "about": "ARTEX: AI autonomous penetration testing system. Self-hosted, model-agnostic, evidence-backed findings. Community continuation of Autumn-27/ARTEX, AGPL-3.0.",
+    "stars": 45867,
+    "gained": 39703,
+    "lang": "Go",
+    "topics": [
+     "ai",
+     "ai-agents",
+     "artex",
+     "autonomous-agents",
+     "bug-bounty",
+     "docker",
+     "golang",
+     "linux"
+    ]
+   },
+   {
+    "repo": "elementalsouls/Claude-BugHunter",
+    "about": "A Claude Code skill bundle for bug hunting and external red-team work - 87 skills, 17 slash commands, 681 disclosed-report patterns curated across 24 core vulnerability classes, plus enterprise identi",
+    "stars": 39392,
+    "gained": 31430,
+    "lang": "Python",
+    "topics": [
+     "ai-security",
+     "anthropic",
+     "application-security",
+     "bug-bounty",
+     "bugbounty",
+     "bugcrowd",
+     "claude",
+     "claude-code"
+    ]
+   },
+   {
+    "repo": "obra/superpowers",
+    "about": "An agentic skills framework & software development methodology that works.",
+    "stars": 340250,
+    "gained": 23443,
+    "lang": "Shell",
+    "topics": [
+     "ai",
+     "brainstorming",
+     "coding",
+     "obra",
+     "sdlc",
+     "skills",
+     "subagent-driven-development",
+     "superpowers"
+    ]
+   },
+   {
+    "repo": "mvanhorn/last30days-skill",
+    "about": "The #1 agentic social search engine. AI agent skill that researches any topic across Reddit, X, YouTube, TikTok, HN, Polymarket & 15+ sources.",
+    "stars": 85574,
+    "gained": 17109,
+    "lang": "Python",
+    "topics": [
+     "agent-skills",
+     "artificial-intelligence",
+     "automation",
+     "bot",
+     "codex",
+     "command-line",
+     "data-science",
+     "dsh"
+    ]
+   },
+   {
+    "repo": "HKUDS/CLI-Anything",
+    "about": "\"CLI-Anything: Making ALL Software Agent-Native\" -- CLI-Hub: https://clianything.cc/",
+    "stars": 74561,
+    "gained": 15649,
+    "lang": "Python",
+    "topics": []
+   },
+   {
+    "repo": "VoltAgent/awesome-design-md",
+    "about": "A collection of DESIGN.md files analysis by popular brand design systems. Drop one into your project and let coding agents generate a matching UI.",
+    "stars": 142358,
+    "gained": 14427,
+    "lang": "",
+    "topics": [
+     "awesome-list",
+     "design-md",
+     "design-system",
+     "design-tokens",
+     "figma",
+     "landing-page",
+     "vibe-coding",
+     "vibe-design"
+    ]
+   },
+   {
+    "repo": "anthropics/skills",
+    "about": "Public repository for Agent Skills",
+    "stars": 209313,
+    "gained": 13113,
+    "lang": "Python",
+    "topics": [
+     "agent-skills"
+    ]
+   },
+   {
+    "repo": "jingyaogong/minimind",
+    "about": "🧠 两小时从 0 训出你的 64M 大模型。Train your own 64M LLM from scratch in 2 hours.",
+    "stars": 77420,
+    "gained": 11949,
+    "lang": "Python",
+    "topics": [
+     "artificial-intelligence",
+     "large-language-model"
+    ]
+   }
+  ],
+  "year": [
+   {
+    "repo": "morluto/rea",
+    "about": "Reverse engineer anything, Reimagine everything. RE anything from app behavior down to native binaries.   Discord:                  https://discord.gg/reatools",
+    "stars": 503725,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-skills",
+     "ai",
+     "android",
+     "claude-code",
+     "cli",
+     "cpp",
+     "dsh-plugin",
+     "html"
+    ]
+   },
+   {
+    "repo": "affaan-m/ECC",
+    "about": "The agent harness performance optimization system. Skills, instincts, memory, security, and research-first development for Claude Code, Codex, Opencode, Cursor and beyond.",
+    "stars": 324627,
+    "gained": null,
+    "lang": "JavaScript",
+    "topics": [
+     "ai-agents",
+     "anthropic",
+     "claude",
+     "claude-code",
+     "developer-tools",
+     "llm",
+     "mcp",
+     "productivity"
+    ]
+   },
+   {
+    "repo": "deepseek-ai/deepseek-harness",
+    "about": "DeepSeek Harness: Everything is a Plugin.",
+    "stars": 297127,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "ai-agents",
+     "cordis",
+     "dsh",
+     "dsh-plugin"
+    ]
+   },
+   {
+    "repo": "DietrichGebert/ponytail",
+    "about": "Makes your AI agent think like the laziest senior dev in the room. The best code is the code you never wrote.",
+    "stars": 215876,
+    "gained": null,
+    "lang": "JavaScript",
+    "topics": [
+     "agent-skills",
+     "ai-agents",
+     "claude",
+     "claude-code",
+     "claude-code-plugin",
+     "cursor-rules",
+     "developer-tools",
+     "llm"
+    ]
+   },
+   {
+    "repo": "stablyai/orca",
+    "about": "Orca lets you run a fleet of bots with your own subscription (e.g. Claude Code, Grok, Agy, Codex). Available on desktop, mobile and remote runtime.",
+    "stars": 194018,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-ide",
+     "ai-agents",
+     "automation",
+     "bot",
+     "claude-code",
+     "codex",
+     "ghostty",
+     "grok-bot"
+    ]
+   },
+   {
+    "repo": "Graphify-Labs/graphify",
+    "about": "Turn any codebase, with its docs, SQL schemas, configs, and PDFs, into a queryable knowledge graph. A /graphify skill for Claude Code, Cursor, Codex, and Gemini CLI: local deterministic AST parsing, e",
+    "stars": 162373,
+    "gained": null,
+    "lang": "Python",
+    "topics": [
+     "ai-agents",
+     "antigravity",
+     "ast",
+     "claude-code",
+     "code-analysis",
+     "code-search",
+     "codex",
+     "cursor"
+    ]
+   },
+   {
+    "repo": "garrytan/gstack",
+    "about": "Ship agent-written code you can trust: review, QA, a destructive-command guard and PRs that carry their own evidence, for Claude Code and other coding agents.",
+    "stars": 144795,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-skills",
+     "ai-agents",
+     "claude-code",
+     "code-review",
+     "codex"
+    ]
+   },
+   {
+    "repo": "Leonxlnx/taste-skill",
+    "about": "Agent skills that give coding agents taste: art direction, reference images and a browser check instead of generic AI pages",
+    "stars": 130865,
+    "gained": null,
+    "lang": "JavaScript",
+    "topics": [
+     "agent-skills",
+     "ai-agents",
+     "anti-slop",
+     "claude-code",
+     "codex",
+     "cursor",
+     "design-system",
+     "frontend"
+    ]
+   },
+   {
+    "repo": "debpalash/VoiceStudio",
+    "about": "VoiceStudio is the open-source, fully-local ElevenLabs alternative — voice cloning, voice design, video dubbing, dictation, transcription & audiobook creation in 646 languages.",
+    "stars": 129742,
+    "gained": null,
+    "lang": "Python",
+    "topics": [
+     "ai",
+     "audiobook",
+     "cuda",
+     "dubbing",
+     "elevenlabs-alternative",
+     "huggingface",
+     "local-first",
+     "mlx"
+    ]
+   },
+   {
+    "repo": "JuliusBrussee/caveman",
+    "about": "why use many token when few token do trick. Skill + local proxy for coding agents: shorter answers, smaller tool output, every original recoverable.",
+    "stars": 127457,
+    "gained": null,
+    "lang": "Go",
+    "topics": [
+     "ai",
+     "anthropic",
+     "caveman",
+     "claude",
+     "claude-code",
+     "llm",
+     "meme",
+     "prompt-engineering"
+    ]
+   }
+  ],
+  "ever": [
+   {
+    "repo": "morluto/rea",
+    "about": "Reverse engineer anything, Reimagine everything. RE anything from app behavior down to native binaries.   Discord:                  https://discord.gg/reatools",
+    "stars": 503726,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-skills",
+     "ai",
+     "android",
+     "claude-code",
+     "cli",
+     "cpp",
+     "dsh-plugin",
+     "html"
+    ]
+   },
+   {
+    "repo": "openclaw/openclaw",
+    "about": "The AI that really does things. Any OS. Any Platform. The lobster way. 🦞",
+    "stars": 396402,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "ai",
+     "assistant",
+     "crustacean",
+     "molty",
+     "openclaw",
+     "own-your-data",
+     "personal"
+    ]
+   },
+   {
+    "repo": "obra/superpowers",
+    "about": "An agentic skills framework & software development methodology that works.",
+    "stars": 340250,
+    "gained": null,
+    "lang": "Shell",
+    "topics": [
+     "ai",
+     "brainstorming",
+     "coding",
+     "obra",
+     "sdlc",
+     "skills",
+     "subagent-driven-development",
+     "superpowers"
+    ]
+   },
+   {
+    "repo": "affaan-m/ECC",
+    "about": "The agent harness performance optimization system. Skills, instincts, memory, security, and research-first development for Claude Code, Codex, Opencode, Cursor and beyond.",
+    "stars": 324628,
+    "gained": null,
+    "lang": "JavaScript",
+    "topics": [
+     "ai-agents",
+     "anthropic",
+     "claude",
+     "claude-code",
+     "developer-tools",
+     "llm",
+     "mcp",
+     "productivity"
+    ]
+   },
+   {
+    "repo": "deepseek-ai/deepseek-harness",
+    "about": "DeepSeek Harness: Everything is a Plugin.",
+    "stars": 297127,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "ai-agents",
+     "cordis",
+     "dsh",
+     "dsh-plugin"
+    ]
+   },
+   {
+    "repo": "NousResearch/hermes-agent",
+    "about": "The agent that grows with you",
+    "stars": 274166,
+    "gained": null,
+    "lang": "Python",
+    "topics": [
+     "ai",
+     "ai-agent",
+     "ai-agents",
+     "anthropic",
+     "chatgpt",
+     "claude",
+     "claude-code",
+     "codex"
+    ]
+   },
+   {
+    "repo": "firecrawl/firecrawl",
+    "about": "Firecrawl is the knowledge infrastructure to make your agents smarter. It connects your agents to the web, and to Alexandria, our library of everything else.",
+    "stars": 221640,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "ai",
+     "ai-agents",
+     "ai-crawler",
+     "ai-scraping",
+     "ai-search",
+     "crawler",
+     "data-extraction",
+     "html-to-markdown"
+    ]
+   },
+   {
+    "repo": "DietrichGebert/ponytail",
+    "about": "Makes your AI agent think like the laziest senior dev in the room. The best code is the code you never wrote.",
+    "stars": 215877,
+    "gained": null,
+    "lang": "JavaScript",
+    "topics": [
+     "agent-skills",
+     "ai-agents",
+     "claude",
+     "claude-code",
+     "claude-code-plugin",
+     "cursor-rules",
+     "developer-tools",
+     "llm"
+    ]
+   },
+   {
+    "repo": "n8n-io/n8n",
+    "about": "Fair-code workflow automation platform with native AI capabilities. Combine visual building with custom code, self-host or cloud, 400+ integrations.",
+    "stars": 214579,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "ai",
+     "apis",
+     "automation",
+     "cli",
+     "data-flow",
+     "development",
+     "integration-framework",
+     "integrations"
+    ]
+   },
+   {
+    "repo": "stablyai/orca",
+    "about": "Orca lets you run a fleet of bots with your own subscription (e.g. Claude Code, Grok, Agy, Codex). Available on desktop, mobile and remote runtime.",
+    "stars": 194018,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-ide",
+     "ai-agents",
+     "automation",
+     "bot",
+     "claude-code",
+     "codex",
+     "ghostty",
+     "grok-bot"
+    ]
+   }
+  ]
+ },
+ "all": {
+  "week": [
+   {
+    "repo": "stablyai/orca",
+    "about": "Orca lets you run a fleet of bots with your own subscription (e.g. Claude Code, Grok, Agy, Codex). Available on desktop, mobile and remote runtime.",
+    "stars": 194017,
+    "gained": 19640,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-ide",
+     "ai-agents",
+     "automation",
+     "bot",
+     "claude-code",
+     "codex",
+     "ghostty",
+     "grok-bot"
+    ]
+   },
+   {
+    "repo": "twobirdsfly/Hentai-Park",
+    "about": "跨平台成人内容聚合客户端：图集、视频、音声、小说与游戏资源，支持聚合搜索、排行榜、阅读播放、订阅追更、离线下载与隐私保护 | Cross-platform adult content client for images, videos, asmr, novels and game resources; unified search, rankings, reading, playback, sub",
+    "stars": 19798,
+    "gained": 13305,
+    "lang": "TypeScript",
+    "topics": []
+   },
+   {
+    "repo": "Ray-lea/Argus",
+    "about": "现代 Windows 任务管理器 · A modern task manager for Windows, built with Rust and GPUI Kit.",
+    "stars": 25765,
+    "gained": 11560,
+    "lang": "Rust",
+    "topics": [
+     "gpui",
+     "process-manager",
+     "rust",
+     "system-monitor",
+     "task-manager",
+     "windows",
+     "windows-11"
+    ]
+   },
+   {
+    "repo": "BitterSecurity/Decepticon",
+    "about": "Autonomous Hacking Agent for Red Team",
+    "stars": 19788,
+    "gained": 8324,
+    "lang": "Python",
+    "topics": [
+     "agent",
+     "ai",
+     "ai-penetration-testing",
+     "autonomous-exploit-testing",
+     "cybersecurity",
+     "generative-ai",
+     "hacking",
+     "langchain"
+    ]
+   },
+   {
+    "repo": "mksglu/context-mode",
+    "about": "Free, local plugin that keeps tool output out of your coding agent's context window. Sandbox and SQLite FTS5 search, 99% fewer bytes in context. Works with Claude Code, Codex, Pi, OMP, OpenCode, Gemin",
+    "stars": 42416,
+    "gained": 6461,
+    "lang": "JavaScript",
+    "topics": [
+     "antigravity",
+     "claude",
+     "claude-code",
+     "claude-code-hooks",
+     "claude-code-plugins",
+     "claude-code-skill",
+     "codex",
+     "codex-cli"
+    ]
+   },
+   {
+    "repo": "magnitudedev/magnitude",
+    "about": "Open source inference engine that spreads models across your GPU, RAM, and SSD so they run on everyday Macs and PCs. Works on Apple Silicon, NVIDIA, AMD, Intel, or just a CPU.",
+    "stars": 22148,
+    "gained": 5835,
+    "lang": "Rust",
+    "topics": []
+   },
+   {
+    "repo": "langbot-app/LangBot",
+    "about": "AI agents that work in your chats - 让 AI 在对话里干活 / Workflow、Agent、Knowledge、Plugins / Bots for Discord / Slack / LINE / Telegram / WeChat(企业微信, 企微智能机器人, 公众号) / 飞书 / 钉钉 / QQ / WhatsApp / Matrix e.g. Int",
+    "stars": 25780,
+    "gained": 4378,
+    "lang": "Python",
+    "topics": [
+     "agent",
+     "coze",
+     "deepseek",
+     "dify",
+     "dingtalk",
+     "discord",
+     "feishu",
+     "kook"
+    ]
+   },
+   {
+    "repo": "NousResearch/hermes-agent",
+    "about": "The agent that grows with you",
+    "stars": 274166,
+    "gained": 4257,
+    "lang": "Python",
+    "topics": [
+     "ai",
+     "ai-agent",
+     "ai-agents",
+     "anthropic",
+     "chatgpt",
+     "claude",
+     "claude-code",
+     "codex"
+    ]
+   },
+   {
+    "repo": "koala73/worldmonitor",
+    "about": "Open-source real-time global intelligence dashboard, REST API, and MCP server — live geopolitics, conflicts, shipping chokepoints, markets, and country risk.",
+    "stars": 95556,
+    "gained": 3418,
+    "lang": "TypeScript",
+    "topics": [
+     "agent",
+     "ai",
+     "dashboard",
+     "gemini-cli-extension",
+     "geopolitics",
+     "mcp",
+     "mcp-server",
+     "monitoring"
+    ]
+   },
+   {
+    "repo": "zed-industries/gpui",
+    "about": "A GPU-accelerated, open-source UI framework for Rust that combines immediate and retained modes. 🚀",
+    "stars": 7707,
+    "gained": 3244,
+    "lang": "Rust",
+    "topics": [
+     "cross-platform",
+     "desktop",
+     "framework",
+     "gpu",
+     "gpu-acceleration",
+     "gpui",
+     "gui",
+     "mobile"
+    ]
+   }
+  ],
+  "month": [
+   {
+    "repo": "stablyai/orca",
+    "about": "Orca lets you run a fleet of bots with your own subscription (e.g. Claude Code, Grok, Agy, Codex). Available on desktop, mobile and remote runtime.",
+    "stars": 194017,
+    "gained": 64558,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-ide",
+     "ai-agents",
+     "automation",
+     "bot",
+     "claude-code",
+     "codex",
+     "ghostty",
+     "grok-bot"
+    ]
+   },
+   {
+    "repo": "pingdotgg/t3code",
+    "about": "The best way to control Claude Code, Codex and more from any computer or phone",
+    "stars": 104615,
+    "gained": 40810,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-orchestration",
+     "agents",
+     "ai",
+     "chatgpt",
+     "claude",
+     "claude-code",
+     "code",
+     "vibe-coding"
+    ]
+   },
+   {
+    "repo": "BaaRai/ARTEX",
+    "about": "ARTEX: AI autonomous penetration testing system. Self-hosted, model-agnostic, evidence-backed findings. Community continuation of Autumn-27/ARTEX, AGPL-3.0.",
+    "stars": 45867,
+    "gained": 39703,
+    "lang": "Go",
+    "topics": [
+     "ai",
+     "ai-agents",
+     "artex",
+     "autonomous-agents",
+     "bug-bounty",
+     "docker",
+     "golang",
+     "linux"
+    ]
+   },
+   {
+    "repo": "elementalsouls/Claude-BugHunter",
+    "about": "A Claude Code skill bundle for bug hunting and external red-team work - 87 skills, 17 slash commands, 681 disclosed-report patterns curated across 24 core vulnerability classes, plus enterprise identi",
+    "stars": 39392,
+    "gained": 31430,
+    "lang": "Python",
+    "topics": [
+     "ai-security",
+     "anthropic",
+     "application-security",
+     "bug-bounty",
+     "bugbounty",
+     "bugcrowd",
+     "claude",
+     "claude-code"
+    ]
+   },
+   {
+    "repo": "obra/superpowers",
+    "about": "An agentic skills framework & software development methodology that works.",
+    "stars": 340250,
+    "gained": 23443,
+    "lang": "Shell",
+    "topics": [
+     "ai",
+     "brainstorming",
+     "coding",
+     "obra",
+     "sdlc",
+     "skills",
+     "subagent-driven-development",
+     "superpowers"
+    ]
+   },
+   {
+    "repo": "mvanhorn/last30days-skill",
+    "about": "The #1 agentic social search engine. AI agent skill that researches any topic across Reddit, X, YouTube, TikTok, HN, Polymarket & 15+ sources.",
+    "stars": 85574,
+    "gained": 17109,
+    "lang": "Python",
+    "topics": [
+     "agent-skills",
+     "artificial-intelligence",
+     "automation",
+     "bot",
+     "codex",
+     "command-line",
+     "data-science",
+     "dsh"
+    ]
+   },
+   {
+    "repo": "HKUDS/CLI-Anything",
+    "about": "\"CLI-Anything: Making ALL Software Agent-Native\" -- CLI-Hub: https://clianything.cc/",
+    "stars": 74561,
+    "gained": 15649,
+    "lang": "Python",
+    "topics": []
+   },
+   {
+    "repo": "VoltAgent/awesome-design-md",
+    "about": "A collection of DESIGN.md files analysis by popular brand design systems. Drop one into your project and let coding agents generate a matching UI.",
+    "stars": 142358,
+    "gained": 14427,
+    "lang": "",
+    "topics": [
+     "awesome-list",
+     "design-md",
+     "design-system",
+     "design-tokens",
+     "figma",
+     "landing-page",
+     "vibe-coding",
+     "vibe-design"
+    ]
+   },
+   {
+    "repo": "anthropics/skills",
+    "about": "Public repository for Agent Skills",
+    "stars": 209313,
+    "gained": 13113,
+    "lang": "Python",
+    "topics": [
+     "agent-skills"
+    ]
+   },
+   {
+    "repo": "jingyaogong/minimind",
+    "about": "🧠 两小时从 0 训出你的 64M 大模型。Train your own 64M LLM from scratch in 2 hours.",
+    "stars": 77420,
+    "gained": 11949,
+    "lang": "Python",
+    "topics": [
+     "artificial-intelligence",
+     "large-language-model"
+    ]
+   }
+  ],
+  "year": [
+   {
+    "repo": "morluto/rea",
+    "about": "Reverse engineer anything, Reimagine everything. RE anything from app behavior down to native binaries.   Discord:                  https://discord.gg/reatools",
+    "stars": 503725,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-skills",
+     "ai",
+     "android",
+     "claude-code",
+     "cli",
+     "cpp",
+     "dsh-plugin",
+     "html"
+    ]
+   },
+   {
+    "repo": "mattpocock/skills",
+    "about": "Skills for Real Engineers. Straight from my .agents directory.",
+    "stars": 351752,
+    "gained": null,
+    "lang": "Shell",
+    "topics": []
+   },
+   {
+    "repo": "affaan-m/ECC",
+    "about": "The agent harness performance optimization system. Skills, instincts, memory, security, and research-first development for Claude Code, Codex, Opencode, Cursor and beyond.",
+    "stars": 324628,
+    "gained": null,
+    "lang": "JavaScript",
+    "topics": [
+     "ai-agents",
+     "anthropic",
+     "claude",
+     "claude-code",
+     "developer-tools",
+     "llm",
+     "mcp",
+     "productivity"
+    ]
+   },
+   {
+    "repo": "deepseek-ai/deepseek-harness",
+    "about": "DeepSeek Harness: Everything is a Plugin.",
+    "stars": 297128,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "ai-agents",
+     "cordis",
+     "dsh",
+     "dsh-plugin"
+    ]
+   },
+   {
+    "repo": "multica-ai/andrej-karpathy-skills",
+    "about": "A single CLAUDE.md file to improve Claude Code behavior, derived from Andrej Karpathy's observations on LLM coding pitfalls.",
+    "stars": 241888,
+    "gained": null,
+    "lang": "",
+    "topics": []
+   },
+   {
+    "repo": "DietrichGebert/ponytail",
+    "about": "Makes your AI agent think like the laziest senior dev in the room. The best code is the code you never wrote.",
+    "stars": 215877,
+    "gained": null,
+    "lang": "JavaScript",
+    "topics": [
+     "agent-skills",
+     "ai-agents",
+     "claude",
+     "claude-code",
+     "claude-code-plugin",
+     "cursor-rules",
+     "developer-tools",
+     "llm"
+    ]
+   },
+   {
+    "repo": "ultraworkers/claw-code",
+    "about": "An agent-managed museum exhibit, built in Rust with Gajae-Code / LazyCodex — developed and maintained with no human intervention.",
+    "stars": 194331,
+    "gained": null,
+    "lang": "Rust",
+    "topics": []
+   },
+   {
+    "repo": "stablyai/orca",
+    "about": "Orca lets you run a fleet of bots with your own subscription (e.g. Claude Code, Grok, Agy, Codex). Available on desktop, mobile and remote runtime.",
+    "stars": 194021,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-ide",
+     "ai-agents",
+     "automation",
+     "bot",
+     "claude-code",
+     "codex",
+     "ghostty",
+     "grok-bot"
+    ]
+   },
+   {
+    "repo": "Graphify-Labs/graphify",
+    "about": "Turn any codebase, with its docs, SQL schemas, configs, and PDFs, into a queryable knowledge graph. A /graphify skill for Claude Code, Cursor, Codex, and Gemini CLI: local deterministic AST parsing, e",
+    "stars": 162373,
+    "gained": null,
+    "lang": "Python",
+    "topics": [
+     "ai-agents",
+     "antigravity",
+     "ast",
+     "claude-code",
+     "code-analysis",
+     "code-search",
+     "codex",
+     "cursor"
+    ]
+   },
+   {
+    "repo": "garrytan/gstack",
+    "about": "Ship agent-written code you can trust: review, QA, a destructive-command guard and PRs that carry their own evidence, for Claude Code and other coding agents.",
+    "stars": 144795,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-skills",
+     "ai-agents",
+     "claude-code",
+     "code-review",
+     "codex"
+    ]
+   }
+  ],
+  "ever": [
+   {
+    "repo": "codecrafters-io/build-your-own-x",
+    "about": "Master programming by recreating your favorite technologies from scratch.",
+    "stars": 569899,
+    "gained": null,
+    "lang": "Markdown",
+    "topics": [
+     "awesome-list",
+     "free",
+     "programming",
+     "tutorial-code",
+     "tutorial-exercises",
+     "tutorials"
+    ]
+   },
+   {
+    "repo": "sindresorhus/awesome",
+    "about": "😎 Awesome lists about all kinds of interesting topics [NOTE: Pull requests are temporarily disabled until I have a chance to catch up with the existing ones]",
+    "stars": 554641,
+    "gained": null,
+    "lang": "",
+    "topics": [
+     "awesome",
+     "awesome-list",
+     "lists",
+     "resources",
+     "unicorns"
+    ]
+   },
+   {
+    "repo": "public-apis/public-apis",
+    "about": "A collective list of free APIs",
+    "stars": 505402,
+    "gained": null,
+    "lang": "Python",
+    "topics": [
+     "api",
+     "apis",
+     "dataset",
+     "development",
+     "free",
+     "list",
+     "lists",
+     "open-source"
+    ]
+   },
+   {
+    "repo": "morluto/rea",
+    "about": "Reverse engineer anything, Reimagine everything. RE anything from app behavior down to native binaries.   Discord:                  https://discord.gg/reatools",
+    "stars": 503725,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-skills",
+     "ai",
+     "android",
+     "claude-code",
+     "cli",
+     "cpp",
+     "dsh-plugin",
+     "html"
+    ]
+   },
+   {
+    "repo": "freeCodeCamp/freeCodeCamp",
+    "about": "freeCodeCamp.org's open-source codebase and curriculum. Learn math, programming, and computer science for free.",
+    "stars": 460381,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "careers",
+     "certification",
+     "community",
+     "curriculum",
+     "d3",
+     "education",
+     "freecodecamp",
+     "javascript"
+    ]
+   },
+   {
+    "repo": "EbookFoundation/free-programming-books",
+    "about": ":books: Freely available programming books",
+    "stars": 403975,
+    "gained": null,
+    "lang": "Python",
+    "topics": [
+     "books",
+     "education",
+     "hacktoberfest",
+     "list",
+     "resource"
+    ]
+   },
+   {
+    "repo": "openclaw/openclaw",
+    "about": "The AI that really does things. Any OS. Any Platform. The lobster way. 🦞",
+    "stars": 396402,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "ai",
+     "assistant",
+     "crustacean",
+     "molty",
+     "openclaw",
+     "own-your-data",
+     "personal"
+    ]
+   },
+   {
+    "repo": "donnemartin/system-design-primer",
+    "about": "Learn how to design large-scale systems. Prep for the system design interview.  Includes Anki flashcards.",
+    "stars": 380750,
+    "gained": null,
+    "lang": "Python",
+    "topics": [
+     "design",
+     "design-patterns",
+     "design-system",
+     "development",
+     "interview",
+     "interview-practice",
+     "interview-questions",
+     "programming"
+    ]
+   },
+   {
+    "repo": "nilbuild/developer-roadmap",
+    "about": "Interactive roadmaps, guides and other educational content to help developers grow in their careers.",
+    "stars": 374089,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "angular-roadmap",
+     "backend-roadmap",
+     "blockchain-roadmap",
+     "computer-science",
+     "dba-roadmap",
+     "developer-roadmap",
+     "devops-roadmap",
+     "frontend-roadmap"
+    ]
+   },
+   {
+    "repo": "jwasham/coding-interview-university",
+    "about": "A complete computer science study plan to become a software engineer.",
+    "stars": 365864,
+    "gained": null,
+    "lang": "",
+    "topics": [
+     "algorithm",
+     "algorithms",
+     "coding-interview",
+     "coding-interviews",
+     "computer-science",
+     "data-structures",
+     "interview",
+     "interview-prep"
+    ]
+   }
+  ]
+ }
+}
