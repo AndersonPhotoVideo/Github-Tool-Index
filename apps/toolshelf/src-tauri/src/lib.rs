@@ -1,3 +1,5 @@
+mod commands_extra;
+
 use shelf_core::{
     add_own, cache_dir, choose_tools, group_entries, mark_on_pc, mcp_launch,
     merge_own, on_pc_path, own_entry, own_path, parse_jsonl, parse_trending, remove_own,
@@ -13,7 +15,7 @@ const BUNDLED: &str = include_str!("../../../../tools.jsonl");
 static LIVE: Mutex<Option<Vec<Tool>>> = Mutex::new(None);
 static FRESH: AtomicBool = AtomicBool::new(false);
 
-fn read_text(path: &std::path::Path) -> Option<String> {
+pub(crate) fn read_text(path: &std::path::Path) -> Option<String> {
     let text = std::fs::read_to_string(path).ok()?;
     if text.trim().is_empty() {
         None
@@ -22,7 +24,7 @@ fn read_text(path: &std::path::Path) -> Option<String> {
     }
 }
 
-fn remember(tools: Vec<Tool>) -> Vec<Tool> {
+pub(crate) fn remember(tools: Vec<Tool>) -> Vec<Tool> {
     if let Ok(mut slot) = LIVE.lock() {
         *slot = Some(tools.clone());
     }
@@ -114,7 +116,7 @@ fn resolve_index(allow_network: bool) -> Result<Vec<Tool>, String> {
     Ok(tools)
 }
 
-fn current_tools() -> Result<Vec<Tool>, String> {
+pub(crate) fn current_tools() -> Result<Vec<Tool>, String> {
     if let Some(tools) = remembered() {
         return Ok(tools);
     }
@@ -187,7 +189,7 @@ fn refresh_tools() -> Result<Vec<Tool>, String> {
     Ok(remember(tools))
 }
 
-fn write_own(text: &str) -> Result<(), String> {
+pub(crate) fn write_own(text: &str) -> Result<(), String> {
     let path = own_path();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|err| format!("{}: {err}", parent.display()))?;
@@ -254,7 +256,7 @@ fn remove_own_tool(repo: String) -> Result<Vec<Tool>, String> {
     Ok(remember(tools))
 }
 
-fn current_launch() -> Result<shelf_core::McpLaunch, String> {
+pub(crate) fn current_launch() -> Result<shelf_core::McpLaunch, String> {
     let exe = std::env::current_exe().map_err(|err| err.to_string())?;
     let dir = exe.parent().ok_or("The app folder could not be found.")?;
     let router = ["ToolShelfRouter.exe", "ToolShelfRouter"]
@@ -296,10 +298,9 @@ fn run_claude(args: &[String]) -> Result<std::process::Output, String> {
 /// Connect the router to Claude in one click. "claude-code" registers it at
 /// user scope through the claude CLI. "claude-desktop" backs up and updates
 /// claude_desktop_config.json, keeping every other server.
-#[tauri::command]
-fn add_to_claude(target: String) -> Result<String, String> {
+pub(crate) fn add_to_claude_inner(target: &str) -> Result<String, String> {
     let launch = current_launch()?;
-    match target.as_str() {
+    match target {
         "claude-code" => {
             let _ = run_claude(&shelf_core::claude_setup::claude_code_remove_args());
             let out = run_claude(&shelf_core::claude_setup::claude_code_add_args(&launch))?;
@@ -327,6 +328,11 @@ fn add_to_claude(target: String) -> Result<String, String> {
     }
 }
 
+#[tauri::command]
+fn add_to_claude(target: String) -> Result<String, String> {
+    add_to_claude_inner(&target)
+}
+
 fn router_binary() -> Result<std::path::PathBuf, String> {
     let exe = std::env::current_exe().map_err(|err| err.to_string())?;
     let dir = exe.parent().ok_or("The app folder could not be found.")?;
@@ -341,8 +347,7 @@ fn router_binary() -> Result<std::path::PathBuf, String> {
 
 static ROUTER: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
 
-#[tauri::command]
-fn router_start() -> Result<String, String> {
+pub(crate) fn router_start_inner() -> Result<String, String> {
     let mut slot = ROUTER.lock().map_err(|err| err.to_string())?;
     if let Some(child) = slot.as_mut() {
         if child.try_wait().map_err(|err| err.to_string())?.is_none() {
@@ -355,6 +360,11 @@ fn router_start() -> Result<String, String> {
         .map_err(|err| format!("The router did not start: {err}"))?;
     *slot = Some(child);
     Ok("on".into())
+}
+
+#[tauri::command]
+fn router_start() -> Result<String, String> {
+    router_start_inner()
 }
 
 /// Stops the router this app started, if any. Routers started any other way
@@ -444,13 +454,13 @@ fn open_repo(repo: String) -> Result<(), String> {
 // read and write the person's own files and pass the answer to the window.
 
 /// The folder the person's own files live in, for a path that is not set up.
-fn home_dir() -> Option<std::path::PathBuf> {
+pub(crate) fn home_dir() -> Option<std::path::PathBuf> {
     std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))
         .map(std::path::PathBuf::from)
 }
 
-fn write_text(path: &std::path::Path, text: &str) -> Result<(), String> {
+pub(crate) fn write_text(path: &std::path::Path, text: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|err| format!("The disk refused {}: {err}", parent.display()))?;
     }
@@ -548,7 +558,7 @@ fn agent_choices() -> Vec<shelf_core::kit::AgentChoice> {
     shelf_core::kit::agent_choices()
 }
 
-fn remember_recent(project: &std::path::Path) {
+pub(crate) fn remember_recent(project: &std::path::Path) {
     let path = shelf_core::kit::projects_path();
     let text = shelf_core::kit::remember_project(&read_text(&path).unwrap_or_default(), project);
     let _ = write_text(&path, &text);
@@ -759,7 +769,23 @@ pub fn run() {
             clipboard_write,
             clipboard_read,
             clipboard_restore,
-            shelf_self_test_result
+            shelf_self_test_result,
+            commands_extra::fetch_tool_link,
+            commands_extra::autofill_tool_ai,
+            commands_extra::save_manual_tool,
+            commands_extra::agent_profiles_get,
+            commands_extra::agent_profiles_detect,
+            commands_extra::agent_profiles_save,
+            commands_extra::pick_launcher_file,
+            commands_extra::link_agent_mcp,
+            commands_extra::launch_agent_with_stack,
+            commands_extra::stack_active_state,
+            commands_extra::stack_open_window,
+            commands_extra::stack_init,
+            commands_extra::stack_read,
+            commands_extra::stack_write,
+            commands_extra::stack_export,
+            commands_extra::stack_open_folder
         ])
         .build(tauri::generate_context!())
         .expect("ToolShelf failed to start")

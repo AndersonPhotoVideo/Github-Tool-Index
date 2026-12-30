@@ -479,3 +479,30 @@ body.light .kp-card h2 { font-family: "Instrument Serif", Georgia, serif; font-w
 }
 
 .kcopy { width: 100%; height: auto; padding: 10px; font-family: "IBM Plex Mono", Consolas, monospace; font-size: 12.5px; line-height: 1.45; resize: vertical; user-select: text; }
+
+/* Add tool, Link agent, and Start stack accents + modal helpers */
+.mode.mode-accent { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amb) 50%, transparent); color: var(--amb2); }
+.mode.mode-accent:hover { background: color-mix(in srgb, var(--amb) 15%, transparent); color: var(--ink); }
+.kp-card.wide { width: min(640px, calc(100vw - 48px)); }
+.kp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kp-grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.kp-card textarea.kin { width: 100%; height: auto; min-height: 62px; padding: 8px 10px; resize: vertical; font-family: inherit; }
+.kp-card input.kin { width: 100%; }
+.ag-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--panel2); box-shadow: inset 0 0 0 1px var(--line); margin-bottom: 8px; cursor: pointer; }
+.ag-row.on { box-shadow: inset 0 0 0 1.5px var(--amb); }
+.ag-row input[type="radio"] { accent-color: var(--amb); flex: none; }
+.ag-body { min-width: 0; flex: 1; }
+.ag-title { font-weight: 600; font-size: 13.5px; color: var(--ink); }
+.ag-path { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 11px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-checks { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 6px; font-size: 12.5px; color: var(--mut); }
+.ag-checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.ag-checks input[type="checkbox"] { accent-color: var(--amb); }
+.kb.ai { border-color: var(--amb); color: var(--amb2); }
+.kp-status { font-size: 12.5px; color: var(--mut); margin-top: 8px; line-height: 1.45; }
+.kp-status.err { color: #ff8f7a; }
+body.light .kp-status.err { color: #b42318; }
+.kp-status.ok { color: #3ecf8e; }
+body.light .kp-status.ok { color: #027a48; }
+@media (max-width: 720px) {
+  .kp-grid, .kp-grid3 { grid-template-columns: 1fr; }
+}

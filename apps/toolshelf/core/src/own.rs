@@ -80,6 +80,15 @@ fn repo_of(line: &str) -> Option<String> {
     Some(tool.repo)
 }
 
+fn link_of(line: &str) -> Option<String> {
+    let tool: Tool = serde_json::from_str(line.trim()).ok()?;
+    if tool.link.trim().is_empty() {
+        None
+    } else {
+        Some(crate::ingest::normalize_link(&tool.link))
+    }
+}
+
 /// The box a GitHub repo lands in. Its topics decide; code is the fallback.
 fn home_topic(topics: &[String]) -> &'static str {
     let has = |wanted: &[&str]| topics.iter().any(|topic| wanted.iter().any(|w| same(topic, w)));
@@ -135,14 +144,16 @@ pub fn own_entry(row: &TrendRow, today: &str, shelf: &[Tool]) -> String {
     .to_string()
 }
 
-/// The own list with one more line. A repo already on it is not added twice.
+/// The own list with one more line. A repo or normalized link already on it is not added twice.
 pub fn add_own(existing: &str, line: &str) -> String {
     let mut lines: Vec<&str> = existing.lines().filter(|l| !l.trim().is_empty()).collect();
     let new_repo = repo_of(line).unwrap_or_default();
-    let known = lines
-        .iter()
-        .any(|old| repo_of(old).is_some_and(|repo| same(&repo, &new_repo)));
-    if !known && !new_repo.is_empty() {
+    let new_link = link_of(line).unwrap_or_default();
+    let known = lines.iter().any(|old| {
+        (!new_repo.is_empty() && repo_of(old).is_some_and(|repo| same(&repo, &new_repo)))
+            || (!new_link.is_empty() && link_of(old).is_some_and(|link| same(&link, &new_link)))
+    });
+    if !known && (!new_repo.is_empty() || !new_link.is_empty()) {
         lines.push(line.trim());
     }
     let mut text = lines.join("\n");
@@ -152,12 +163,19 @@ pub fn add_own(existing: &str, line: &str) -> String {
     text
 }
 
-/// The own list without one repo.
-pub fn remove_own(existing: &str, repo: &str) -> String {
+/// The own list without one repo (or normalized website link).
+pub fn remove_own(existing: &str, repo_or_link: &str) -> String {
+    let target_link = crate::ingest::normalize_link(repo_or_link);
     let lines: Vec<&str> = existing
         .lines()
         .filter(|line| !line.trim().is_empty())
-        .filter(|line| !repo_of(line).is_some_and(|have| same(&have, repo)))
+        .filter(|line| {
+            let repo_hit = !repo_or_link.trim().is_empty()
+                && repo_of(line).is_some_and(|have| !have.is_empty() && same(&have, repo_or_link));
+            let link_hit = !target_link.is_empty()
+                && link_of(line).is_some_and(|have| same(&have, &target_link));
+            !(repo_hit || link_hit)
+        })
         .collect();
     let mut text = lines.join("\n");
     if !text.is_empty() {
@@ -166,7 +184,7 @@ pub fn remove_own(existing: &str, repo: &str) -> String {
     text
 }
 
-/// Put a person's own additions after the shared list. A repo or a name the
+/// Put a person's own additions after the shared list. A repo, link, or name the
 /// shared list already has is skipped, so the checked entry always wins. A
 /// line that does not parse is skipped, not fatal.
 pub fn merge_own(tools: &mut Vec<Tool>, own: &str) {
@@ -177,8 +195,17 @@ pub fn merge_own(tools: &mut Vec<Tool>, own: &str) {
         let Some(mut tool) = parsed.pop() else {
             continue;
         };
+        let new_link = if tool.link.trim().is_empty() {
+            String::new()
+        } else {
+            crate::ingest::normalize_link(&tool.link)
+        };
         let clash = tools.iter().any(|have| {
-            same(&have.name, &tool.name) || (!tool.repo.is_empty() && same(&have.repo, &tool.repo))
+            same(&have.name, &tool.name)
+                || (!tool.repo.is_empty() && same(&have.repo, &tool.repo))
+                || (!new_link.is_empty()
+                    && !have.link.trim().is_empty()
+                    && same(&crate::ingest::normalize_link(&have.link), &new_link))
         });
         if clash {
             continue;
@@ -290,5 +317,16 @@ mod tests {
     #[test]
     fn the_own_list_sits_in_the_persons_own_folder() {
         assert_eq!(own_path(), cache_dir().join("my-tools.jsonl"));
+    }
+
+    #[test]
+    fn website_entries_deduplicate_and_remove_by_normalized_link() {
+        let a = r#"{"name":"Sculpt","repo":"","link":"https://Example.com/tool/","summary":"x","topics":["3d"],"kind":"tool"}"#;
+        let b = r#"{"name":"Sculpt Copy","repo":"","link":"https://example.com/tool","summary":"x","topics":["3d"],"kind":"tool"}"#;
+        let once = add_own("", a);
+        let twice = add_own(&once, b);
+        assert_eq!(twice.lines().count(), 1);
+        let removed = remove_own(&twice, "https://example.com/tool");
+        assert!(removed.is_empty());
     }
 }

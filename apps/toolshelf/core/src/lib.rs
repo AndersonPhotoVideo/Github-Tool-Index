@@ -14,7 +14,9 @@ pub use meaning::{
     shares_any_term, Ranked,
 };
 
+pub mod agents;
 pub mod catalog;
+pub mod ingest;
 pub mod kit;
 pub mod claude_setup;
 pub mod mcpconfig;
@@ -23,6 +25,23 @@ pub mod own;
 pub mod plan;
 pub mod project;
 pub mod recommend;
+pub mod stack;
+pub use agents::{
+    agents_path, build_launch_spec, default_ai_endpoint, detect_agents, load_agents,
+    parse_qwen_cmd, save_agents, upsert_hermes_mcp_yaml, AgentProfile, LaunchSpec, QwenLauncher,
+    ReminderOptions,
+};
+pub use ingest::{
+    autofill_request, build_manual_entry, classify_input, draft_from_post, extract_urls,
+    github_repo_from_str, normalize_link, parse_autofill_response, parse_github_repo,
+    parse_html_meta, validate_public_url, InputKind, ParsedInput, ToolDraft,
+};
+pub use stack::{
+    export_project_files, merge_claude_hook_settings, read_stack, render_agents_md,
+    render_claude_md, render_cursor_rule_mdc, render_hermes_brief_md, render_picks_json,
+    render_remind_ps1, render_tool_stack_md, serialize_stack, stack_file_path, starter_stack,
+    ExportSummary, ProjectStack, RouteDecision, StackSkill, StackStage, StackTool,
+};
 pub use catalog::{cache_dir, choose_tools, mark_on_pc, on_pc_path, REFRESH_URL};
 pub use own::{
     add_own, merge_own, own_entry, own_path, parse_trending, remove_own, TrendRow, Trending,

@@ -271,7 +271,13 @@ async function boot() {
   document.getElementById("close").addEventListener("click", () => invoke("window_close"));
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      if (closeCopyBox() || closeKitPanel()) return;
+      if (
+        (typeof closeAddToolPanel === "function" && closeAddToolPanel())
+        || (typeof closeAgentPanel === "function" && closeAgentPanel())
+        || (typeof closeStackLaunchPanel === "function" && closeStackLaunchPanel())
+        || closeCopyBox()
+        || closeKitPanel()
+      ) return;
       if (!document.getElementById("detail").hidden) {
         closeDetail();
         return;
