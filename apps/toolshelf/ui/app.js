@@ -22,6 +22,65 @@ async function loadUnusable() {
   }
 }
 
+// Copies text to the clipboard. The window's own clipboard fails whenever the
+// window is not focused, so Rust copies it when that happens. If both fail the
+// caller shows the text for copying by hand (copyWithFallback).
+async function webCopy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (err) { /* fall back below */ }
+  try {
+    const box = document.createElement("textarea");
+    box.value = text;
+    box.style.position = "fixed";
+    box.style.opacity = "0";
+    document.body.appendChild(box);
+    box.select();
+    const ok = document.execCommand("copy");
+    box.remove();
+    return ok;
+  } catch (err) { return false; }
+}
+
+async function rustCopy(text) {
+  if (!window.__TAURI_INTERNALS__) return false;
+  try {
+    await window.__TAURI_INTERNALS__.invoke("clipboard_write", { text });
+    return true;
+  } catch (err) {
+    console.error(err);
+    return false;
+  }
+}
+
+async function copyText(text) {
+  return (await webCopy(text)) || (await rustCopy(text));
+}
+
+function closeCopyBox() {
+  const box = document.getElementById("copy-box");
+  if (!box || box.hidden) return false;
+  box.hidden = true;
+  box.replaceChildren();
+  return true;
+}
+
+// Shows the text in a box to select and copy by hand.
+function showCopyBox(text) {
+  const box = document.getElementById("copy-box");
+  box.innerHTML = kitView.copyBoxHtml(text);
+  box.hidden = false;
+  const area = box.querySelector("textarea");
+  area.focus();
+  area.select();
+  box.querySelector("[data-copybox='close']").addEventListener("click", closeCopyBox);
+  box.onclick = (event) => { if (event.target === box) closeCopyBox(); };
+}
+
+async function copyWithFallback(text) {
+  const ok = await copyText(text);
+  if (!ok) showCopyBox(text);
+  return ok;
+}
+
 async function boot() {
   let saved = "dark";
   try { saved = localStorage.getItem("toolshelf-mode") || "dark"; } catch (err) { saved = "dark"; }
@@ -96,25 +155,11 @@ async function boot() {
 - Only recommend tools that Tool Shelf returns. Never invent a tool, and if the shelf has a gap, say so.
 - Never install anything unless I say yes first. Recommend, then wait for my go.
 `;
-  const copyText = async (text) => {
-    try { await navigator.clipboard.writeText(text); return true; } catch (err) { /* fall back below */ }
-    try {
-      const box = document.createElement("textarea");
-      box.value = text;
-      box.style.position = "fixed";
-      box.style.opacity = "0";
-      document.body.appendChild(box);
-      box.select();
-      const ok = document.execCommand("copy");
-      box.remove();
-      return ok;
-    } catch (err) { return false; }
-  };
   const wireCopy = (id, text) => {
     const button = document.getElementById(id);
     const label = button.textContent;
     button.addEventListener("click", async () => {
-      const ok = await copyText(text);
+      const ok = await copyWithFallback(text);
       button.textContent = ok ? "Copied" : "Copy failed";
       button.dataset.copied = ok ? "yes" : "no";
       setTimeout(() => { button.textContent = label; }, 1500);
@@ -160,7 +205,7 @@ async function boot() {
         if (live) text = live;
       } catch (err) { console.error(err); }
     }
-    const ok = await copyText(text);
+    const ok = await copyWithFallback(text);
     button.textContent = ok ? "Copied" : "Copy failed";
     button.dataset.copied = ok ? "yes" : "no";
     setTimeout(() => { button.textContent = "Copy MCP config"; }, 1500);
@@ -192,7 +237,7 @@ async function boot() {
   document.getElementById("q").addEventListener("blur", () => setTimeout(() => searchBox.classList.remove("kbd"), 0));
   document.getElementById("q").addEventListener("input", (event) => {
     stopExamples();
-    if (state.view === "trending") state.view = "shelf";
+    if (state.view !== "shelf") state.view = "shelf";
     state.q = event.target.value;
     writeUrl();
     clearTimeout(searchTimer);
@@ -226,6 +271,13 @@ async function boot() {
   document.getElementById("close").addEventListener("click", () => invoke("window_close"));
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+      if (
+        (typeof closeAddToolPanel === "function" && closeAddToolPanel())
+        || (typeof closeAgentPanel === "function" && closeAgentPanel())
+        || (typeof closeStackLaunchPanel === "function" && closeStackLaunchPanel())
+        || closeCopyBox()
+        || closeKitPanel()
+      ) return;
       if (!document.getElementById("detail").hidden) {
         closeDetail();
         return;

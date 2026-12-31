@@ -409,3 +409,100 @@ body.light .act button.done, body.light .act button.done:hover { color: #fff; }
   #shelves .mk.ready { transition: opacity 150ms ease; }
 }
 .no-anim .fold, .no-anim .gt .ic { transition: none !important; }
+
+/* My skills and Project kit. Rows reuse .row, .kt, .rb, .rt and .tag. Colours
+   come from the theme (--amb, --amb2, --on-amb), so light and dark match the
+   existing chips and buttons. */
+body.dark { --on-amb: #1a1200; }
+body.light { --on-amb: #fff; }
+.tag.yours { background: var(--amb); color: var(--on-amb); font-weight: 650; }
+.tag.newer { background: color-mix(in srgb, var(--amb) 16%, transparent); color: var(--amb2); }
+.mono { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 12.5px; }
+.rb h2.mono { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kwhy { color: var(--dim); font-size: 12px; margin-top: 2px; white-space: normal; }
+.kb { height: 28px; padding: 0 11px; border-radius: 8px; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--amb2); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amb) 45%, transparent); cursor: pointer; transition: background-color 200ms ease, color 200ms ease, box-shadow 200ms ease; }
+.kb:hover { background: var(--amb); color: var(--on-amb); }
+.kb.quiet { color: var(--mut); box-shadow: inset 0 0 0 1px var(--line); }
+.kb.quiet:hover { background: none; color: var(--ink); }
+.kb[disabled] { opacity: .5; cursor: default; }
+.kb[disabled]:hover { background: none; color: var(--amb2); }
+.kb[data-copied="yes"] { background: var(--amb); color: var(--on-amb); box-shadow: none; }
+.kb[data-copied="no"] { color: #ff8f7a; }
+body.light .kb[data-copied="no"] { color: #b42318; }
+.kactions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: nowrap; }
+.row.kskill { grid-template-columns: 40px minmax(0, 1fr) auto auto minmax(96px, 200px); }
+.krow { grid-template-columns: 40px minmax(0, 1fr) auto auto; }
+.kit { padding-bottom: 12px; }
+.kitcard { margin: 0 0 14px; padding: 16px 18px; border-radius: 14px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.kitcard h2 { font-size: 20px; margin-bottom: 6px; }
+body.light .kitcard h2 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 26px; }
+.kitcard p { color: var(--mut); font-size: 13.5px; line-height: 1.45; margin: 0 0 10px; }
+.kbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; }
+.kbar.kadd { margin: 14px 0 6px; }
+.kh { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amb); margin: 18px 4px 8px; }
+.knote { color: var(--dim); font-size: 12.5px; margin: 6px 4px 10px; line-height: 1.45; }
+.kresult { color: var(--ink); font-size: 13px; margin: 6px 4px; line-height: 1.5; }
+.kresult[data-status="error"] { color: #ff8f7a; }
+body.light .kresult[data-status="error"] { color: #b42318; }
+.kresult .kb { margin-left: 8px; }
+.kresults { margin-top: 8px; }
+.kask { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+.kask input { flex: 1; min-width: 260px; }
+select.kin, input.kin { height: 32px; border-radius: 8px; border: 0; background: var(--panel2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); padding: 0 10px; font: inherit; font-size: 13px; outline: 0; min-width: 0; }
+select.kin option { background: var(--panel); color: var(--ink); }
+select.kin:focus, input.kin:focus { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amb) 60%, transparent); }
+.kp-l { display: block; color: var(--mut); font-size: 12px; font-weight: 600; margin: 12px 0 6px; }
+.kp-row { display: flex; gap: 8px; align-items: center; }
+.kp-row select { flex: 1; }
+.kpick-bar select.kin { max-width: 100%; }
+.kcheck { cursor: pointer; }
+.kbox { width: 16px; height: 16px; accent-color: var(--amb); cursor: pointer; }
+.kbox[disabled] { cursor: default; opacity: .4; }
+.kdetail { margin: 4px 0 12px; }
+.kdetail .kactions { justify-content: flex-start; }
+.kit-panel { position: fixed; inset: 38px 0 0 0; z-index: 30; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); }
+.kit-panel[hidden] { display: none; }
+.kp-card { position: relative; width: min(540px, calc(100vw - 48px)); max-height: calc(100vh - 96px); overflow: auto; padding: 20px 22px 18px; border-radius: 14px; background: var(--panel); color: var(--ink); box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.7), inset 0 0 0 1px var(--line); }
+.kp-card h2 { font-size: 18px; font-weight: 650; margin: 0 28px 4px 0; overflow-wrap: anywhere; }
+body.light .kp-card h2 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 26px; }
+.kp-card select.kin { width: 100%; }
+.kp-x { position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; color: var(--mut); }
+.kp-x:hover { background: var(--panel2); color: var(--ink); }
+.kp-actions { display: flex; gap: 8px; margin-top: 14px; }
+.kp-result:empty { display: none; }
+@media (max-width: 1100px) {
+  .row.kskill { grid-template-columns: 40px minmax(0, 1fr); }
+  .row.kskill .kactions { grid-column: 2; justify-content: flex-start; }
+  .krow { grid-template-columns: 40px minmax(0, 1fr); }
+  .krow .rt, .row.kskill .rt { display: flex; grid-column: 2; justify-content: flex-start; }
+  .krow .act { grid-column: 2; justify-content: flex-start; }
+}
+
+.kcopy { width: 100%; height: auto; padding: 10px; font-family: "IBM Plex Mono", Consolas, monospace; font-size: 12.5px; line-height: 1.45; resize: vertical; user-select: text; }
+
+/* Add tool, Link agent, and Start stack accents + modal helpers */
+.mode.mode-accent { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amb) 50%, transparent); color: var(--amb2); }
+.mode.mode-accent:hover { background: color-mix(in srgb, var(--amb) 15%, transparent); color: var(--ink); }
+.kp-card.wide { width: min(640px, calc(100vw - 48px)); }
+.kp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kp-grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.kp-card textarea.kin { width: 100%; height: auto; min-height: 62px; padding: 8px 10px; resize: vertical; font-family: inherit; }
+.kp-card input.kin { width: 100%; }
+.ag-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--panel2); box-shadow: inset 0 0 0 1px var(--line); margin-bottom: 8px; cursor: pointer; }
+.ag-row.on { box-shadow: inset 0 0 0 1.5px var(--amb); }
+.ag-row input[type="radio"] { accent-color: var(--amb); flex: none; }
+.ag-body { min-width: 0; flex: 1; }
+.ag-title { font-weight: 600; font-size: 13.5px; color: var(--ink); }
+.ag-path { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 11px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-checks { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 6px; font-size: 12.5px; color: var(--mut); }
+.ag-checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.ag-checks input[type="checkbox"] { accent-color: var(--amb); }
+.kb.ai { border-color: var(--amb); color: var(--amb2); }
+.kp-status { font-size: 12.5px; color: var(--mut); margin-top: 8px; line-height: 1.45; }
+.kp-status.err { color: #ff8f7a; }
+body.light .kp-status.err { color: #b42318; }
+.kp-status.ok { color: #3ecf8e; }
+body.light .kp-status.ok { color: #027a48; }
+@media (max-width: 720px) {
+  .kp-grid, .kp-grid3 { grid-template-columns: 1fr; }
+}

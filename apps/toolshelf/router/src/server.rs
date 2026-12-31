@@ -15,7 +15,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use shelf_core::{
     asks_for_database, cost_filter_active, cost_match, fits_query, fused_ranked, mentions_query,
-    plan_stack, relevant_order_for_cost, route_order, usable, Ranked, Tool,
+    plan_stack, recommend::why_line, recommend_skills, relevant_order_for_cost, route_order, usable,
+    Ranked, Tool,
 };
 use std::sync::Arc;
 
@@ -24,6 +25,7 @@ Call plan_stack FIRST whenever a person starts a new build or a job (a website, 
 Call route_tool before you write a helper script, pick a library, or build a tool from scratch: a tool on the shelf may already do it. \
 Call route_tool when they need one tool for one query. Describe the need in plain words, such as 'remove the background from a photo'. \
 Call read_skill to load a skill's SKILL.md before following it. \
+Call recommend_skills with the person's goal, and the project folder when you know it, to get skills that fit, including their own skills (yours: true). It only reads and never copies anything: show the list, wait for a yes, then add the approved skills with your own file tools. \
 Call install_guide to learn how to install and run a picked tool. It does not install anything. Ask the person before you download or install a tool. \
 Do not invent tools that are not in the results. \
 A security plan is only for apps and targets the person owns or is allowed to test.";
@@ -73,6 +75,17 @@ pub struct PlanArgs {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct RecommendArgs {
+    /// What the project or job is, in plain words.
+    pub goal: String,
+    /// The project's folder on this computer. When it is given, each pick says
+    /// in_project: no, current, out_of_date or changed_in_project. Nothing is
+    /// written there.
+    #[serde(default)]
+    pub project_path: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct CallArgs {
     pub name: String,
     /// What to ask that tool to do. Refused when the proxy is off, which is the default.
@@ -86,9 +99,53 @@ pub struct Shelf {
     prompt_router: PromptRouter<Shelf>,
 }
 
+/// A tool by its name. A skill in the person's own folder is also found by
+/// the name of its folder, which can differ from the name in its SKILL.md.
 fn find<'a>(tools: &'a [Tool], name: &str) -> Option<&'a Tool> {
     let needle = name.trim().to_lowercase();
-    tools.iter().find(|tool| tool.name.to_lowercase() == needle)
+    tools
+        .iter()
+        .find(|tool| tool.name.to_lowercase() == needle)
+        .or_else(|| {
+            tools.iter().find(|tool| {
+                tool.mine
+                    && std::path::Path::new(&tool.local_path)
+                        .file_name()
+                        .is_some_and(|folder| folder.to_string_lossy().to_lowercase() == needle)
+            })
+        })
+}
+
+/// An entry in the person's own skills folder says so, and where it is on
+/// this computer. Any other entry is left as it was.
+fn mark_yours(value: &mut Value, tool: &Tool) {
+    if tool.mine {
+        value["yours"] = json!(true);
+        value["local_path"] = json!(tool.local_path);
+    }
+}
+
+/// The skill `read_skill` should load for a name. A skill with that exact name
+/// wins. Then comes one of the person's own skills, by its name or by its
+/// folder name, so a folder called `comfyui` loads their skill even when the
+/// shelf also has an app called ComfyUI. Any other entry is last, which keeps
+/// the old answer for a tool that is not a skill.
+fn find_skill<'a>(tools: &'a [Tool], name: &str) -> Option<&'a Tool> {
+    let needle = name.trim().to_lowercase();
+    let folder_is = |tool: &Tool| {
+        std::path::Path::new(&tool.local_path)
+            .file_name()
+            .is_some_and(|folder| folder.to_string_lossy().to_lowercase() == needle)
+    };
+    tools
+        .iter()
+        .find(|tool| tool.kind == "skill" && tool.name.to_lowercase() == needle)
+        .or_else(|| {
+            tools
+                .iter()
+                .find(|tool| tool.mine && tool.kind == "skill" && folder_is(tool))
+        })
+        .or_else(|| find(tools, name))
 }
 
 fn how_to_use(tool: &Tool) -> String {
@@ -111,23 +168,9 @@ fn how_to_use(tool: &Tool) -> String {
     parts.join(" ")
 }
 
-fn why_line(tool: &Tool) -> String {
-    let source = if !tool.description.is_empty() {
-        tool.description.as_str()
-    } else {
-        tool.summary.as_str()
-    };
-    let sentence = source.split(". ").next().unwrap_or(source).trim();
-    if sentence.chars().count() > 220 {
-        format!("{}…", sentence.chars().take(217).collect::<String>())
-    } else {
-        sentence.to_string()
-    }
-}
-
 fn pick_json(tools: &[Tool], index: usize, confidence: f32, alts: &[usize]) -> Value {
     let tool = &tools[index];
-    json!({
+    let mut value = json!({
         "name": tool.name,
         "why": why_line(tool),
         "confidence": (confidence * 100.0).round() / 100.0,
@@ -144,7 +187,9 @@ fn pick_json(tools: &[Tool], index: usize, confidence: f32, alts: &[usize]) -> V
         "cost_note": tool.cost_note,
         "mcp": tool.kind == "mcp",
         "alternatives": alts.iter().filter_map(|i| tools.get(*i).map(|tool| tool.name.clone())).collect::<Vec<_>>(),
-    })
+    });
+    mark_yours(&mut value, tool);
+    value
 }
 
 fn scoped<'a>(tools: &'a [Tool], cost: Option<&str>) -> std::borrow::Cow<'a, [Tool]> {
@@ -190,6 +235,18 @@ fn cost_pair(tools: &[Tool], name: &str) -> (String, String) {
     }
 }
 
+/// Most skills `recommend_skills` returns.
+const MAX_RECOMMENDED: usize = 8;
+
+/// What an agent does with the list, in order.
+const HOW_TO_ADD: &[&str] = &[
+    "Show the person this list: each skill's name and why, and say which ones are theirs (yours: true).",
+    "Wait for a clear yes on each skill. Copy nothing before that.",
+    "For each approved skill, copy the whole skill folder into the project's skills folder with your own file tools: .claude/skills for Claude Code, .agents/skills for Codex, .cursor/skills for Cursor. Copy from local_path when the skill is yours. Otherwise call read_skill: it returns the SKILL.md text, plus repo, branch, skill_dir and files (that skill's own files in the repo). Each path in files starts with skill_dir. Save SKILL.md, then fetch each other listed file from that repo and branch and save it under its path with the skill_dir part taken off the front (skills/x/scripts/a.py becomes scripts/a.py). Keep the folder name.",
+    "If in_project says the project already has that skill (current, out_of_date or changed_in_project), ask before replacing it, and keep the old copy: move it to .claude/.toolshelf-old/skills/ (.agents/.toolshelf-old/skills/ for Codex, .cursor/.toolshelf-old/skills/ for Cursor), beside the skills folder and never inside it.",
+    "Tell the person what was copied and where.",
+];
+
 fn text_result(value: Value) -> Result<CallToolResult, McpError> {
     Ok(CallToolResult::success(vec![ContentBlock::text(
         serde_json::to_string_pretty(&value).unwrap_or_else(|_| "{}".into()),
@@ -231,7 +288,7 @@ impl Shelf {
                     .as_deref()
                     .map(|name| cost_pair(&tools, name))
                     .unwrap_or_default();
-                json!({
+                let mut entry = json!({
                     "role": role.role,
                     "pick": role.pick,
                     "why": role.why,
@@ -245,7 +302,11 @@ impl Shelf {
                     "cost_note": cost_note,
                     "backup_cost": backup_cost,
                     "backup_cost_note": backup_cost_note,
-                })
+                });
+                if let Some(tool) = find(&tools, &role.pick) {
+                    mark_yours(&mut entry, tool);
+                }
+                entry
             })
             .collect();
         text_result(json!({
@@ -369,7 +430,7 @@ impl Shelf {
             .filter(|index| !cost_filter_active(filter) || fits_query(&tools[**index], &args.query))
             .take(top_k)
             .map(|index| {
-                json!({
+                let mut entry = json!({
                     "name": tools[*index].name,
                     "summary": tools[*index].summary,
                     "kind": tools[*index].kind,
@@ -377,7 +438,9 @@ impl Shelf {
                     "cost": tools[*index].cost,
                     "cost_note": tools[*index].cost_note,
                     "note": tools[*index].note,
-                })
+                });
+                mark_yours(&mut entry, &tools[*index]);
+                entry
             })
             .collect();
         let empty = names.is_empty();
@@ -401,7 +464,7 @@ impl Shelf {
                 json!({ "error": "That name is not on the shelf.", "name": args.name }),
             );
         };
-        text_result(json!({
+        let mut value = json!({
             "name": tool.name,
             "summary": tool.summary,
             "note": tool.note,
@@ -428,22 +491,76 @@ impl Shelf {
             } else {
                 "Call install_guide for this name for install steps and the docs link. It does not install or run the tool."
             },
-        }))
+        });
+        mark_yours(&mut value, tool);
+        text_result(value)
     }
 
     #[tool(
-        description = "Load a skill's real instructions. Returns the SKILL.md text and the file list from the skill's repo, or from TOOLSHELF_SKILLS_DIR when that folder is set. Cached. If the machine is offline and nothing is cached, returns a clear message and the repo link instead of failing the session."
+        description = "Load a skill's real instructions. Returns the SKILL.md text and the file list. A skill in the person's own skills folder (yours: true) is read from that folder, and its name or its folder name both work. When an app or tool on the shelf has the same name as one of their skills, the skill is listed as \"<name> (your skill)\", and read_skill with the bare name loads the skill. Otherwise it comes from the skill's repo, or from TOOLSHELF_SKILLS_DIR when that folder is set. Cached. If the machine is offline and nothing is cached, returns a clear message and the repo link instead of failing the session."
     )]
     fn read_skill(
         &self,
         Parameters(args): Parameters<NameArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let Some(tool) = find(&self.tools, &args.name) else {
+        let Some(tool) = find_skill(&self.tools, &args.name) else {
             return text_result(
                 json!({ "ok": false, "error": "That name is not on the shelf.", "name": args.name }),
             );
         };
         text_result(load_skill_text(tool))
+    }
+
+    #[tool(
+        description = "Recommend skills for a goal or a project. Ranks skills on the shelf and the person's own skills (yours: true, with local_path) by meaning, the same search route_tool uses, and returns up to 8 with why and confidence. A skill that does not fit is left out; when nothing fits, picks is empty: report a gap. Read only: it never copies, writes or installs. how_to_add says how to add the approved skills to the project: show the list, wait for a yes, then copy each skill folder with your own file tools."
+    )]
+    fn recommend_skills(
+        &self,
+        Parameters(args): Parameters<RecommendArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let tools: &[Tool] = &self.tools;
+        let picks = recommend_skills(tools, &args.goal, MAX_RECOMMENDED);
+        let project = args
+            .project_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|path| !path.is_empty())
+            .map(std::path::Path::new);
+        let rows: Vec<Value> = picks
+            .iter()
+            .map(|pick| {
+                let tool = &tools[pick.index];
+                let mut row = json!({
+                    "name": tool.name,
+                    "why": why_line(tool),
+                    "yours": tool.mine,
+                    "local_path": if tool.mine { json!(tool.local_path) } else { Value::Null },
+                    "confidence": (pick.confidence * 100.0).round() / 100.0,
+                    "repo": tool.repo,
+                });
+                if let Some(project) = project {
+                    row["in_project"] = json!(shelf_core::project::in_project(project, tool));
+                }
+                row
+            })
+            .collect();
+        let mut value = json!({
+            "goal": args.goal,
+            "picks": rows,
+            "how_to_add": HOW_TO_ADD,
+            "picks_file": {
+                "path": ".claude/skills/.toolshelf-picks.json",
+                "note": "Optional. Once the person has seen the list, you may save your picks here, inside the project's skills folder for your agent, so they can review them in the Tool Shelf app. Write it yourself; this tool writes nothing.",
+                "shape": { "goal": "what the project is", "picks": [{ "name": "skill name", "why": "one line" }] },
+            },
+        });
+        if project.is_some_and(|path| !path.is_dir()) {
+            value["project_note"] = json!("That project folder was not found, so in_project says no for every pick. Check the path.");
+        }
+        if rows.is_empty() {
+            value["note"] = json!("No skill on the shelf or in your own skills fits this goal. Report it as a gap; do not recommend a skill that does not fit.");
+        }
+        text_result(value)
     }
 
     #[tool(
@@ -762,5 +879,119 @@ mod tests {
         })));
         let plan_unknown = names(&plan["unknown_cost"]);
         assert!(!plan_unknown.iter().any(|name| name == "instagram-scraper"), "{plan_unknown:?}");
+    }
+
+    fn own_shelf() -> Shelf {
+        let mut tools = vec![serde_json::from_value::<Tool>(json!({
+            "name": "Alpha", "repo": "example/alpha", "summary": "Alpha converts spreadsheets",
+            "description": "Alpha converts spreadsheets", "kind": "tool", "topics": ["coding"],
+            "category": "Coding", "keywords": ["spreadsheet"],
+        }))
+        .unwrap()];
+        shelf_core::merge_my_skills(
+            &mut tools,
+            &[shelf_core::LocalSkill {
+                name: "Zebra Lacquer Polish".into(),
+                description: "Polish zebra lacquer on antique furniture with a soft cloth.".into(),
+                folder: std::path::PathBuf::from("/mine/zebra-polish"),
+            }],
+        );
+        Shelf::with_tools(Arc::new(tools))
+    }
+
+    #[test]
+    fn recommend_skills_returns_own_skills_flagged_and_says_how_to_add_them() {
+        let shelf = own_shelf();
+        let got = payload(shelf.recommend_skills(Parameters(RecommendArgs {
+            goal: "polish zebra lacquer on antique furniture".into(),
+            project_path: None,
+        })));
+        let pick = &got["picks"][0];
+        assert_eq!(pick["name"], "Zebra Lacquer Polish", "{got}");
+        assert_eq!(pick["yours"], json!(true));
+        assert_eq!(pick["local_path"], json!("/mine/zebra-polish"));
+        assert!(pick["confidence"].as_f64().unwrap() >= 0.2, "{got}");
+        assert!(pick["in_project"].is_null(), "no project given: {got}");
+        let steps = got["how_to_add"].to_string();
+        assert!(steps.contains("clear yes") && steps.contains(".claude/skills"), "{steps}");
+        assert!(got["picks_file"]["path"].as_str().unwrap().ends_with(".toolshelf-picks.json"));
+
+        let none = payload(shelf.recommend_skills(Parameters(RecommendArgs {
+            goal: "bake a sourdough bread".into(),
+            project_path: None,
+        })));
+        assert_eq!(none["picks"], json!([]), "{none}");
+        assert!(none["note"].as_str().unwrap().contains("gap"), "{none}");
+    }
+
+    #[test]
+    fn an_own_skill_is_flagged_on_every_answer_and_found_by_its_folder_name() {
+        let shelf = own_shelf();
+        let route = payload(shelf.route_tool(Parameters(RouteArgs {
+            query: "polish zebra lacquer on antique furniture".into(),
+            top_k: Some(3),
+            constraints: None,
+            cost: None,
+        })));
+        assert_eq!(route["picks"][0]["yours"], json!(true), "{route}");
+        assert_eq!(route["picks"][0]["local_path"], json!("/mine/zebra-polish"));
+        let found = payload(shelf.search_tools(Parameters(SearchArgs {
+            query: "zebra lacquer".into(),
+            topic: None,
+            top_k: Some(3),
+            cost: None,
+        })));
+        assert_eq!(found["tools"][0]["yours"], json!(true), "{found}");
+        for name in ["Zebra Lacquer Polish", "zebra lacquer polish", "zebra-polish", "ZEBRA-POLISH"] {
+            let one = payload(shelf.get_tool(Parameters(NameArgs { name: name.into() })));
+            assert_eq!(one["name"], "Zebra Lacquer Polish", "{name}: {one}");
+            assert_eq!(one["yours"], json!(true));
+        }
+        let alpha = payload(shelf.get_tool(Parameters(NameArgs { name: "Alpha".into() })));
+        assert!(alpha["yours"].is_null() && alpha["local_path"].is_null(), "{alpha}");
+        let plain = payload(shelf.get_tool(Parameters(NameArgs { name: "alpha-x".into() })));
+        assert!(plain["error"].is_string(), "{plain}");
+    }
+
+    #[test]
+    fn recommend_skills_says_whether_the_project_already_has_each_skill() {
+        let root = std::env::temp_dir().join(format!("toolshelf-recommend-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let folder = root.join("mine").join("zebra-polish");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("SKILL.md"), "# Zebra\n").unwrap();
+        let project = root.join("project");
+        std::fs::create_dir_all(&project).unwrap();
+        let tools = vec![shelf_core::skill_tool(&shelf_core::LocalSkill {
+            name: "Zebra Lacquer Polish".into(),
+            description: "Polish zebra lacquer on antique furniture with a soft cloth.".into(),
+            folder: folder.clone(),
+        })];
+        let shelf = Shelf::with_tools(Arc::new(tools));
+        let ask = |path: &std::path::Path| {
+            payload(shelf.recommend_skills(Parameters(RecommendArgs {
+                goal: "polish zebra lacquer on antique furniture".into(),
+                project_path: Some(path.to_string_lossy().to_string()),
+            })))
+        };
+        assert_eq!(ask(&project)["picks"][0]["in_project"], "no");
+
+        shelf_core::project::copy_skill(&folder, &project, "claude-code", false).unwrap();
+        assert_eq!(ask(&project)["picks"][0]["in_project"], "current");
+        std::fs::write(folder.join("SKILL.md"), "# Zebra v2\n").unwrap();
+        let got = ask(&project);
+        assert_eq!(got["picks"][0]["in_project"], "changed_in_project", "no record, differs from the shelf: {got}");
+        // The router only read: the project holds exactly what the copy put there.
+        let held: Vec<String> = std::fs::read_dir(project.join(".claude/skills"))
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(held, ["zebra-polish"]);
+
+        let missing = ask(&root.join("no-such-project"));
+        assert_eq!(missing["picks"][0]["in_project"], "no");
+        assert!(missing["project_note"].is_string(), "{missing}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

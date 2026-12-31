@@ -796,7 +796,7 @@
    "note": "Many active forks/mirrors exist under other owners (e.g. Teaonly, pearlfortune, Icyoung) with the same README lineage; the exact amoghmunikote repo was not returned in web search results, and sibling repo d3dx9/cmpunlocker is 170HX-specific per the task brief. Driver version is tightly pinned (610.43.0x line in the forks' READMEs)."
   },
   "muse-gadget-sdk": {
-   "repo": "facebookincubator/muse-gadget-sdk",
+   "repo": "meta/muse-gadget-sdk",
    "description": "Meta's open-source SDK (Apache 2.0) for building Muse gadgets: DIY devices that connect Muse to displays, buttons, sensors and actuators. It includes an ESP32 device SDK, a Linux SDK that turns a Raspberry Pi or Linux box into a gadget, and a Zephyr push-to-talk SDK, all pairing with the Muse app using a personal SDK token.",
    "how_used": "You flash the ESP32 firmware (built with ESP-IDF v6.0.1) or install the Linux SDK, set your SDK token, and pair the device in the Muse app under Settings > Devices.",
    "keywords": [

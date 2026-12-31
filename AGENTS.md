@@ -15,7 +15,27 @@ If the Tool Shelf router is connected (MCP server `tool-shelf`), use it:
 2. `route_tool` for one tool for one need, in plain words, such as
    "remove the background from a photo".
 3. `read_skill` to load a skill's SKILL.md before following it.
-4. `install_guide` for the docs link and install steps. It installs nothing.
+4. `recommend_skills` with the job (and the project folder, when you know it)
+   returns the skills that fit, including the person's own skills (marked
+   `yours: true`, with a `local_path`, and `read_skill` loads those from their
+   own folder). With a project folder, each pick says if the project already has
+   it: `no`, `current`, `out_of_date` or `changed_in_project`. It only reads:
+   show the list, wait for a yes on each skill, then copy the approved skill
+   folders into the project's skills folder yourself (`.claude/skills` for Claude
+   Code, `.agents/skills` for Codex, `.cursor/skills` for Cursor), keeping the
+   folder name. Ask before replacing a copy that is already there, and keep the
+   old one: move it to `.claude/.toolshelf-old/skills/` (`.agents/...` for
+   Codex, `.cursor/...` for Cursor), beside the skills folder and never inside
+   it, so no agent loads it as a second skill. You may save your picks to `.claude/skills/.toolshelf-picks.json` in
+   the project, as `{"goal": "...", "picks": [{"name": "...", "why": "..."}]}`,
+   so the person can review them in the Tool Shelf app. Never write a folder path
+   from the person's computer into the project.
+5. `install_guide` for the docs link and install steps. It installs nothing.
+
+A person's own skills are never in `tools.jsonl`. They come from the folders the
+person added in the app, or `TOOLSHELF_SKILLS_DIR`, and only the router and the
+app read them. A skill with the same name as an app on the shelf is listed as
+`<name> (your skill)`; `read_skill` with the bare folder name still loads it.
 
 ## Without the router: the file
 

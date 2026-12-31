@@ -1,6 +1,6 @@
 use shelf_core::{
-    cache_dir, choose_tools, mark_on_pc, merge_own, on_pc_path, own_path, parse_jsonl, Tool,
-    REFRESH_URL,
+    apply_my_skills, cache_dir, choose_tools, mark_on_pc, merge_own, on_pc_path, own_path,
+    parse_jsonl, Tool, REFRESH_URL,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -71,9 +71,11 @@ pub fn load_base() -> Arc<Vec<Tool>> {
 }
 
 /// The shared list with this person's own layers on top: their On your PC
-/// marks and their own shelf. Both are small local files, so each new
-/// session reads them as they are now, and a tool added or removed in the
-/// app shows up in the next session without a restart.
+/// marks, their own shelf, and their own skills folders. The first two are
+/// small local files and the last is a scan of a few folders, so each new
+/// session reads them as they are now, and a tool or skill added or removed
+/// in the app shows up in the next session without a restart. With no skills
+/// folder set, the scan finds nothing and the list is the same as before.
 pub fn with_own_layers(base: &[Tool]) -> Arc<Vec<Tool>> {
     let mut tools = base.to_vec();
     if let Some(mine) = read_text(&on_pc_path()) {
@@ -81,6 +83,17 @@ pub fn with_own_layers(base: &[Tool]) -> Arc<Vec<Tool>> {
     }
     if let Some(own) = read_text(&own_path()) {
         merge_own(&mut tools, &own);
+    }
+    let started = std::time::Instant::now();
+    let before = tools.len();
+    apply_my_skills(&mut tools);
+    let own_skills = tools.iter().filter(|tool| tool.mine).count();
+    if own_skills > 0 {
+        tracing::info!(
+            "own skills: {own_skills} found, {} added to the list, read in {} ms",
+            tools.len() - before,
+            started.elapsed().as_millis()
+        );
     }
     Arc::new(tools)
 }

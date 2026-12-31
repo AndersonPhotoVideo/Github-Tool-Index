@@ -31,7 +31,7 @@ function fadeList() {
 // It returns a promise that settles once that draw is done.
 let listGen = 0;
 function render() {
-  if (state.view === "trending" || listFresh()) {
+  if (state.view !== "shelf" || listFresh()) {
     paint();
     return Promise.resolve();
   }
@@ -47,6 +47,8 @@ function render() {
 let shownView = "";
 function paint() {
   const switched = !!shownView && shownView !== state.view;
+  // Opening the Project kit reads the project again (see renderKit).
+  if (state.view === "kit" && shownView !== "kit") state.kit.stale = true;
   shownView = state.view;
   drawView();
   if (switched) enterView();
@@ -70,8 +72,17 @@ function updateBlur() {
 
 function drawView() {
   paintDiscover();
+  paintYours();
   if (state.view === "trending") {
     renderTrending();
+    return;
+  }
+  if (state.view === "myskills") {
+    renderMySkills();
+    return;
+  }
+  if (state.view === "kit") {
+    renderKit();
     return;
   }
   document.getElementById("title").textContent = "GitHub Tools";
@@ -133,6 +144,9 @@ function drawView() {
     const letter = shelfOf(tool);
     shelfTotals.set(letter, (shelfTotals.get(letter) || 0) + 1);
   }
+  // Skills from the person's own folders that no shelf holds get a group of their own.
+  const yours = loose.filter((tool) => tool.mine);
+  if (yours.length) loose.splice(0, loose.length, ...loose.filter((tool) => !tool.mine));
   const present = SHELVES.filter(([letter]) => (byShelf.get(letter) || []).length);
   if (state.cat) present.sort((a, b) => (byShelf.get(b[0]) || []).length - (byShelf.get(a[0]) || []).length);
   if (!present.some(([letter]) => letter === state.active)) state.active = present.length ? present[0][0] : "";
@@ -154,6 +168,7 @@ function drawView() {
     const items = byShelf.get(letter) || [];
     list.append(group(letter, name, items, shelfTotals.get(letter) || items.length));
   }
+  if (yours.length) list.append(group("Y", "Your skills", yours, yours.length));
   if (loose.length) list.append(group("•", "Not on a shelf", loose, loose.length));
   const hidden = SHELVES.filter(([letter]) => !(byShelf.get(letter) || []).length).length;
   if (state.cat && hidden) {
@@ -227,7 +242,8 @@ function applyFolds() {
 
 function row(tool) {
   const repo = tool.repo && tool.repo.includes("/") ? tool.repo : "";
-  const article = el(`<article class="row"><span class="kt">${icon(tool.kind === "model" || tool.kind === "skill" ? "spark" : tool.kind === "mcp" ? "plug" : tool.kind === "tool" || tool.kind === "library" ? "code" : "monitor")}</span><div class="rb"><h2>${escapeHtml(tool.name)}</h2><p>${escapeHtml(tool.summary || "")}</p></div><div class="rt">${costTag(tool)}<span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div>${(() => { const link = toolLink(tool); return link ? `<a class="repo" href="${escapeHtml(link.href)}">${escapeHtml(link.label)} ${icon("out")}</a>` : `<span class="repo">No public repo</span>`; })()}</article>`);
+  const kact = window.__TAURI_INTERNALS__ ? kitView.actionsHtml(tool) : "";
+  const article = el(`<article class="row${kact ? " kskill" : ""}"><span class="kt">${icon(tool.kind === "model" || tool.kind === "skill" ? "spark" : tool.kind === "mcp" ? "plug" : tool.kind === "tool" || tool.kind === "library" ? "code" : "monitor")}</span><div class="rb"><h2>${escapeHtml(tool.name)}</h2><p>${escapeHtml(tool.summary || "")}</p></div><div class="rt">${costTag(tool)}<span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div>${(() => { const link = toolLink(tool); return link ? `<a class="repo" href="${escapeHtml(link.href)}">${escapeHtml(link.label)} ${icon("out")}</a>` : `<span class="repo">${tool.mine ? "On this computer" : "No public repo"}</span>`; })()}${kact}</article>`);
   const link = article.querySelector("a.repo");
   if (link) {
     link.addEventListener("click", (event) => {
@@ -238,13 +254,13 @@ function row(tool) {
     });
   }
   article.addEventListener("click", (event) => {
-    if (event.target.closest("a")) return;
+    if (event.target.closest("a, .kactions")) return;
     const point = { x: event.clientX, y: event.clientY };
     clearTimeout(popTimer);
     popTimer = setTimeout(() => openPopover(tool, point.x, point.y), 280);
   });
   article.addEventListener("dblclick", (event) => {
-    if (event.target.closest("a")) return;
+    if (event.target.closest("a, .kactions")) return;
     clearTimeout(popTimer);
     closePopover();
     openDetail(tool);

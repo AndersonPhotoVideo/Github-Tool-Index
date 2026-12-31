@@ -14,17 +14,46 @@ pub use meaning::{
     shares_any_term, Ranked,
 };
 
+pub mod agents;
 pub mod catalog;
+pub mod ingest;
+pub mod kit;
 pub mod claude_setup;
 pub mod mcpconfig;
+pub mod my_skills;
 pub mod own;
 pub mod plan;
+pub mod project;
+pub mod recommend;
+pub mod stack;
+pub use agents::{
+    agents_path, build_launch_spec, default_ai_endpoint, detect_agents, load_agents,
+    parse_qwen_cmd, save_agents, upsert_hermes_mcp_yaml, AgentProfile, LaunchSpec, QwenLauncher,
+    ReminderOptions,
+};
+pub use ingest::{
+    autofill_request, build_manual_entry, classify_input, draft_from_post, extract_urls,
+    github_repo_from_str, normalize_link, parse_autofill_response, parse_github_repo,
+    parse_html_meta, validate_public_url, InputKind, ParsedInput, ToolDraft,
+};
+pub use stack::{
+    export_project_files, merge_claude_hook_settings, read_stack, render_agents_md,
+    render_claude_md, render_cursor_rule_mdc, render_hermes_brief_md, render_picks_json,
+    render_remind_ps1, render_tool_stack_md, serialize_stack, stack_file_path, starter_stack,
+    ExportSummary, ProjectStack, RouteDecision, StackSkill, StackStage, StackTool,
+};
 pub use catalog::{cache_dir, choose_tools, mark_on_pc, on_pc_path, REFRESH_URL};
 pub use own::{
     add_own, merge_own, own_entry, own_path, parse_trending, remove_own, TrendRow, Trending,
     TRENDING_URL,
 };
 pub use mcpconfig::{mcp_launch, render_mcp_config, McpLaunch};
+pub use my_skills::{
+    add_folder, apply_my_skills, configured_folders, load_my_skills, load_my_skills_from,
+    merge_my_skills, my_skills_path, read_folders, read_skill_text, remove_folder, scan, skill_tool,
+    skill_file, skill_files, slug, LocalSkill,
+};
+pub use recommend::{is_skill, recommend_skills, SkillPick};
 pub use plan::{
     asks_for_database, plan_stack, relevant_order, relevant_order_for_cost, route_order, usable,
 };
@@ -33,7 +62,7 @@ fn string_or_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String,
     Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 pub struct Tool {
     pub name: String,
     #[serde(default, deserialize_with = "string_or_empty")]
@@ -85,6 +114,14 @@ pub struct Tool {
     pub cost_note: String,
     #[serde(default)]
     pub cost_source: String,
+    /// True when this entry is also in a skills folder the person pointed Tool
+    /// Shelf at. Personal: the shared list never sets it.
+    #[serde(default)]
+    pub mine: bool,
+    /// The skill's folder on this computer, or empty. Personal: the shared
+    /// list never sets it, and it is never written into a project.
+    #[serde(default)]
+    pub local_path: String,
 }
 
 const COST_VALUES: &[&str] = &["free", "free_only", "freemium", "paid", "unknown"];

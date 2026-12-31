@@ -38,13 +38,14 @@ No agent yet? Type the same sentence into the search bar on the shelf.
 
 ## What your agent gets
 
-The router is a small MCP server (the standard way agents plug in tools). It gives an agent four things:
+The router is a small MCP server (the standard way agents plug in tools). It gives an agent these main tools:
 
 | Tool | What it does |
 |---|---|
 | `plan_stack` | Plans a full stack for a job, with a build order and the gaps |
 | `route_tool` | Picks one tool for one need, in plain words |
-| `read_skill` | Loads a skill's instructions |
+| `read_skill` | Loads a skill's instructions. A skill in your own skills folder is read from there |
+| `recommend_skills` | Lists the skills that fit a job or a project, yours included. It only reads. Your agent shows you the list and copies a skill into the project only after you say yes |
 | `install_guide` | Returns the docs link and install steps. It installs nothing |
 
 Add `cost: free` to any request to get only tools you can use at no cost.
@@ -144,6 +145,8 @@ Double-click **Tool Shelf Router.cmd**, or click **Router: off** in the app. Tha
 ### How the router behaves
 
 An agent should call `plan_stack` first for any new build or job, then `route_tool` for one tool. The router reads the same list that is built into the app. A `tools.jsonl` next to the exe, or `TOOLSHELF_JSONL`, replaces it. Otherwise it fetches `main` on GitHub, then the last saved copy, then the built-in list. A newer or older list does not crash search.
+
+Your own skills. Add a skills folder in the app (**My skills**), or set `TOOLSHELF_SKILLS_DIR`, and the router reads it at the start of each session. Your skills show up in `search_tools`, `route_tool` and `recommend_skills` with `"yours": true`, and `read_skill` loads them from your folder. The folder and the skills stay on your computer and are never added to `tools.jsonl`. With no folder set, nothing changes. The router never writes to a project or a skills folder, and never copies or installs anything. The only files it saves are its own cached copies of the list and of skill files, in its own folder. See [Make the shelf yours](docs/YOUR-OWN-SHELF.md).
 
 `call_tool` stays off. Set `TOOLSHELF_ROUTER_PROXY=1` for a read-only handoff of an MCP entry's connection details. Writes and deletes stay off unless `TOOLSHELF_ROUTER_PROXY_WRITE=1`.
 

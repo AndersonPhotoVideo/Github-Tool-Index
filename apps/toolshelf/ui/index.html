@@ -15,6 +15,9 @@
         <span data-tauri-drag-region>GitHub Tools</span>
         <button type="button" class="mode" id="mode" aria-pressed="false">Light mode</button>
         <button type="button" class="mode" id="router" aria-pressed="false">Router: off</button>
+        <button type="button" class="mode mode-accent" id="open-add-tool" title="Add a GitHub repo, website, or saved post directly to your personal shelf">+ Add tool</button>
+        <button type="button" class="mode mode-accent" id="open-link-agent" title="Connect Qwen4/Hermes or another local agent to Tool Shelf">Link agent</button>
+        <button type="button" class="mode mode-accent" id="open-start-stack" title="Open the live Stack Builder side window for a project">Start stack</button>
         <select id="mcp-client" class="mode" aria-label="Which app this MCP config is for">
           <option value="claude-code" selected>Claude Code</option>
           <option value="claude-desktop">Claude Desktop</option>
@@ -35,6 +38,8 @@
         <aside class="side">
           <p class="sh">Discover</p>
           <ul id="discover"></ul>
+          <p class="sh">Yours</p>
+          <ul id="yours"></ul>
           <p class="sh">Shelves</p>
           <ul id="shelves"></ul>
           <div class="legend"><i class="tally"></i> Installed on your PC</div>
@@ -70,8 +75,14 @@
     </div>
     <div id="popover" class="popover" hidden></div>
     <div id="detail" class="detail" hidden data-tauri-drag-region="false"></div>
+    <div id="kit-panel" class="kit-panel" hidden></div>
+    <div id="copy-box" class="kit-panel" hidden></div>
+    <div id="add-panel" class="kit-panel" hidden></div>
+    <div id="agent-panel" class="kit-panel" hidden></div>
+    <div id="stack-launch-panel" class="kit-panel" hidden></div>
     <script src="shelf-nav.js"></script>
     <script src="trending-view.js"></script>
+    <script src="kit-view.js"></script>
     <script src="best-pick.js"></script>
     <script src="motion.js"></script>
     <script src="app-state.js"></script>
@@ -79,9 +90,13 @@
     <script src="app-page.js"></script>
     <script src="app-shelves.js"></script>
     <script src="app-trending.js"></script>
+    <script src="app-myskills.js"></script>
+    <script src="app-kit.js"></script>
     <script src="app-list.js"></script>
     <script src="app-detail.js"></script>
     <script src="app-examples.js"></script>
+    <script src="app-add.js"></script>
+    <script src="app-agents.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

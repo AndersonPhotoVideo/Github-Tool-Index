@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stack Builder</title>
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="stack.css" />
+  </head>
+  <body class="dark">
+    <div class="win st-win">
+      <div class="title" data-tauri-drag-region>
+        <span class="st-dot" id="st-dot" title="Watching .toolshelf/stack.json"></span>
+        <span data-tauri-drag-region>Stack Builder</span>
+        <span class="st-sync" id="st-sync" data-tauri-drag-region>Live</span>
+        <button type="button" class="mode" id="st-mode" style="margin-left:auto">Light</button>
+        <div class="winctl">
+          <button type="button" id="st-min" aria-label="Minimize"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+          <button type="button" class="close" id="st-close" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+      </div>
+
+      <div class="st-body">
+        <div class="st-head">
+          <div class="st-proj" id="st-proj">Project</div>
+          <div class="st-goal" id="st-goal">Loading stack…</div>
+          <div class="st-meta-row">
+            <select id="st-status" class="kin st-mini" aria-label="Stack status">
+              <option value="brainstorming">Brainstorming</option>
+              <option value="ready">Ready</option>
+              <option value="active">Active</option>
+            </select>
+            <button type="button" class="kb quiet" id="st-reseed" title="Re-run Tool Shelf RAG for this goal">Re-seed</button>
+            <button type="button" class="kb quiet" id="st-open-dir" title="Open project folder">Folder</button>
+          </div>
+        </div>
+
+        <section class="st-sec">
+          <div class="st-sec-h">
+            <span>Chosen Routes</span>
+            <button type="button" class="st-link-btn" id="st-add-route">+ Route</button>
+          </div>
+          <div id="st-routes"></div>
+        </section>
+
+        <section class="st-sec">
+          <div class="st-sec-h">
+            <span>Build Stages &amp; Tools</span>
+            <button type="button" class="st-link-btn" id="st-add-stage">+ Stage</button>
+          </div>
+          <div class="st-search-wrap">
+            <input id="st-find" class="kin" placeholder="Quick-add tool from shelf (e.g. Blender, ComfyUI, ffmpeg)…" autocomplete="off" />
+            <div id="st-find-results" class="st-results" hidden></div>
+          </div>
+          <div id="st-stages"></div>
+        </section>
+
+        <section class="st-sec">
+          <div class="st-sec-h"><span>Linked Skills</span></div>
+          <div id="st-skills"></div>
+        </section>
+
+        <div id="st-msg" class="kp-status" style="margin:6px 0 2px"></div>
+      </div>
+
+      <footer class="st-foot">
+        <button type="button" class="kb quiet" id="st-copy-brief">Copy brief</button>
+        <button type="button" class="kb" id="st-export">Build Folder</button>
+        <button type="button" class="kb st-pri" id="st-launch">Start Agent</button>
+      </footer>
+    </div>
+    <script src="stack.js"></script>
+  </body>
+</html>

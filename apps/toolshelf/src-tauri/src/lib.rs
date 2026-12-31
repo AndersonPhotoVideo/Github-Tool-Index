@@ -1,3 +1,5 @@
+mod commands_extra;
+
 use shelf_core::{
     add_own, cache_dir, choose_tools, group_entries, mark_on_pc, mcp_launch,
     merge_own, on_pc_path, own_entry, own_path, parse_jsonl, parse_trending, remove_own,
@@ -13,7 +15,7 @@ const BUNDLED: &str = include_str!("../../../../tools.jsonl");
 static LIVE: Mutex<Option<Vec<Tool>>> = Mutex::new(None);
 static FRESH: AtomicBool = AtomicBool::new(false);
 
-fn read_text(path: &std::path::Path) -> Option<String> {
+pub(crate) fn read_text(path: &std::path::Path) -> Option<String> {
     let text = std::fs::read_to_string(path).ok()?;
     if text.trim().is_empty() {
         None
@@ -22,7 +24,7 @@ fn read_text(path: &std::path::Path) -> Option<String> {
     }
 }
 
-fn remember(tools: Vec<Tool>) -> Vec<Tool> {
+pub(crate) fn remember(tools: Vec<Tool>) -> Vec<Tool> {
     if let Ok(mut slot) = LIVE.lock() {
         *slot = Some(tools.clone());
     }
@@ -65,7 +67,8 @@ fn write_cache(text: &str) {
 }
 
 /// Lay this person's own files over the shared list: the tools they marked
-/// as on their PC, and the repos they added themselves.
+/// as on their PC, the repos they added themselves, and the skills in their
+/// own skills folders. With no folder set the last step changes nothing.
 fn personalize(tools: &mut Vec<Tool>) {
     if let Some(mine) = read_text(&on_pc_path()) {
         mark_on_pc(tools, &mine);
@@ -73,6 +76,7 @@ fn personalize(tools: &mut Vec<Tool>) {
     if let Some(own) = read_text(&own_path()) {
         merge_own(tools, &own);
     }
+    shelf_core::apply_my_skills(tools);
 }
 
 /// The list the window shows. A tools.jsonl from TOOLSHELF_JSONL or beside
@@ -112,7 +116,7 @@ fn resolve_index(allow_network: bool) -> Result<Vec<Tool>, String> {
     Ok(tools)
 }
 
-fn current_tools() -> Result<Vec<Tool>, String> {
+pub(crate) fn current_tools() -> Result<Vec<Tool>, String> {
     if let Some(tools) = remembered() {
         return Ok(tools);
     }
@@ -185,7 +189,7 @@ fn refresh_tools() -> Result<Vec<Tool>, String> {
     Ok(remember(tools))
 }
 
-fn write_own(text: &str) -> Result<(), String> {
+pub(crate) fn write_own(text: &str) -> Result<(), String> {
     let path = own_path();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|err| format!("{}: {err}", parent.display()))?;
@@ -252,7 +256,7 @@ fn remove_own_tool(repo: String) -> Result<Vec<Tool>, String> {
     Ok(remember(tools))
 }
 
-fn current_launch() -> Result<shelf_core::McpLaunch, String> {
+pub(crate) fn current_launch() -> Result<shelf_core::McpLaunch, String> {
     let exe = std::env::current_exe().map_err(|err| err.to_string())?;
     let dir = exe.parent().ok_or("The app folder could not be found.")?;
     let router = ["ToolShelfRouter.exe", "ToolShelfRouter"]
@@ -294,10 +298,9 @@ fn run_claude(args: &[String]) -> Result<std::process::Output, String> {
 /// Connect the router to Claude in one click. "claude-code" registers it at
 /// user scope through the claude CLI. "claude-desktop" backs up and updates
 /// claude_desktop_config.json, keeping every other server.
-#[tauri::command]
-fn add_to_claude(target: String) -> Result<String, String> {
+pub(crate) fn add_to_claude_inner(target: &str) -> Result<String, String> {
     let launch = current_launch()?;
-    match target.as_str() {
+    match target {
         "claude-code" => {
             let _ = run_claude(&shelf_core::claude_setup::claude_code_remove_args());
             let out = run_claude(&shelf_core::claude_setup::claude_code_add_args(&launch))?;
@@ -325,34 +328,42 @@ fn add_to_claude(target: String) -> Result<String, String> {
     }
 }
 
-fn router_binary() -> Result<std::path::PathBuf, String> {
-    let exe = std::env::current_exe().map_err(|err| err.to_string())?;
-    let dir = exe.parent().ok_or("The app folder could not be found.")?;
-    for name in ["ToolShelfRouter.exe", "ToolShelfRouter"] {
-        let path = dir.join(name);
-        if path.exists() {
-            return Ok(path);
-        }
+#[tauri::command]
+fn add_to_claude(target: String) -> Result<String, String> {
+    add_to_claude_inner(&target)
+}
+
+fn router_command(launch: &shelf_core::McpLaunch) -> std::process::Command {
+    let mut cmd = std::process::Command::new(&launch.command);
+    cmd.args(&launch.args).arg("--http");
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // no console window
     }
-    Err("ToolShelfRouter is not next to ToolShelf.exe.".into())
+    cmd
 }
 
 static ROUTER: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
 
-#[tauri::command]
-fn router_start() -> Result<String, String> {
+pub(crate) fn router_start_inner() -> Result<String, String> {
     let mut slot = ROUTER.lock().map_err(|err| err.to_string())?;
     if let Some(child) = slot.as_mut() {
         if child.try_wait().map_err(|err| err.to_string())?.is_none() {
             return Ok("on".into());
         }
     }
-    let child = std::process::Command::new(router_binary()?)
-        .arg("--http")
+    let launch = current_launch()?;
+    let child = router_command(&launch)
         .spawn()
         .map_err(|err| format!("The router did not start: {err}"))?;
     *slot = Some(child);
     Ok("on".into())
+}
+
+#[tauri::command]
+fn router_start() -> Result<String, String> {
+    router_start_inner()
 }
 
 /// Stops the router this app started, if any. Routers started any other way
@@ -437,6 +448,257 @@ fn open_repo(repo: String) -> Result<(), String> {
     cmd.spawn().map(|_| ()).map_err(|err| err.to_string())
 }
 
+// ---- My skills and Project kit ------------------------------------------------
+// The logic lives in shelf_core::kit and is tested there. These commands only
+// read and write the person's own files and pass the answer to the window.
+
+/// The folder the person's own files live in, for a path that is not set up.
+pub(crate) fn home_dir() -> Option<std::path::PathBuf> {
+    std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(std::path::PathBuf::from)
+}
+
+pub(crate) fn write_text(path: &std::path::Path, text: &str) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|err| format!("The disk refused {}: {err}", parent.display()))?;
+    }
+    std::fs::write(path, text).map_err(|err| format!("The disk refused {}: {err}", path.display()))
+}
+
+fn my_skills_snapshot() -> shelf_core::kit::MySkillsState {
+    let env = std::env::var("TOOLSHELF_SKILLS_DIR").ok();
+    let file = read_text(&shelf_core::my_skills_path()).unwrap_or_default();
+    shelf_core::kit::my_skills_state(env.as_deref(), &file)
+}
+
+/// Read the shelf again so a changed skills folder shows up. The shared list
+/// is not fetched again: the saved copy is used.
+fn rescan_tools() -> Result<(), String> {
+    remember(resolve_index(false)?);
+    Ok(())
+}
+
+/// Which skills folders are in use, how many skills each holds, and the total.
+#[tauri::command(async)]
+fn my_skills_state() -> shelf_core::kit::MySkillsState {
+    my_skills_snapshot()
+}
+
+/// Ask the person for a folder, save it, and read the shelf again. Returns
+/// nothing when they cancel the picker.
+#[tauri::command]
+async fn my_skills_add_folder(
+    window: tauri::WebviewWindow,
+) -> Result<Option<shelf_core::kit::MySkillsState>, String> {
+    let picked = rfd::AsyncFileDialog::new()
+        .set_title("Pick a folder that holds your skills")
+        .set_parent(&window)
+        .pick_folder()
+        .await;
+    let Some(folder) = picked else {
+        return Ok(None);
+    };
+    let path = shelf_core::my_skills_path();
+    let text = shelf_core::add_folder(&read_text(&path).unwrap_or_default(), folder.path());
+    write_text(&path, &text)?;
+    rescan_tools()?;
+    Ok(Some(my_skills_snapshot()))
+}
+
+/// Add one of the suggested folders. Only called from a click on that suggestion.
+#[tauri::command(async)]
+fn my_skills_add_suggested(path: String) -> Result<shelf_core::kit::MySkillsState, String> {
+    let folder = std::path::PathBuf::from(&path);
+    if !folder.is_dir() {
+        return Err("That folder is not there any more.".into());
+    }
+    let file = shelf_core::my_skills_path();
+    let text = shelf_core::add_folder(&read_text(&file).unwrap_or_default(), &folder);
+    write_text(&file, &text)?;
+    rescan_tools()?;
+    Ok(my_skills_snapshot())
+}
+
+/// Stop reading one saved folder. The folder and its skills are not touched.
+#[tauri::command(async)]
+fn my_skills_remove_folder(path: String) -> Result<shelf_core::kit::MySkillsState, String> {
+    let file = shelf_core::my_skills_path();
+    let text = shelf_core::remove_folder(&read_text(&file).unwrap_or_default(), std::path::Path::new(&path));
+    write_text(&file, &text)?;
+    rescan_tools()?;
+    Ok(my_skills_snapshot())
+}
+
+#[tauri::command(async)]
+fn my_skills_rescan() -> Result<shelf_core::kit::MySkillsState, String> {
+    rescan_tools()?;
+    Ok(my_skills_snapshot())
+}
+
+/// The usual skills folders that exist and hold a skill, and are not in use.
+/// Offered only: nothing is added until the person clicks.
+#[tauri::command(async)]
+fn my_skills_suggestions() -> Vec<shelf_core::kit::FolderSuggestion> {
+    let Some(home) = home_dir() else {
+        return Vec::new();
+    };
+    let in_use: Vec<std::path::PathBuf> = my_skills_snapshot()
+        .folders
+        .iter()
+        .map(|folder| std::path::PathBuf::from(&folder.path))
+        .collect();
+    shelf_core::kit::folder_suggestions(&home, &in_use)
+}
+
+/// The agents a skill can be added for, with their names and skills folders.
+#[tauri::command]
+fn agent_choices() -> Vec<shelf_core::kit::AgentChoice> {
+    shelf_core::kit::agent_choices()
+}
+
+pub(crate) fn remember_recent(project: &std::path::Path) {
+    let path = shelf_core::kit::projects_path();
+    let text = shelf_core::kit::remember_project(&read_text(&path).unwrap_or_default(), project);
+    let _ = write_text(&path, &text);
+}
+
+/// The projects used lately that are still there, newest first.
+#[tauri::command(async)]
+fn recent_projects() -> Vec<String> {
+    let text = read_text(&shelf_core::kit::projects_path()).unwrap_or_default();
+    shelf_core::kit::existing_recent(&text)
+        .iter()
+        .map(|path| path.to_string_lossy().to_string())
+        .collect()
+}
+
+/// Ask the person for a project folder and remember it. Nothing when they cancel.
+#[tauri::command]
+async fn pick_project(window: tauri::WebviewWindow) -> Result<Option<String>, String> {
+    let picked = rfd::AsyncFileDialog::new()
+        .set_title("Pick the project folder")
+        .set_parent(&window)
+        .pick_folder()
+        .await;
+    Ok(picked.map(|folder| {
+        remember_recent(folder.path());
+        folder.path().to_string_lossy().to_string()
+    }))
+}
+
+/// Copy one skill into a project and record it. A different copy already there
+/// comes back as status "conflict" and nothing changes until `replace` is true.
+#[tauri::command(async)]
+fn add_skill_to_project(
+    name: String,
+    project: String,
+    agent: String,
+    replace: bool,
+) -> Result<shelf_core::kit::AddResult, String> {
+    let tools = current_tools()?;
+    let folder = std::path::Path::new(&project);
+    let result = shelf_core::kit::add_skill(&tools, &name, folder, &agent, replace)?;
+    remember_recent(folder);
+    Ok(result)
+}
+
+/// Every skill in the project's skills folder for one agent, with its state.
+#[tauri::command(async)]
+fn project_status(project: String, agent: String) -> Result<Vec<shelf_core::project::ProjectSkill>, String> {
+    let tools = current_tools()?;
+    Ok(shelf_core::project::project_status(std::path::Path::new(&project), &agent, &tools))
+}
+
+/// Bring one out-of-date skill in the project up to the shelf's copy. The old
+/// copy is kept.
+#[tauri::command(async)]
+fn update_project_skill(
+    name: String,
+    project: String,
+    agent: String,
+) -> Result<shelf_core::kit::AddResult, String> {
+    let tools = current_tools()?;
+    shelf_core::kit::update_project_skill(&tools, &name, std::path::Path::new(&project), &agent)
+}
+
+/// Skills that fit what the project is, from the same ranking the router uses.
+#[tauri::command(async)]
+fn project_suggestions(goal: String, project: Option<String>) -> Result<Vec<shelf_core::kit::Suggestion>, String> {
+    let tools = current_tools()?;
+    let project = project.filter(|path| !path.trim().is_empty());
+    Ok(shelf_core::kit::suggest(
+        &tools,
+        &goal,
+        project.as_deref().map(std::path::Path::new),
+    ))
+}
+
+/// The picks an agent saved in the project, or nothing when it saved none.
+#[tauri::command(async)]
+fn project_picks(project: String) -> Result<Option<shelf_core::kit::PicksView>, String> {
+    let tools = current_tools()?;
+    Ok(shelf_core::kit::read_picks(std::path::Path::new(&project), &tools))
+}
+
+/// The Send to Claude text for one skill. The window copies it.
+#[tauri::command(async)]
+fn skill_prompt(name: String, project: Option<String>) -> Result<String, String> {
+    let tools = current_tools()?;
+    let tool = shelf_core::kit::find_skill(&tools, &name)
+        .ok_or_else(|| format!("'{name}' is not a skill on your shelf."))?;
+    let project = project.filter(|path| !path.trim().is_empty());
+    Ok(shelf_core::kit::skill_prompt(tool, project.as_deref().map(std::path::Path::new)))
+}
+
+/// The Ask Claude text for the Project kit. The window copies it.
+#[tauri::command]
+fn ask_claude_prompt(project: Option<String>, goal: String) -> String {
+    let project = project.filter(|path| !path.trim().is_empty());
+    shelf_core::kit::ask_claude_prompt(project.as_deref().map(std::path::Path::new), &goal)
+}
+
+// ---- Clipboard from Rust ------------------------------------------------------
+// The window's own clipboard call fails whenever the window is not focused, so
+// copyText falls back to these. clipboard_read and clipboard_restore exist only
+// so the self-test can prove the Rust path; outside it they refuse, because the
+// window has no business reading what the person copied elsewhere.
+
+/// Put text on the clipboard. Used when the window's own clipboard call failed.
+#[tauri::command(async)]
+fn clipboard_write(text: String) -> Result<(), String> {
+    arboard::Clipboard::new()
+        .and_then(|mut clipboard| clipboard.set_text(text))
+        .map_err(|err| format!("The clipboard refused: {err}"))
+}
+
+fn self_test_only() -> Result<(), String> {
+    if std::env::var_os("TOOLSHELF_SELF_TEST").is_some() {
+        Ok(())
+    } else {
+        Err("That command only runs in the self-test.".into())
+    }
+}
+
+/// The clipboard's text, or nothing when it holds something else. Self-test only.
+#[tauri::command(async)]
+fn clipboard_read() -> Result<Option<String>, String> {
+    self_test_only()?;
+    Ok(arboard::Clipboard::new().ok().and_then(|mut clipboard| clipboard.get_text().ok()))
+}
+
+/// Put back what the clipboard held before the self-test: its text, or empty.
+#[tauri::command(async)]
+fn clipboard_restore(text: Option<String>) -> Result<(), String> {
+    self_test_only()?;
+    let mut clipboard = arboard::Clipboard::new().map_err(|err| err.to_string())?;
+    match text {
+        Some(text) => clipboard.set_text(text),
+        None => clipboard.clear(),
+    }
+    .map_err(|err| err.to_string())
+}
+
 #[tauri::command]
 fn shelf_self_test_result(ok: bool, detail: String, app: tauri::AppHandle) {
     if std::env::var_os("TOOLSHELF_SELF_TEST").is_none() {
@@ -487,7 +749,42 @@ pub fn run() {
             window_maximize,
             window_close,
             open_repo,
-            shelf_self_test_result
+            my_skills_state,
+            my_skills_add_folder,
+            my_skills_add_suggested,
+            my_skills_remove_folder,
+            my_skills_rescan,
+            my_skills_suggestions,
+            agent_choices,
+            recent_projects,
+            pick_project,
+            add_skill_to_project,
+            project_status,
+            update_project_skill,
+            project_suggestions,
+            project_picks,
+            skill_prompt,
+            ask_claude_prompt,
+            clipboard_write,
+            clipboard_read,
+            clipboard_restore,
+            shelf_self_test_result,
+            commands_extra::fetch_tool_link,
+            commands_extra::autofill_tool_ai,
+            commands_extra::save_manual_tool,
+            commands_extra::agent_profiles_get,
+            commands_extra::agent_profiles_detect,
+            commands_extra::agent_profiles_save,
+            commands_extra::pick_launcher_file,
+            commands_extra::link_agent_mcp,
+            commands_extra::launch_agent_with_stack,
+            commands_extra::stack_active_state,
+            commands_extra::stack_open_window,
+            commands_extra::stack_init,
+            commands_extra::stack_read,
+            commands_extra::stack_write,
+            commands_extra::stack_export,
+            commands_extra::stack_open_folder
         ])
         .build(tauri::generate_context!())
         .expect("ToolShelf failed to start")
@@ -504,6 +801,22 @@ mod tests {
             .output()
             .expect("tasklist runs");
         String::from_utf8_lossy(&out.stdout).contains(&pid.to_string())
+    }
+
+    #[test]
+    fn router_command_falls_back_to_app_exe_with_router_and_http() {
+        let standalone = shelf_core::mcp_launch(
+            Some(r"C:\Tools\ToolShelfRouter.exe".into()),
+            r"C:\Tools\ToolShelf.exe".into(),
+        );
+        let cmd = router_command(&standalone);
+        assert_eq!(cmd.get_program(), r"C:\Tools\ToolShelfRouter.exe");
+        assert_eq!(cmd.get_args().collect::<Vec<_>>(), vec!["--http"]);
+
+        let merged = shelf_core::mcp_launch(None, r"C:\Tools\ToolShelf.exe".into());
+        let cmd = router_command(&merged);
+        assert_eq!(cmd.get_program(), r"C:\Tools\ToolShelf.exe");
+        assert_eq!(cmd.get_args().collect::<Vec<_>>(), vec!["--router", "--http"]);
     }
 
     #[test]

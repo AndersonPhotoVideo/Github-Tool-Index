@@ -33,11 +33,15 @@ unchanged. A consumer that only knows the old fields can ignore the new ones.
 | `content_status` | string | yes | `full` when the repo README was read for this pass, `partial` when it was not |
 | `on_pc` | boolean | no | Not stored in the shared list. Each person keeps their own `on-this-pc.txt` (one tool name per line) in `%LOCALAPPDATA%\ToolShelf`, and the shelf then says "On your PC" for those tools. See `docs/YOUR-OWN-SHELF.md` |
 | `unchecked` | boolean | no | Never set in the shared list. The app sets it on a repo a person added themselves, such as from Trending, and stores those in their own `my-tools.jsonl` |
+| `mine` | boolean | no | Never set in the shared list. The app and the router set it, in memory only, on an entry that is also in a skills folder the person added (My skills). Nothing writes it to `tools.jsonl` |
+| `local_path` | string | no | Never set in the shared list. The skill's folder on the person's own computer, set in memory next to `mine`. It is never written to `tools.jsonl`, the bundled list, or any file inside a project |
 | `link` | string | no | A page when the entry is not a GitHub `owner/name`, such as a Hugging Face model or a product site |
 | `outcomes` | array of strings | no | Plain-language jobs the entry delivers, such as `game physics` or `website builder`. Routing uses these. The shelf does not browse by them |
 | `cost` | string | yes | What it costs to use. One of `free`, `freemium`, `paid`, `unknown` |
 | `cost_note` | string | yes | One sentence on why that value was chosen |
 | `cost_source` | string | yes | The page that decision came from: a license file, the GitHub license API via the repo page, or the official pricing page |
+
+`mine` and `local_path` are personal. A test parses every line of `tools.jsonl` and fails if either is set. Own skills are read from the person's folders each session (see `docs/YOUR-OWN-SHELF.md`); one with the same name as a `skill` entry marks that entry, and one with the same name as any other kind is added as its own entry named `<name> (your skill)`.
 
 `free` means you can use it at no cost and the maker does not sell a paid plan, paid hosted product, paid credits, or paid tier for it. An open-source license alone is not enough: it says the code can be used at no cost, not whether the maker also sells a paid way to use the same tool.
 `freemium` means you can use it at no cost (a free plan, a free self-hosted copy, or a free local app) and the maker also sells a paid plan, paid hosted version, paid credits, or paid tier.
