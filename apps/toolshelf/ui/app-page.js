@@ -18,22 +18,36 @@ function icon(name) {
     globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/>',
     shield: '<path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/>',
     monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
-    search: '<circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.6-4.6"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
     chev: '<path d="m6 9 6 6 6-6"/>',
-    chevRight: '<path d="m9 18 6-6-6-6"/>',
     out: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
-    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    power: '<path d="M12 3v9M18.4 6.6a9 9 0 1 1-12.8 0"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
     kit: '<path d="M4 8h16v12H4z"/><path d="M9 8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3M4 13h16"/>',
   };
-  const stroke = name === "grid" || name === "cube" ? "1.8" : "1.8";
-  return `<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ""}</svg>`;
+  return `<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ""}</svg>`;
 }
 
 function el(html) {
   const box = document.createElement("template");
   box.innerHTML = html.trim();
   return box.content.firstChild;
+}
+
+// The start of every page that is not the main list: its title and one line
+// about it, no chips, and an empty list to draw into.
+function plainView(title, sub, note) {
+  document.getElementById("title").textContent = title;
+  document.getElementById("sub").textContent = sub;
+  document.getElementById("showing").replaceChildren(...(note ? [el(`<b>${note}</b>`)] : []));
+  paintChips([]);
+  paintAllShelves();
+  const list = document.getElementById("list");
+  list.replaceChildren();
+  return list;
 }
 
 function readUrl() {
@@ -69,7 +83,10 @@ function applyMode(mode) {
   document.body.classList.toggle("light", light);
   document.body.classList.toggle("dark", !light);
   const button = document.getElementById("mode");
-  button.textContent = light ? "Dark mode" : "Light mode";
+  const to = light ? "Dark mode" : "Light mode";
+  button.replaceChildren(el(icon(light ? "moon" : "sun")));
+  button.title = to;
+  button.setAttribute("aria-label", to);
   button.setAttribute("aria-pressed", light ? "true" : "false");
   try { localStorage.setItem("toolshelf-mode", light ? "light" : "dark"); } catch (err) { /* private file window */ }
 }

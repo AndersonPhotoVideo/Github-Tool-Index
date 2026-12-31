@@ -3,7 +3,6 @@ use crate::install::{docs_url, install_guide as build_install_guide};
 use crate::skill::read_skill as load_skill_text;
 use rmcp::{
     handler::server::{
-        router::{prompt::PromptRouter, tool::ToolRouter},
         wrapper::Parameters,
     },
     model::*,
@@ -95,8 +94,6 @@ pub struct CallArgs {
 #[derive(Clone)]
 pub struct Shelf {
     tools: Arc<Vec<Tool>>,
-    tool_router: ToolRouter<Shelf>,
-    prompt_router: PromptRouter<Shelf>,
 }
 
 /// A tool by its name. A skill in the person's own folder is also found by
@@ -264,8 +261,6 @@ impl Shelf {
     pub fn with_tools(tools: Arc<Vec<Tool>>) -> Self {
         Self {
             tools,
-            tool_router: Self::tool_router(),
-            prompt_router: Self::prompt_router(),
         }
     }
 
@@ -549,8 +544,8 @@ impl Shelf {
             "picks": rows,
             "how_to_add": HOW_TO_ADD,
             "picks_file": {
-                "path": ".claude/skills/.toolshelf-picks.json",
-                "note": "Optional. Once the person has seen the list, you may save your picks here, inside the project's skills folder for your agent, so they can review them in the Tool Shelf app. Write it yourself; this tool writes nothing.",
+                "path": shelf_core::picks::PICKS_PATH,
+                "note": "Optional. Once the person has seen the list, you may save your picks here, inside the project, so they can review them in the Tool Shelf app. Write it yourself; this tool writes nothing.",
                 "shape": { "goal": "what the project is", "picks": [{ "name": "skill name", "why": "one line" }] },
             },
         });
@@ -914,7 +909,7 @@ mod tests {
         assert!(pick["in_project"].is_null(), "no project given: {got}");
         let steps = got["how_to_add"].to_string();
         assert!(steps.contains("clear yes") && steps.contains(".claude/skills"), "{steps}");
-        assert!(got["picks_file"]["path"].as_str().unwrap().ends_with(".toolshelf-picks.json"));
+        assert!(got["picks_file"]["path"].as_str().unwrap().ends_with(".toolshelf/picks.json"));
 
         let none = payload(shelf.recommend_skills(Parameters(RecommendArgs {
             goal: "bake a sourdough bread".into(),

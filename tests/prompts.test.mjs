@@ -8,18 +8,13 @@ const app = readdirSync(uiDir)
   .sort()
   .map((name) => readFileSync(new URL(name, uiDir), "utf8"))
   .join("\n");
-const page = readFileSync(new URL("../apps/toolshelf/ui/index.html", import.meta.url), "utf8");
 assert.match(app, /search_tools/);
 assert.match(app, /list_categories/);
 assert.match(app, /read_skill/);
 assert.match(app, /install_guide/);
 assert.doesNotMatch(app, /search, get_tool, and the category list/);
-assert.match(page, /id="mcp-client"/);
-assert.match(page, /value="codex"/);
-assert.match(page, /value="claude-desktop"/);
-assert.match(page, /value="claude-code"/);
-assert.match(page, /value="cursor"/);
-assert.match(app, /mcp-client/);
+assert.match(app, /id="mcp-client"/);
+for (const id of ["codex", "claude-desktop", "claude-code", "cursor"]) assert.ok(app.includes(`["${id}", "`), id);
 assert.match(app, /\[mcp_servers\.tool-shelf\]/);
 assert.match(app, /COST_FILTERS/);
 assert.match(app, /Freemium/);

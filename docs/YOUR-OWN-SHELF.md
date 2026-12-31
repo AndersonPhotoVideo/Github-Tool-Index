@@ -87,9 +87,11 @@ looks and works as it did before.
 Skills work from inside a project's own skills folder. Tool Shelf can copy one
 there for you, or hand the job to Claude.
 
-**Add to project** (a skill with a copy on your computer: yours):
+**Copy skill files into a project** (a skill with a copy on your computer: yours):
 
-1. Click **Add to project** on the skill's row, or in its detail page.
+1. Open the menu (the small arrow) on the skill's row or detail page and click
+   **Copy skill files into a project…**. **Add to project** itself only notes the
+   pick, as it does for every other tool.
 2. Pick the project (the last few are listed, or **Browse**) and who it is for:
    **Claude Code** (`.claude\skills`), **Codex** (`.agents\skills`) or **Cursor**
    (`.cursor\skills`). The panel shows where the copy will go, relative to the
@@ -108,7 +110,7 @@ folder. It holds the skill's name, where it came from (`my-skills`, or
 `github:owner/repo`), a hash and the date. It never holds a folder from your
 computer, so it is safe in a public repo.
 
-**Send to Claude** copies a ready prompt. Paste it into Claude. It names the skill,
+**Copy a prompt that adds this skill**, in the menu on a skill, copies a ready prompt. Paste it into Claude. It names the skill,
 says where to read it (your folder, or `read_skill` through the router), asks
 Claude to check with you before replacing anything, and asks for a list of what
 was copied. A shelf skill with no copy on your computer has only this button.
@@ -122,8 +124,9 @@ was copied. A shelf skill with no copy on your computer has only this button.
 - **Suggested by Tool Shelf**: type what the project is. Tool Shelf ranks skills
   the same way the router's `recommend_skills` does, with a line on why. Tick the
   ones you want and click **Add N selected**.
-- **Recommended by Claude**: if Claude saved its picks in
-  `.claude\skills\.toolshelf-picks.json` in the project, they are listed first.
+- **Picked for this project**: what you added with **Add to project** and what your
+  agent saved, from `.toolshelf/picks.json` in the project. **Remove** takes a pick
+  out, and **Copy whole stack for agent** copies a prompt that names them all.
   A name that is not on your shelf is marked and cannot be ticked.
   The view reads the project again each time you open it. **Refresh**, next to
   the project, reads it again on demand.
@@ -132,7 +135,7 @@ was copied. A shelf skill with no copy on your computer has only this button.
 
 Nothing is copied until you click an Add button.
 
-Copy buttons (Send to Claude, Ask Claude, Copy MCP config and the others) first
+Copy buttons (Copy for agent, Ask Claude, Copy MCP config and the others) first
 try the window's clipboard, then Windows' clipboard from the app itself. If both
 refuse, the text is shown in a box so you can select it and copy it by hand.
 

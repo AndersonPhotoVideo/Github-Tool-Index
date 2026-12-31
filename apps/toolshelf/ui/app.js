@@ -97,119 +97,37 @@ async function boot() {
   let session = null;
   try { session = window.sessionStorage; } catch (err) { session = null; }
   if (motion.examplesDue(session)) playExamples(2500);
-  if (window.__TAURI_INTERNALS__) {
-    try {
-      const fresh = await window.__TAURI_INTERNALS__.invoke("refresh_tools");
-      if (Array.isArray(fresh) && fresh.length) {
-        const before = state.tools.map((tool) => tool.name).join("\n");
-        const after = fresh.map((tool) => tool.name).join("\n");
-        if (before !== after) {
-          state.tools = fresh;
-          await loadUnusable();
-          render();
-        }
-      }
-    } catch (err) {
-      console.error(err);
+  wirePage();
+  if (!window.__TAURI_INTERNALS__) return;
+  loadPicks();
+  await refreshList();
+  setInterval(refreshList, 24 * 60 * 60 * 1000);
+}
+
+// Look for a newer list on GitHub. Quiet unless the list changed.
+async function refreshList() {
+  try {
+    const check = await window.__TAURI_INTERNALS__.invoke("refresh_tools");
+    const note = document.getElementById("list-note");
+    const day = check.as_of ? new Date(check.as_of * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+    note.textContent = check.note || (day ? `List as of ${day}` : "Built-in list");
+    note.classList.toggle("fresh", !!check.note);
+    if (check.tools) {
+      state.tools = check.tools;
+      await loadUnusable();
+      render();
     }
+  } catch (err) {
+    console.error(err);
   }
-  const fallbackMcp = (client) => {
-    const command = "C:\\\\Path\\\\To\\\\ToolShelfRouter.exe";
-    if (client === "codex") {
-      return "# Replace the command with the full path to ToolShelfRouter.exe\n# Streamable HTTP, if the router is already on: http://127.0.0.1:8792/mcp\n\n[mcp_servers.tool-shelf]\ncommand = 'C:\\Path\\To\\ToolShelfRouter.exe'\n";
-    }
-    const type = client === "claude-code" ? '\n      "type": "stdio",' : "";
-    return `{\n  "mcpServers": {\n    "tool-shelf": {${type}\n      "command": "${command}"\n    }\n  }\n}\n`;
-  };
-  const routerButton = document.getElementById("router");
-  routerButton.addEventListener("click", async () => {
-    const on = routerButton.getAttribute("aria-pressed") === "true";
-    if (window.__TAURI_INTERNALS__) {
-      const next = await window.__TAURI_INTERNALS__.invoke(on ? "router_stop" : "router_start");
-      const live = next === "on";
-      routerButton.setAttribute("aria-pressed", live ? "true" : "false");
-      routerButton.classList.toggle("is-on", live);
-      routerButton.textContent = live ? "Router: on" : "Router: off";
-      return;
-    }
-    const live = !on;
-    routerButton.setAttribute("aria-pressed", live ? "true" : "false");
-    routerButton.classList.toggle("is-on", live);
-    routerButton.textContent = live ? "Router: on" : "Router: off";
-  });
-  const setupPrompt = `Set up the Tool Shelf MCP connection for me.
+}
 
-1. Get ToolShelfRouter.exe from the latest release of AndersonPhotoVideo/Github-Tool-Index: https://github.com/AndersonPhotoVideo/Github-Tool-Index/releases/latest/download/ToolShelfRouter.exe . If I already have it on this PC, use that copy instead of downloading again.
-2. Add it to your MCP config as a stdio server named "tool-shelf" with the command set to the full path of ToolShelfRouter.exe. In Claude Code, use "claude mcp add-json --scope user tool-shelf" with a stdio entry, so every project sees it. Other apps use this shape:
-{"mcpServers":{"tool-shelf":{"command":"ToolShelfRouter.exe"}}}
-3. Before you change anything, make a backup copy of the config file, then show me the exact change and wait for my yes before saving it.
-4. Do not touch any other MCP server in the config.
-5. After it is saved and reloaded, list the tool-shelf tools you can see (plan_stack, route_tool, search_tools, get_tool, list_categories, read_skill, and install_guide) so I know it works.
-`;
-  const usePrompt = `Use my Tool Shelf (the tool-shelf MCP server) as your toolbox.
-
-- For any new build or job, call plan_stack first. It returns a stack from the tools on my shelf, the build order, and the gaps.
-- To pick one tool for one need, call route_tool with a short description of the need. Use search_tools, get_tool, and list_categories for more detail.
-- When the pick is a skill, call read_skill and follow that SKILL.md.
-- When you need to install or run a pick, call install_guide. It returns the docs link and the install steps. It does not install anything.
-- Only recommend tools that Tool Shelf returns. Never invent a tool, and if the shelf has a gap, say so.
-- Never install anything unless I say yes first. Recommend, then wait for my go.
-`;
-  const wireCopy = (id, text) => {
-    const button = document.getElementById(id);
-    const label = button.textContent;
-    button.addEventListener("click", async () => {
-      const ok = await copyWithFallback(text);
-      button.textContent = ok ? "Copied" : "Copy failed";
-      button.dataset.copied = ok ? "yes" : "no";
-      setTimeout(() => { button.textContent = label; }, 1500);
-    });
-  };
-  wireCopy("copy-setup", setupPrompt);
-  wireCopy("copy-use", usePrompt);
-  const clientPick = document.getElementById("mcp-client");
-  const addClaude = document.getElementById("add-claude");
-  const syncAddClaude = () => {
-    const client = clientPick ? clientPick.value : "claude-code";
-    addClaude.hidden = !(client === "claude-code" || client === "claude-desktop") || !window.__TAURI_INTERNALS__;
-    addClaude.textContent = client === "claude-desktop" ? "Add to Claude Desktop" : "Add to Claude Code";
-  };
-  if (clientPick) clientPick.addEventListener("change", syncAddClaude);
-  syncAddClaude();
-  addClaude.addEventListener("click", async () => {
-    const target = clientPick ? clientPick.value : "claude-code";
-    const label = addClaude.textContent;
-    const note = document.getElementById("showing");
-    addClaude.disabled = true;
-    addClaude.textContent = "Adding…";
-    try {
-      const message = await window.__TAURI_INTERNALS__.invoke("add_to_claude", { target });
-      addClaude.textContent = "Added";
-      addClaude.dataset.copied = "yes";
-      if (note) note.textContent = message;
-    } catch (err) {
-      addClaude.textContent = "Did not work";
-      addClaude.dataset.copied = "no";
-      if (note) note.textContent = String(err);
-    }
-    addClaude.disabled = false;
-    setTimeout(() => { addClaude.textContent = label; }, 2500);
-  });
-  document.getElementById("copy-mcp").addEventListener("click", async () => {
-    const button = document.getElementById("copy-mcp");
-    const client = (document.getElementById("mcp-client") || {}).value || "claude-code";
-    let text = fallbackMcp(client);
-    if (window.__TAURI_INTERNALS__) {
-      try {
-        const live = await window.__TAURI_INTERNALS__.invoke("mcp_config", { client });
-        if (live) text = live;
-      } catch (err) { console.error(err); }
-    }
-    const ok = await copyWithFallback(text);
-    button.textContent = ok ? "Copied" : "Copy failed";
-    button.dataset.copied = ok ? "yes" : "no";
-    setTimeout(() => { button.textContent = "Copy MCP config"; }, 1500);
-  });
+function wirePage() {
+  document.querySelectorAll("[data-icon]").forEach((button) => button.prepend(el(icon(button.dataset.icon))));
+  // The same button opens its page and goes back to the shelf.
+  for (const view of ["mcp", "agents"]) {
+    document.getElementById(`open-${view}`).addEventListener("click", () => goView(state.view === view ? "shelf" : view));
+  }
   document.getElementById("mode").addEventListener("click", () => {
     applyMode(document.body.classList.contains("dark") ? "light" : "dark");
   });
@@ -272,9 +190,9 @@ async function boot() {
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       if (
-        (typeof closeAddToolPanel === "function" && closeAddToolPanel())
-        || (typeof closeAgentPanel === "function" && closeAgentPanel())
-        || (typeof closeStackLaunchPanel === "function" && closeStackLaunchPanel())
+        closePickMenu()
+        || closeAddToolPanel()
+        || closeStackLaunchPanel()
         || closeCopyBox()
         || closeKitPanel()
       ) return;
@@ -282,6 +200,7 @@ async function boot() {
         closeDetail();
         return;
       }
+      if (ticks.on) setTicking(false);
       closePopover();
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {

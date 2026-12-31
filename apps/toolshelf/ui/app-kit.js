@@ -173,6 +173,7 @@ async function kitSetProject(path) {
   kit.results = [];
   await kitRefresh();
   if (state.view === "kit") render();
+  syncPicks();
 }
 
 async function kitBrowse() {
@@ -266,19 +267,8 @@ function syncAddSelected() {
 
 function renderKit() {
   const kit = state.kit;
-  document.getElementById("title").textContent = "Project kit";
-  document.getElementById("folds").hidden = true;
-  document.getElementById("scope").hidden = true;
-  paintChips([]);
-  const totals = new Map();
-  for (const tool of state.tools) totals.set(shelfOf(tool), (totals.get(shelfOf(tool)) || 0) + 1);
-  paintShelves((letter) => totals.get(letter) || 0, "");
-
+  const list = plainView("Project kit", "", "Nothing is copied until you click Add.");
   const sub = document.getElementById("sub");
-  const showing = document.getElementById("showing");
-  const list = document.getElementById("list");
-  list.replaceChildren();
-  showing.replaceChildren(el(`<b>Nothing is copied until you click Add.</b>`));
   if (!window.__TAURI_INTERNALS__) {
     sub.textContent = "Project kit works in the Tool Shelf app.";
     return;
@@ -314,9 +304,9 @@ function renderKit() {
   }
   const folder = agent.folder;
   box.insertAdjacentHTML("beforeend", `<h3 class="kh">In this project</h3>${kitView.projectListHtml(kit.status || [], folder)}`);
-  if (kit.picks) {
-    const goal = kit.picks.goal ? ` for “${kitView.esc(kit.picks.goal)}”` : "";
-    box.insertAdjacentHTML("beforeend", `<h3 class="kh">Recommended by Claude</h3><p class="knote">Picks Claude saved in this project${goal}. Tick the ones you want.</p>${kit.picks.picks.length ? kitView.pickListHtml(kit.picks.picks, kit.ticked, "picks") : `<p class="knote">The file has no picks in it.</p>`}`);
+  if (kit.picks && kit.picks.picks.length) {
+    const goal = kit.picks.goal ? ` For “${kitView.esc(kit.picks.goal)}”.` : "";
+    box.insertAdjacentHTML("beforeend", `<h3 class="kh">Picked for this project</h3><div class="kbar"><p class="knote">What you and your agent picked.${goal} Tick a skill to copy its files in.</p><button type="button" class="kb" data-pick="stack">${icon("copy")}<span class="lbl">Copy whole stack for agent</span></button></div>${kitView.pickListHtml(kit.picks.picks, kit.ticked, "picks")}`);
   }
   box.insertAdjacentHTML("beforeend", `<h3 class="kh">Suggested by Tool Shelf</h3><div class="kask"><input id="kit-goal" class="kin" type="text" placeholder="What is this project? For example: a website that sends invoices" value="${kitView.esc(kit.goal)}" autocomplete="off"><button type="button" class="kb" data-kit="suggest">Suggest skills</button><button type="button" class="kb quiet" data-kit="ask-claude">Ask Claude</button></div>`);
   if (kit.suggestions) {

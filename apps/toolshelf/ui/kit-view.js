@@ -15,8 +15,19 @@
     { id: "cursor", label: "Cursor", folder: ".cursor/skills" },
   ];
 
-  const FOLDER_SVG = '<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
-  const SKILL_SVG = '<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z"/></svg>';
+  const svg = (paths) => `<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  const ICONS = {
+    folder: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+    skill: svg('<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z"/>'),
+    plus: svg('<path d="M12 5v14M5 12h14"/>'),
+    check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+    copy: svg('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
+    chev: svg('<path d="m6 9 6 6 6-6"/>'),
+    out: svg('<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'),
+    link: svg('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'),
+    book: svg('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>'),
+    tool: svg('<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>'),
+  };
 
   // A skill that can be added to a project or sent to Claude is a skill entry.
   function isSkill(tool) { return !!tool && tool.kind === "skill"; }
@@ -41,15 +52,6 @@
     return folder ? `${folder}/${folderName(tool)}` : "";
   }
 
-  // The two buttons on a skill row and in its detail view.
-  function actionsHtml(tool) {
-    if (!isSkill(tool)) return "";
-    const name = esc(tool.name);
-    const add = canAdd(tool) ? `<button type="button" class="kb" data-kit="add" data-name="${name}">Add to project</button>` : "";
-    const send = `<button type="button" class="kb quiet" data-kit="send" data-name="${name}">Send to Claude</button>`;
-    return `<span class="kactions">${add}${send}</span>`;
-  }
-
   function countLabel(count, one, many) { return `${count} ${count === 1 ? one : many}`; }
 
   // "12 skills from 2 folders", or the line that invites the first folder.
@@ -63,7 +65,7 @@
     const why = folder.from_env ? `<p class="kwhy">Set by the TOOLSHELF_SKILLS_DIR setting. Change it there.</p>` : "";
     const missing = folder.count === 0 ? `<span class="tag unv">No skills found</span>` : "";
     const action = folder.from_env ? "" : `<button type="button" class="kb quiet" data-kit="remove-folder" data-path="${esc(folder.path)}">Remove</button>`;
-    return `<article class="row krow"><span class="kt">${FOLDER_SVG}</span><div class="rb"><h2 class="mono">${esc(folder.path)}</h2><p>${countLabel(folder.count, "skill", "skills")}</p>${why}</div><div class="rt">${missing}</div><div class="act">${action}</div></article>`;
+    return `<article class="row krow"><span class="kt">${ICONS.folder}</span><div class="rb"><h2 class="mono">${esc(folder.path)}</h2><p>${countLabel(folder.count, "skill", "skills")}</p>${why}</div><div class="rt">${missing}</div><div class="act">${action}</div></article>`;
   }
 
   function foldersHtml(info) {
@@ -73,7 +75,7 @@
   }
 
   function suggestionRowHtml(item) {
-    return `<article class="row krow"><span class="kt">${FOLDER_SVG}</span><div class="rb"><h2 class="mono">${esc(item.path)}</h2><p>${countLabel(item.count, "skill", "skills")} found here</p></div><div class="rt"></div><div class="act"><button type="button" class="kb" data-kit="use-folder" data-path="${esc(item.path)}">Use this folder</button></div></article>`;
+    return `<article class="row krow"><span class="kt">${ICONS.folder}</span><div class="rb"><h2 class="mono">${esc(item.path)}</h2><p>${countLabel(item.count, "skill", "skills")} found here</p></div><div class="rt"></div><div class="act"><button type="button" class="kb" data-kit="use-folder" data-path="${esc(item.path)}">Use this folder</button></div></article>`;
   }
 
   function suggestionsHtml(list) {
@@ -104,7 +106,7 @@
   // copy is newer and the project's copy was not edited.
   function projectRowHtml(skill) {
     const update = skill.state === "out_of_date" ? `<button type="button" class="kb" data-kit="update" data-name="${esc(skill.name)}">Update</button>` : "";
-    return `<article class="row krow"><span class="kt">${SKILL_SVG}</span><div class="rb"><h2>${esc(skill.name)}</h2><p class="mono">${esc(skill.folder)}</p></div><div class="rt">${stateTag(skill.state)}</div><div class="act">${update}</div></article>`;
+    return `<article class="row krow"><span class="kt">${ICONS.skill}</span><div class="rb"><h2>${esc(skill.name)}</h2><p class="mono">${esc(skill.folder)}</p></div><div class="rt">${stateTag(skill.state)}</div><div class="act">${update}</div></article>`;
   }
 
   function projectListHtml(rows, folder) {
@@ -118,6 +120,7 @@
 
   function pickNote(item) {
     if (item.on_shelf === false) return `<span class="tag unv">Not on your shelf</span>`;
+    if (item.is_skill === false) return "";
     if (!item.can_add) return `<span class="tag unv">No copy on this PC</span>`;
     if (item.in_project === "current") return `<span class="tag pc">Already in project</span>`;
     if (item.in_project === "out_of_date") return `<span class="tag newer">In project, older</span>`;
@@ -128,10 +131,12 @@
   function pickRowHtml(item, ticked, group) {
     const name = item.shelf_name || item.name;
     const can = tickable(item);
+    const mark = item.is_skill === false ? `<span class="kt">${ICONS.tool}</span>` : "";
     const box = `<input type="checkbox" class="kbox" data-kit="tick" data-group="${esc(group)}" data-name="${esc(name)}" aria-label="Add ${esc(name)}"${can ? "" : " disabled"}${can && ticked && ticked.has(name) ? " checked" : ""}>`;
     const yours = item.yours ? `<span class="tag yours">Yours</span>` : "";
-    const send = item.on_shelf !== false && !item.can_add ? `<button type="button" class="kb quiet" data-kit="send" data-name="${esc(name)}">Send to Claude</button>` : "";
-    return `<article class="row krow kpick"><label class="kt kcheck">${box}</label><div class="rb"><h2>${esc(item.name)}</h2><p>${esc(item.why || "")}</p></div><div class="rt">${yours}${pickNote(item)}</div><div class="act">${send}</div></article>`;
+    const drop = group === "picks" ? `<button type="button" class="kb quiet" data-pick="remove" data-name="${esc(item.name)}">Remove</button>` : "";
+    const send = item.on_shelf !== false && item.is_skill !== false && !item.can_add ? `<button type="button" class="kb quiet" data-kit="send" data-name="${esc(name)}">Send to Claude</button>` : "";
+    return `<article class="row krow kpick">${mark || `<label class="kt kcheck">${box}</label>`}<div class="rb"><h2>${esc(item.name)}</h2><p>${esc(item.why || "")}</p></div><div class="rt">${yours}${pickNote(item)}</div><div class="act">${send}${drop}</div></article>`;
   }
 
   function pickListHtml(items, ticked, group) {
@@ -172,9 +177,9 @@
     return parts.length ? parts[parts.length - 1] : String(path || "");
   }
 
-  root.kitView = {
+  root.kitView = { ICONS,
     esc: esc, AGENTS: AGENTS, isSkill: isSkill, canAdd: canAdd, agentList: agentList, agentFolder: agentFolder,
-    folderName: folderName, destination: destination, actionsHtml: actionsHtml, countLabel: countLabel,
+    folderName: folderName, destination: destination, countLabel: countLabel,
     foldersLine: foldersLine, folderRowHtml: folderRowHtml, foldersHtml: foldersHtml, suggestionsHtml: suggestionsHtml,
     emptyHtml: emptyHtml, stateText: stateText, stateTag: stateTag, projectRowHtml: projectRowHtml,
     projectListHtml: projectListHtml, tickable: tickable, pickNote: pickNote, pickRowHtml: pickRowHtml,

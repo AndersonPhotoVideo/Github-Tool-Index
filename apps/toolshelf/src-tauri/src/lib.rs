@@ -1,11 +1,11 @@
 mod commands_extra;
+mod commands_picks;
 
 use shelf_core::{
-    add_own, cache_dir, choose_tools, group_entries, mark_on_pc, mcp_launch,
-    merge_own, on_pc_path, own_entry, own_path, parse_jsonl, parse_trending, remove_own,
-    render_mcp_config, Tool, TrendRow, Trending, REFRESH_URL, TRENDING_URL,
+    add_own, cache_dir, choose_tools, mark_on_pc, mcp_launch,
+    merge_own, on_pc_path, own_entry, own_path, parse_trending, remove_own,
+    render_mcp_config, Tool, TrendRow, Trending, TRENDING_URL,
 };
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::webview::PageLoadEvent;
 use tauri::Manager;
@@ -13,7 +13,6 @@ use tauri::Manager;
 const BUNDLED: &str = include_str!("../../../../tools.jsonl");
 
 static LIVE: Mutex<Option<Vec<Tool>>> = Mutex::new(None);
-static FRESH: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn read_text(path: &std::path::Path) -> Option<String> {
     let text = std::fs::read_to_string(path).ok()?;
@@ -47,25 +46,6 @@ fn local_override() -> bool {
         .is_some_and(|path| read_text(&path).is_some())
 }
 
-fn fetch_remote() -> Result<String, String> {
-    let response = ureq::get(REFRESH_URL)
-        .set("User-Agent", "ToolShelf")
-        .timeout(std::time::Duration::from_secs(6))
-        .call()
-        .map_err(|err| format!("Using the copy in the app. Refresh did not connect: {err}"))?;
-    response
-        .into_string()
-        .map_err(|err| format!("Using the copy in the app. Refresh did not read: {err}"))
-}
-
-fn write_cache(text: &str) {
-    let path = cache_dir().join("tools.jsonl");
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    let _ = std::fs::write(path, text);
-}
-
 /// Lay this person's own files over the shared list: the tools they marked
 /// as on their PC, the repos they added themselves, and the skills in their
 /// own skills folders. With no folder set the last step changes nothing.
@@ -79,37 +59,21 @@ fn personalize(tools: &mut Vec<Tool>) {
     shelf_core::apply_my_skills(tools);
 }
 
-/// The list the window shows. A tools.jsonl from TOOLSHELF_JSONL or beside
-/// the exe wins. Otherwise GitHub main is fetched (and cached for offline),
-/// then the cache, then the copy built into the app.
-fn resolve_index(allow_network: bool) -> Result<Vec<Tool>, String> {
+/// The list the window shows, with no network: a tools.jsonl from
+/// TOOLSHELF_JSONL or beside the exe, then the last list saved from GitHub,
+/// then the copy built into the app. `refresh_tools` looks for a newer one.
+fn resolve_index() -> Result<Vec<Tool>, String> {
     let env_text = std::env::var("TOOLSHELF_JSONL")
         .ok()
         .and_then(|path| read_text(std::path::Path::new(&path)));
-    let beside = std::env::current_exe()
+    let beside_text = std::env::current_exe()
         .ok()
-        .and_then(|exe| exe.parent().map(|dir| dir.join("tools.jsonl")));
-    let beside_text = beside.as_ref().and_then(|path| read_text(path));
-    let remote_text = if allow_network && env_text.is_none() && beside_text.is_none() {
-        fetch_remote().ok()
-    } else {
-        None
-    };
-    let cache_text = read_text(&cache_dir().join("tools.jsonl"));
-    let (mut tools, origin) = choose_tools(
-        BUNDLED,
-        env_text.as_deref(),
-        beside_text.as_deref(),
-        remote_text.as_deref(),
-        cache_text.as_deref(),
-    );
+        .and_then(|exe| exe.parent().map(|dir| dir.join("tools.jsonl")))
+        .and_then(|path| read_text(&path));
+    let saved = shelf_core::list_update::saved_list(&cache_dir());
+    let (mut tools, _) =
+        choose_tools(BUNDLED, env_text.as_deref(), beside_text.as_deref(), saved.as_deref());
     personalize(&mut tools);
-    if origin == "remote" {
-        if let Some(text) = &remote_text {
-            write_cache(text);
-        }
-        FRESH.store(true, Ordering::Relaxed);
-    }
     if tools.is_empty() {
         return Err("The shelf list was empty.".into());
     }
@@ -120,8 +84,7 @@ pub(crate) fn current_tools() -> Result<Vec<Tool>, String> {
     if let Some(tools) = remembered() {
         return Ok(tools);
     }
-    let self_test = std::env::var_os("TOOLSHELF_SELF_TEST").is_some();
-    Ok(remember(resolve_index(!self_test)?))
+    Ok(remember(resolve_index()?))
 }
 
 #[tauri::command]
@@ -163,30 +126,49 @@ fn unusable_tools() -> Result<Vec<String>, String> {
         .collect())
 }
 
-#[tauri::command]
-fn group_tools(cats: Vec<String>) -> Result<Vec<shelf_core::Group>, String> {
-    let tools = current_tools()?;
-    Ok(group_entries(&tools, &cats, &[]))
+/// What a check for a newer list found, for the window to show.
+#[derive(serde::Serialize)]
+struct ListCheck {
+    /// The new shelf, only when the list changed.
+    tools: Option<Vec<Tool>>,
+    /// One quiet line, or empty when there is nothing to say.
+    note: String,
+    /// Unix seconds when the list was last known to be the newest.
+    as_of: Option<u64>,
 }
 
-#[tauri::command]
-fn refresh_tools() -> Result<Vec<Tool>, String> {
-    if std::env::var_os("TOOLSHELF_SELF_TEST").is_some()
-        || local_override()
-        || FRESH.load(Ordering::Relaxed)
-    {
-        return current_tools();
+/// "List updated: 325 tools (+2: UniRig, Mixamo)".
+fn update_note(count: usize, added: &[String]) -> String {
+    let named = added.iter().take(3).map(String::as_str).collect::<Vec<_>>().join(", ");
+    match added.len() {
+        0 => format!("List updated: {count} tools"),
+        n if n > 3 => format!("List updated: {count} tools (+{n}: {named} and more)"),
+        n => format!("List updated: {count} tools (+{n}: {named})"),
     }
-    let text = fetch_remote()?;
-    let mut tools = parse_jsonl(&text)
-        .map_err(|err| format!("Using the copy in the app. Refresh did not parse: {err}"))?;
-    personalize(&mut tools);
-    if tools.is_empty() {
-        return Err("Using the copy in the app. Refresh came back empty.".into());
+}
+
+#[tauri::command(async)]
+fn refresh_tools() -> Result<ListCheck, String> {
+    use shelf_core::list_update::{updated_at, Refresh};
+    let mut check = ListCheck { tools: None, note: String::new(), as_of: updated_at(&cache_dir()) };
+    if std::env::var_os("TOOLSHELF_SELF_TEST").is_some() || local_override() {
+        return Ok(check);
     }
-    write_cache(&text);
-    FRESH.store(true, Ordering::Relaxed);
-    Ok(remember(tools))
+    match toolshelf_router::catalog::refresh_saved_list(std::time::Duration::from_secs(10)) {
+        Refresh::Updated { count, added } => {
+            let tools = remember(resolve_index()?);
+            let index = tools.clone();
+            // Read the new list into the search index now, not on the next search.
+            std::thread::spawn(move || shelf_core::route_order(&index, "any tool"));
+            check.note = update_note(count, &added);
+            check.tools = Some(tools);
+        }
+        Refresh::NeedsNewApp => check.note = "Update the app for the newest list".into(),
+        Refresh::Rejected(why) => eprintln!("The new tool list was refused: {why}"),
+        Refresh::Unchanged | Refresh::Offline(_) => {}
+    }
+    check.as_of = updated_at(&cache_dir());
+    Ok(check)
 }
 
 pub(crate) fn write_own(text: &str) -> Result<(), String> {
@@ -475,7 +457,7 @@ fn my_skills_snapshot() -> shelf_core::kit::MySkillsState {
 /// Read the shelf again so a changed skills folder shows up. The shared list
 /// is not fetched again: the saved copy is used.
 fn rescan_tools() -> Result<(), String> {
-    remember(resolve_index(false)?);
+    remember(resolve_index()?);
     Ok(())
 }
 
@@ -736,7 +718,6 @@ pub fn run() {
             list_view,
             search_tools,
             unusable_tools,
-            group_tools,
             refresh_tools,
             load_trending,
             add_own_tool,
@@ -769,6 +750,11 @@ pub fn run() {
             clipboard_read,
             clipboard_restore,
             shelf_self_test_result,
+            commands_picks::project_add_picks,
+            commands_picks::project_remove_picks,
+            commands_picks::agent_prompt,
+            commands_picks::project_stack_prompt,
+            commands_picks::install_guide_text,
             commands_extra::fetch_tool_link,
             commands_extra::autofill_tool_ai,
             commands_extra::save_manual_tool,

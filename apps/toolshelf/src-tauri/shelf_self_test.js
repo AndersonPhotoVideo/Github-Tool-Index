@@ -82,6 +82,15 @@
     };
     closeCopyBox();
     handBox.closed = document.getElementById("copy-box").hidden;
+    // The prompts and the config are on the MCP page, one button away.
+    document.getElementById("open-mcp").click();
+    await wait(200);
+    // Text and symbols fit inside every button on the page in view.
+    const cut = [];
+    const lookForCut = () => document.querySelectorAll(".kb, .mode").forEach((button) => {
+      if (button.offsetWidth && (button.scrollHeight > button.clientHeight + 1 || button.scrollWidth > button.clientWidth + 1)) cut.push(button.textContent.trim() || button.id);
+    });
+    lookForCut();
     const copyIds = ["copy-mcp", "copy-setup", "copy-use"];
     const copyState = {};
     for (const id of copyIds) {
@@ -93,6 +102,18 @@
       if (b) { b.click(); await wait(400); copyState[id].copied = b.dataset.copied || ""; }
     }
     closeCopyBox();
+    // Agent configuration opens, and "Add agent" gives a form to fill in. Nothing is saved.
+    document.getElementById("open-agents").click();
+    for (let i = 0; i < 40 && !document.querySelector('#list [data-ag="add"]'); i += 1) await wait(100);
+    const addAgent = document.querySelector('#list [data-ag="add"]');
+    if (addAgent) addAgent.click();
+    await wait(200);
+    lookForCut();
+    const agentsOk = !!document.querySelector("#list #ag-launcher") && document.getElementById("title").textContent === "Agent configuration";
+    // No button on the top bar is narrower than what is in it, or on top of the next.
+    const bar = [...document.querySelectorAll(".title .mode")].map((button) => button.getBoundingClientRect());
+    const barOk = bar.every((box, i) => box.width >= 28 && (!i || box.left >= bar[i - 1].right))
+      && [...document.querySelectorAll(".title .mode")].every((button) => button.scrollWidth <= button.clientWidth + 1);
     const copyOk = copyIds.every((id) => copyState[id].present && copyState[id].shown)
       && copyState["copy-setup"].copied === "yes" && copyState["copy-use"].copied === "yes"
       && rustClip.copied && rustClip.readBack && handBox.shown && handBox.text && handBox.closed;
@@ -131,32 +152,27 @@
     };
     const kitOk = kitView.drew && kitView.title === "Project kit" && kitView.here
       && kitView.agents.join(",") === "Claude Code,Codex,Cursor";
-    // The main list again: skill rows carry Send to Claude, and an own skill also Add to project.
+    // The main list again: every tool has the split button, and its menu opens.
     finance().click();
     await waitFor(() => document.getElementById("title").textContent === "GitHub Tools", 3000);
     await wait(300);
-    const skillRow = document.querySelector("#list .row.kskill");
     const rowButtons = {
-      skillRows: document.querySelectorAll("#list .row.kskill").length,
-      send: document.querySelectorAll('#list .row.kskill [data-kit="send"]').length,
-      add: document.querySelectorAll('#list .row.kskill [data-kit="add"]').length,
+      rows: document.querySelectorAll("#list .row").length,
+      split: document.querySelectorAll("#list .row .split").length,
     };
-    let panelOk = true;
-    const addButton = document.querySelector('#list .row.kskill [data-kit="add"]');
-    if (addButton) {
-      addButton.click();
-      panelOk = await waitFor(() => !document.getElementById("kit-panel").hidden && document.querySelector("#kp-agent"), 4000);
-      panelOk = panelOk && document.querySelectorAll("#kp-agent option").length === 3 && !!document.querySelector('#kit-panel [data-kit="panel-add"]');
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-      await wait(100);
-      panelOk = panelOk && document.getElementById("kit-panel").hidden;
-    }
-    const rowsOk = rowButtons.skillRows === 0 || (rowButtons.send === rowButtons.skillRows && (ownTotal > 0 || rowButtons.add === 0));
+    lookForCut();
+    const more = document.querySelector('#list .row [data-pick="menu"]');
+    if (more) more.click();
+    const menu = document.getElementById("pick-menu");
+    let panelOk = !menu.hidden && menu.querySelectorAll("button").length >= 3;
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    panelOk = panelOk && menu.hidden;
+    const rowsOk = rowButtons.rows > 0 && rowButtons.split === rowButtons.rows;
     const noErrors = scriptErrors.length === 0;
-    const kit = { mine: mine, kit: kitView, rowButtons: rowButtons, panelOk: panelOk, errors: scriptErrors };
+    const kit = { mine: mine, kit: kitView, rowButtons: rowButtons, panelOk: panelOk, agentsOk: agentsOk, barOk: barOk, cut: cut.slice(0, 8), bar: bar.map((box) => [box.left, box.right, box.width]), errors: scriptErrors };
     // Put the person's clipboard back (its text, or empty).
     if (clipboardSaved) await rust("clipboard_restore", { text: savedClipboard });
-    const ok = mineOk && kitOk && rowsOk && panelOk && noErrors && copyOk && first.near && first.here && first.open && first.moved && cleared && shown && backOk;
+    const ok = mineOk && kitOk && rowsOk && panelOk && agentsOk && barOk && cut.length === 0 && noErrors && copyOk && first.near && first.here && first.open && first.moved && cleared && shown && backOk;
     report(ok, JSON.stringify({ listReadyMs: listReadyMs, rustClip: rustClip, handBox: handBox, kit: kit, copy: copyState, first: first, cleared: cleared, shown: shown, hash: location.hash, back: backResult }));
   } catch (err) {
     if (clipboardSaved) { try { await rust("clipboard_restore", { text: savedClipboard }); } catch (e) { /* nothing to do */ } }

@@ -11,17 +11,10 @@ const own = { name: "photo-cleaner", kind: "skill", mine: true, local_path: "D:\
 const shelfOnly = { name: "pdf-forms", kind: "skill", local_path: "" };
 const app = { name: "ComfyUI", kind: "app", local_path: "" };
 
-// Which buttons a row gets: both when there is a copy here, only Send to Claude
-// when there is not, none for anything that is not a skill.
+// Copying needs a copy on this computer.
 assert.equal(kit.canAdd(own), true);
 assert.equal(kit.canAdd(shelfOnly), false, "no copy on this computer");
 assert.equal(kit.canAdd(app), false);
-assert.match(kit.actionsHtml(own), /data-kit="add"[^>]*>Add to project<\/button>/);
-assert.match(kit.actionsHtml(own), /data-kit="send"[^>]*>Send to Claude<\/button>/);
-assert.doesNotMatch(kit.actionsHtml(shelfOnly), /Add to project/);
-assert.match(kit.actionsHtml(shelfOnly), /Send to Claude/);
-assert.equal(kit.actionsHtml(app), "");
-assert.equal(kit.actionsHtml(null), "");
 
 // The destination is relative to the project and uses the source folder's name.
 assert.equal(kit.folderName(own), "photo-cleaner");
@@ -60,7 +53,6 @@ for (const html of [
   kit.pickRowHtml({ name: nasty, why: nasty, on_shelf: true, can_add: true }, new Set(), "picks"),
   kit.resultLineHtml(nasty, { status: "copied", message: nasty }),
   kit.errorLineHtml(nasty, nasty),
-  kit.actionsHtml({ name: nasty, kind: "skill", local_path: nasty }),
 ]) {
   assert.ok(!html.includes("<img"), html);
   assert.ok(html.includes("&lt;img"), html);
@@ -101,6 +93,11 @@ assert.match(ready, /checked/);
 assert.match(ready, /class="tag yours">Yours</);
 assert.doesNotMatch(ready, /disabled/);
 assert.match(kit.pickRowHtml({ name: "a", on_shelf: true, can_add: true, in_project: "current" }, new Set(), "g"), /Already in project/);
+// A picked tool that is no skill has nothing to copy: no box, only Remove.
+const tool = kit.pickRowHtml({ name: "Blender", why: "3D", on_shelf: true, can_add: false, is_skill: false }, new Set(), "picks");
+assert.doesNotMatch(tool, /checkbox|No copy on this PC|data-kit="send"/);
+assert.match(tool, /data-pick="remove" data-name="Blender"/);
+assert.doesNotMatch(ready, /data-pick="remove"/, "a suggestion is not a pick yet");
 const renamed = kit.pickRowHtml({ name: "comfyui", shelf_name: "comfyui (your skill)", on_shelf: true, can_add: true }, new Set(), "picks");
 assert.match(renamed, /data-name="comfyui \(your skill\)"/, "the shelf's own name is what gets added");
 

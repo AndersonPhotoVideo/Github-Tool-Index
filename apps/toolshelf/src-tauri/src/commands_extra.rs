@@ -148,7 +148,7 @@ pub fn autofill_tool_ai(draft: ToolDraft, raw_input: String) -> Result<ToolDraft
         .set("Content-Type", "application/json")
         .timeout(Duration::from_secs(35));
     let resp = with_key(request, key.as_deref()).send_string(&payload.to_string()).map_err(|e| {
-        format!("Your AI gateway did not answer at {} ({e}). Start it, change it in Link agent, or fill the fields by hand.", gate.base)
+        format!("Your AI gateway did not answer at {} ({e}). Start it, change it in Agent configuration, or fill the fields by hand.", gate.base)
     })?;
     let body = resp
         .into_string()
@@ -309,7 +309,7 @@ pub fn link_agent_mcp(profile_id: String) -> Result<String, String> {
                 .into(),
         ),
         _ => Ok(format!(
-            "Saved {}. Make sure the router is on (http://127.0.0.1:8792/mcp) use Copy MCP config, or add its MCP config file here.",
+            "Saved {}. Turn the router on, use Copy MCP config, or add its MCP config file here.",
             profile.label
         )),
     }
@@ -329,7 +329,7 @@ pub fn launch_agent_with_stack(profile_id: Option<String>, project: String) -> R
         .and_then(|id| profiles.iter().find(|p| p.id == id))
         .or_else(|| profiles.iter().find(|p| p.is_default))
         .or_else(|| profiles.first())
-        .ok_or_else(|| "No agent profile configured. Click Link agent first.".to_string())?;
+        .ok_or_else(|| "No agent profile configured. Open Agent configuration first.".to_string())?;
 
     let spec = build_launch_spec(profile, project_path, None, local_appdata_str().as_deref())?;
 

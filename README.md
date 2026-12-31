@@ -18,7 +18,7 @@ It works on any computer or phone. Tap a box such as **3D** or **Video** to see 
 |---|---|---|
 | **Look around** | Open the [live shelf](https://andersonphotovideo.github.io/Github-Tool-Index/) | 10 seconds |
 | **Use it on Windows, offline too** | Download [ToolShelf.exe](https://github.com/AndersonPhotoVideo/Github-Tool-Index/releases/latest/download/ToolShelf.exe) and double-click it. Nothing to install | 1 minute |
-| **Give it to my AI agent** | In the app, click **Add to Claude Code** (or pick your agent and click **Copy MCP config**) | 2 minutes |
+| **Give it to my AI agent** | In the app, click **MCP**, then **Add to Claude Code** (or pick your agent and click **Copy MCP config**) | 2 minutes |
 
 Please don't use the green **Code > Download ZIP** button to get the app. That zip is only the source code.
 
@@ -26,7 +26,7 @@ Windows shows a blue SmartScreen box the first time, because the app is not code
 
 ## Your first job
 
-1. Open **ToolShelf.exe** and click **Add to Claude Code**.
+1. Open **ToolShelf.exe**, click **MCP** at the top, then **Add to Claude Code**.
 2. Start a new Claude Code session.
 3. Ask for something you want to build:
 
@@ -79,7 +79,7 @@ A switch shows **AI tools** only or **All of GitHub**. Each repo says whether it
 - It reads the tool list, the daily trending lists, and a tool's README when an agent asks for install steps, from GitHub. Nothing else goes over the internet.
 - It sends no searches, files, or usage data anywhere. There is no account and no tracking.
 - It never installs or runs a tool from the list.
-- It changes your Claude settings only when you click **Add to Claude**, and backs up Claude Desktop's file first.
+- It changes your Claude settings only when you click **Add to Claude Code** or **Add to Claude Desktop**, and backs up Claude Desktop's file first.
 - The router listens on `127.0.0.1` only. Other computers cannot reach it.
 
 The full list, and how to check a download, is in [SECURITY.md](SECURITY.md).
@@ -102,9 +102,9 @@ The [live shelf](https://andersonphotovideo.github.io/Github-Tool-Index/) and `T
 
 Download **ToolShelfRouter.exe** from the [Releases page](https://github.com/AndersonPhotoVideo/Github-Tool-Index/releases/latest) and keep it in the same folder as ToolShelf.exe.
 
-Inside the app, the menu next to **Copy MCP config** is Claude Code (the default), Claude Desktop, Codex, or Cursor. **Copy MCP config** copies the right snippet with the full path filled in. If only `ToolShelf.exe` is in the folder, the command is that exe and the args are `--router`.
+On the app's **MCP** page, the menu next to **Copy MCP config** is Claude Code (the default), Claude Desktop, Codex, or Cursor. **Copy MCP config** copies the right snippet with the full path filled in. If only `ToolShelf.exe` is in the folder, the command is that exe and the args are `--router`.
 
-**Add to Claude** sets up Claude for you, with no file to edit:
+The **Add to Claude** button there sets up Claude for you, with no file to edit:
 
 - **Claude Code**: runs `claude mcp add-json --scope user tool-shelf ...`, so every project has it. Start a new Claude Code session to use it.
 - **Claude Desktop**: adds `tool-shelf` to `claude_desktop_config.json`, keeps every other server and setting, and saves the old file as `claude_desktop_config.json.bak-<time>` first. The Store version of Claude Desktop keeps that file in `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude`, not `%APPDATA%\Claude`; the button finds both. Quit and reopen Claude Desktop to use it.
@@ -138,13 +138,13 @@ command = 'C:\Path\To\ToolShelfRouter.exe'
 
 ### Open WebUI and other HTTP agents
 
-Double-click **Tool Shelf Router.cmd**, or click **Router: off** in the app. That turns the router on at:
+Double-click **Tool Shelf Router.cmd**, or click **Router: off** on the app's **MCP** page. That turns the router on at:
 
 `http://127.0.0.1:8792/mcp`
 
 ### How the router behaves
 
-An agent should call `plan_stack` first for any new build or job, then `route_tool` for one tool. The router reads the same list that is built into the app. A `tools.jsonl` next to the exe, or `TOOLSHELF_JSONL`, replaces it. Otherwise it fetches `main` on GitHub, then the last saved copy, then the built-in list. A newer or older list does not crash search.
+An agent should call `plan_stack` first for any new build or job, then `route_tool` for one tool. The router reads the same list that is built into the app. A `tools.jsonl` next to the exe, or `TOOLSHELF_JSONL`, replaces it. Otherwise it checks `main` on GitHub for a newer list, then reads the last saved copy, then the built-in list. The app does the same when it opens and once a day. A new list is checked before it replaces the old one, and the one before it is kept. Only the list updates this way, never the app.
 
 Your own skills. Add a skills folder in the app (**My skills**), or set `TOOLSHELF_SKILLS_DIR`, and the router reads it at the start of each session. Your skills show up in `search_tools`, `route_tool` and `recommend_skills` with `"yours": true`, and `read_skill` loads them from your folder. The folder and the skills stay on your computer and are never added to `tools.jsonl`. With no folder set, nothing changes. The router never writes to a project or a skills folder, and never copies or installs anything. The only files it saves are its own cached copies of the list and of skill files, in its own folder. See [Make the shelf yours](docs/YOUR-OWN-SHELF.md).
 

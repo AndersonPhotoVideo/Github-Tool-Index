@@ -85,9 +85,7 @@ async function showAdded(repo) {
 function renderTrending() {
   const trend = state.trend;
   document.getElementById("title").textContent = "Trending on GitHub";
-  document.getElementById("folds").hidden = true;
   const scope = document.getElementById("scope");
-  scope.hidden = false;
   scope.querySelectorAll("button").forEach((button) => button.classList.toggle("on", button.dataset.scope === trend.scope));
 
   paintChips(TREND_PERIODS.map(([id, label]) => ({
@@ -96,9 +94,7 @@ function renderTrending() {
     click: () => { trend.period = id; render(); fadeList(); },
   })));
 
-  const totals = new Map();
-  for (const tool of state.tools) totals.set(shelfOf(tool), (totals.get(shelfOf(tool)) || 0) + 1);
-  paintShelves((letter) => totals.get(letter) || 0, "");
+  paintAllShelves();
 
   const sub = document.getElementById("sub");
   const showing = document.getElementById("showing");

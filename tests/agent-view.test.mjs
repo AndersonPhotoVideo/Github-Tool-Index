@@ -33,7 +33,7 @@ assert.equal(blank.ai_endpoint, "");
 assert.equal(blank.launcher_path, "");
 
 // Nothing on the shipped screens names one person's setup.
-for (const file of ["agent-view.js", "app-agents.js", "app-add.js", "stack.js", "stack.html", "index.html"]) {
+for (const file of ["agent-view.js", "app-agents.js", "app-add.js", "stack.js", "stack.html", "index.html", "app-mcp.js", "app-picks.js"]) {
   assert.doesNotMatch(read(`../apps/toolshelf/ui/${file}`), /Qwen4|Heretic|Basalt|127\.0\.0\.1:8080|Tyler/i, file);
 }
 console.log("agent view ok");

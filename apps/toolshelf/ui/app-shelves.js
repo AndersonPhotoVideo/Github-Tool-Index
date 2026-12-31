@@ -132,6 +132,13 @@ function paintShelves(countOf, active) {
   paintActive(active, !pointerStarted());
 }
 
+// The side list with every tool counted, for the pages that filter nothing.
+function paintAllShelves() {
+  const totals = new Map();
+  for (const tool of state.tools) totals.set(shelfOf(tool), (totals.get(shelfOf(tool)) || 0) + 1);
+  paintShelves((letter) => totals.get(letter) || 0, "");
+}
+
 function paintDiscover() {
   const here = state.view === "trending";
   const list = document.getElementById("discover");

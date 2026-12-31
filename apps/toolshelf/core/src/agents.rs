@@ -261,7 +261,7 @@ pub fn gateway(profiles: &[AgentProfile]) -> Result<Gateway, String> {
     let profile = profiles.iter().find(|p| p.is_default).or_else(|| profiles.first());
     let base = profile.map(|p| p.ai_endpoint.trim().trim_end_matches('/')).unwrap_or_default();
     let Some(profile) = profile.filter(|_| !base.is_empty()) else {
-        return Err("No AI gateway is set. Open Link agent, pick your default agent and fill in its AI gateway URL.".into());
+        return Err("No AI gateway is set. Open Agent configuration, pick your default agent and fill in its AI gateway URL.".into());
     };
     if !is_http(base) {
         return Err("The AI gateway URL must start with http:// or https://.".into());
@@ -609,7 +609,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\hermes\local
         assert!(load_agents("not json").is_empty());
     }
 
-    /// The file the first release of Link agent saved, before gateways had a
+    /// The file the first release saved, before gateways had a
     /// key or a config path. It must keep loading as it is.
     const FIRST_RELEASE: &str = r#"[
       {"id":"qwen-mine","label":"Mine + Hermes","kind":"hermes-qwen","launcher_path":"D:\\Models\\Launchers\\Mine.cmd","args":[],"is_default":true,"ai_endpoint":"http://127.0.0.1:8080/v1","ai_model":"","reminders":{"instructions":true,"cursor_rule":false,"claude_hook":true,"hermes_brief":true}},
@@ -681,7 +681,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\hermes\local
             Gateway { base: "https://gateway.example.com/v1".into(), model: "big-model".into(), api_key_env: "MY_KEY".into() }
         );
         list[0].ai_endpoint.clear();
-        assert!(gateway(&list).unwrap_err().contains("Link agent"));
+        assert!(gateway(&list).unwrap_err().contains("Agent configuration"));
         assert!(gateway(&[]).is_err());
     }
 

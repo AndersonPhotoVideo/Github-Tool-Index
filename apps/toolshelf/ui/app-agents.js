@@ -1,27 +1,17 @@
-// "Link agent" modal (the person's own agents, launchers, AI gateways and MCP
-// config files) and "Start stack" modal (picks a project folder, asks for the
-// goal, opens the pop-out Stack Builder side window).
+// The Agent configuration page (the person's own agents, launchers, AI gateways
+// and MCP config files) and the "Start stack" panel (picks a project folder,
+// asks for the goal, opens the pop-out Stack Builder side window).
 
 (function () {
-  const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => (
-    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
-  ));
+  const esc = kitView.esc;
 
   function todayIso() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
-  const agState = { profiles: [], selectedId: "", status: "", statusKind: "" };
+  const agState = { profiles: [], selectedId: "", loaded: false, status: "", statusKind: "" };
   const stState = { project: "", goal: "", launchAgent: false, status: "", statusKind: "", recent: [] };
-
-  function closeAgentPanel() {
-    const box = document.getElementById("agent-panel");
-    if (!box || box.hidden) return false;
-    box.hidden = true;
-    box.replaceChildren();
-    return true;
-  }
 
   function closeStackLaunchPanel() {
     const box = document.getElementById("stack-launch-panel");
@@ -38,9 +28,41 @@
       || null;
   }
 
-  function paintAgentPanel() {
-    const box = document.getElementById("agent-panel");
-    if (!box) return;
+  // Copy what is typed into the agent on screen, so no redraw loses it.
+  function keepEdits() {
+    const form = document.querySelector("#list .ag-page");
+    if (!form || !form.querySelector("#ag-label")) return;
+    const text = (id) => form.querySelector(id).value.trim();
+    const checked = (id) => form.querySelector(id).checked;
+    const edited = {
+      label: text("#ag-label"),
+      launcher_path: text("#ag-launcher"),
+      args: agentView.parseArgs(form.querySelector("#ag-args").value),
+      ai_endpoint: text("#ag-endpoint"),
+      ai_model: text("#ag-model"),
+      api_key_env: text("#ag-key"),
+      mcp_config_path: text("#ag-mcp"),
+      reminders: {
+        instructions: checked("#rem-inst"),
+        cursor_rule: checked("#rem-cursor"),
+        claude_hook: checked("#rem-hook"),
+        hermes_brief: checked("#rem-hermes"),
+      },
+    };
+    agState.profiles = agState.profiles.map((p) => (p.id === form.dataset.agent ? { ...p, ...edited } : p));
+  }
+
+  function renderAgents() {
+    keepEdits();
+    drawAgents();
+  }
+
+  function drawAgents() {
+    const list = plainView("Agent configuration", "Your AI agents and gateways. These settings stay on this computer.");
+    if (!agState.loaded) {
+      loadAgents();
+      return;
+    }
     const sel = activeProfile();
     const rem = (sel && sel.reminders) || { instructions: true, cursor_rule: true, claude_hook: true, hermes_brief: true };
     const statusCls = agState.statusKind === "err" ? "kp-status err" : agState.statusKind === "ok" ? "kp-status ok" : "kp-status";
@@ -51,84 +73,64 @@
         <input type="radio" name="ag-pick"${on ? " checked" : ""} />
         <div class="ag-body">
           <div class="ag-title">${esc(p.label)} ${badge}</div>
-          <div class="ag-path" title="${esc(p.launcher_path)}">${esc(p.launcher_path || "(default CLI)")}</div>
+          <div class="ag-path" title="${esc(p.launcher_path)}">${esc(p.launcher_path || "No program set yet")}</div>
         </div>
       </label>`;
     }).join("");
 
-    box.innerHTML = `<div class="kp-card wide" role="dialog" aria-label="Link local agent">
-      <button type="button" class="kp-x" data-ag="close" aria-label="Close">✕</button>
-      <h2>Your AI agents</h2>
-      <p class="knote" style="margin-left:0">Pick your default agent, or add your own. These settings stay on this computer.</p>
-      <div>${rows || `<p class="knote">No agents yet. Add the one you use.</p>`}</div>
-      <div class="kp-actions" style="margin-top:6px">
-        <button type="button" class="kb quiet" data-ag="add">+ Add agent</button>
-        <button type="button" class="kb quiet" data-ag="custom">+ From launcher file…</button>
-        <button type="button" class="kb quiet" data-ag="rescan">Find installed agents</button>
-      </div>
+    const box = el(`<div class="ag-page" data-agent="${esc(sel && sel.id)}">
+      <section class="kitcard"><h2>Your agents</h2>
+        <p>The one you select is your default.</p>
+        <div>${rows || `<p class="knote">No agents yet. Add the one you use.</p>`}</div>
+        <div class="kbar">
+          <button type="button" class="kb" data-ag="add">${icon("plus")}<span class="lbl">Add agent</span></button>
+          <button type="button" class="kb quiet" data-ag="custom">From launcher file…</button>
+          <button type="button" class="kb quiet" data-ag="rescan">Find installed</button>
+        </div>
+      </section>
+      <section class="kitcard"><h2>${sel ? esc(sel.label || "New agent") : "Settings"}</h2>
       ${agentView.formHtml(sel)}
-      <label class="kp-l">Default anti-forget reminders when building a project stack</label>
+      <div${sel ? "" : " hidden"}>
+      <label class="kp-l">Reminders written into a project when you build its stack</label>
       <div class="ag-checks">
         <label><input type="checkbox" id="rem-inst"${rem.instructions ? " checked" : ""} /> AGENTS.md &amp; CLAUDE.md</label>
         <label><input type="checkbox" id="rem-cursor"${rem.cursor_rule ? " checked" : ""} /> Cursor rule (alwaysApply)</label>
         <label><input type="checkbox" id="rem-hook"${rem.claude_hook ? " checked" : ""} /> Per-turn Claude hook</label>
         <label><input type="checkbox" id="rem-hermes"${rem.hermes_brief ? " checked" : ""} /> Hermes startup brief</label>
       </div>
-      ${agState.status ? `<div class="${statusCls}">${esc(agState.status)}</div>` : ""}
-      <div class="kp-actions">
-        <button type="button" class="kb quiet" data-ag="close">Close</button>
-        <button type="button" class="kb" style="margin-left:auto" data-ag="save">Save</button>
-        <button type="button" class="kb" style="background:var(--amb);color:var(--on-amb)" data-ag="save-link">Save &amp; link Tool Shelf</button>
       </div>
-    </div>`;
+      ${agState.status ? `<div class="${statusCls}" role="status">${esc(agState.status)}</div>` : ""}
+      <div class="kp-actions">
+        <button type="button" class="kb" data-ag="save">Save</button>
+        <button type="button" class="kb solid" data-ag="save-link"${sel ? "" : " hidden"}>${icon("plug")}<span class="lbl">Save &amp; link Tool Shelf</span></button>
+      </div>
+      </section>
+    </div>`);
+    list.append(box);
 
-    // Copy what is typed into the selected agent, so no click loses it.
-    const applyEdits = () => {
-      if (!sel || !box.querySelector("#ag-label")) return;
-      const text = (id) => box.querySelector(id).value.trim();
-      const checked = (id) => box.querySelector(id).checked;
-      const edited = {
-        label: text("#ag-label"),
-        launcher_path: text("#ag-launcher"),
-        args: agentView.parseArgs(box.querySelector("#ag-args").value),
-        ai_endpoint: text("#ag-endpoint"),
-        ai_model: text("#ag-model"),
-        api_key_env: text("#ag-key"),
-        mcp_config_path: text("#ag-mcp"),
-        reminders: {
-          instructions: checked("#rem-inst"),
-          cursor_rule: checked("#rem-cursor"),
-          claude_hook: checked("#rem-hook"),
-          hermes_brief: checked("#rem-hermes"),
-        },
-      };
-      agState.profiles = agState.profiles.map((p) => (p.id === sel.id ? { ...p, ...edited } : p));
-    };
-    const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args || {});
+    const invoke = tauri;
     const addAgent = (profile) => {
       agState.profiles.push(profile);
       agState.selectedId = profile.id;
     };
 
     box.onclick = async (event) => {
-      if (event.target === box) return closeAgentPanel();
       const row = event.target.closest("[data-ag-select]");
       if (row) {
-        applyEdits();
+        keepEdits();
         agState.selectedId = row.dataset.agSelect;
         agState.status = "";
-        return paintAgentPanel();
+        return drawAgents();
       }
       const btn = event.target.closest("[data-ag]");
       if (!btn) return;
       const act = btn.dataset.ag;
-      if (act === "close") return closeAgentPanel();
       if (!window.__TAURI_INTERNALS__) {
         agState.status = "Open the desktop app to link agents.";
         agState.statusKind = "err";
-        return paintAgentPanel();
+        return drawAgents();
       }
-      applyEdits();
+      keepEdits();
       agState.status = "";
       agState.statusKind = "ok";
       try {
@@ -165,27 +167,21 @@
         agState.status = String(err);
         agState.statusKind = "err";
       }
-      paintAgentPanel();
+      drawAgents();
     };
   }
 
-  async function openLinkAgent() {
-    agState.status = "";
-    agState.statusKind = "";
+  async function loadAgents() {
     if (window.__TAURI_INTERNALS__) {
       try {
-        agState.profiles = await window.__TAURI_INTERNALS__.invoke("agent_profiles_get");
-        const def = agState.profiles.find((p) => p.is_default) || agState.profiles[0];
-        if (def) agState.selectedId = def.id;
+        agState.profiles = await tauri("agent_profiles_get");
       } catch (err) {
         agState.status = String(err);
         agState.statusKind = "err";
       }
     }
-    const box = document.getElementById("agent-panel");
-    if (!box) return;
-    box.hidden = false;
-    paintAgentPanel();
+    agState.loaded = true;
+    if (state.view === "agents") drawAgents();
   }
 
   // ---- Start Stack Builder launcher modal ----------------------------------
@@ -303,11 +299,9 @@
     if (goalEl) goalEl.focus();
   }
 
-  window.closeAgentPanel = closeAgentPanel;
+  window.renderAgents = renderAgents;
   window.closeStackLaunchPanel = closeStackLaunchPanel;
   document.addEventListener("DOMContentLoaded", () => {
-    const agBtn = document.getElementById("open-link-agent");
-    if (agBtn) agBtn.addEventListener("click", openLinkAgent);
     const stBtn = document.getElementById("open-start-stack");
     if (stBtn) stBtn.addEventListener("click", openStartStack);
   });

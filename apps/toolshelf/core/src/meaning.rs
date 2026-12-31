@@ -889,17 +889,17 @@ pub fn fused_ranked(tools: &[Tool], query: &str) -> Vec<Ranked> {
     fused_ranked_mode(tools, query, false)
 }
 
-pub fn fused_search(tools: &[Tool], query: &str) -> Vec<usize> {
-    fused_ranked(tools, query)
-        .into_iter()
-        .map(|row| row.index)
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::bundled_tools;
+
+    fn fused_search(tools: &[Tool], query: &str) -> Vec<usize> {
+        fused_ranked(tools, query)
+            .into_iter()
+            .map(|row| row.index)
+            .collect()
+    }
 
     fn top(query: &str, n: usize) -> Vec<String> {
         let tools = bundled_tools();
