@@ -333,16 +333,15 @@ fn add_to_claude(target: String) -> Result<String, String> {
     add_to_claude_inner(&target)
 }
 
-fn router_binary() -> Result<std::path::PathBuf, String> {
-    let exe = std::env::current_exe().map_err(|err| err.to_string())?;
-    let dir = exe.parent().ok_or("The app folder could not be found.")?;
-    for name in ["ToolShelfRouter.exe", "ToolShelfRouter"] {
-        let path = dir.join(name);
-        if path.exists() {
-            return Ok(path);
-        }
+fn router_command(launch: &shelf_core::McpLaunch) -> std::process::Command {
+    let mut cmd = std::process::Command::new(&launch.command);
+    cmd.args(&launch.args).arg("--http");
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // no console window
     }
-    Err("ToolShelfRouter is not next to ToolShelf.exe.".into())
+    cmd
 }
 
 static ROUTER: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
@@ -354,8 +353,8 @@ pub(crate) fn router_start_inner() -> Result<String, String> {
             return Ok("on".into());
         }
     }
-    let child = std::process::Command::new(router_binary()?)
-        .arg("--http")
+    let launch = current_launch()?;
+    let child = router_command(&launch)
         .spawn()
         .map_err(|err| format!("The router did not start: {err}"))?;
     *slot = Some(child);
@@ -802,6 +801,22 @@ mod tests {
             .output()
             .expect("tasklist runs");
         String::from_utf8_lossy(&out.stdout).contains(&pid.to_string())
+    }
+
+    #[test]
+    fn router_command_falls_back_to_app_exe_with_router_and_http() {
+        let standalone = shelf_core::mcp_launch(
+            Some(r"C:\Tools\ToolShelfRouter.exe".into()),
+            r"C:\Tools\ToolShelf.exe".into(),
+        );
+        let cmd = router_command(&standalone);
+        assert_eq!(cmd.get_program(), r"C:\Tools\ToolShelfRouter.exe");
+        assert_eq!(cmd.get_args().collect::<Vec<_>>(), vec!["--http"]);
+
+        let merged = shelf_core::mcp_launch(None, r"C:\Tools\ToolShelf.exe".into());
+        let cmd = router_command(&merged);
+        assert_eq!(cmd.get_program(), r"C:\Tools\ToolShelf.exe");
+        assert_eq!(cmd.get_args().collect::<Vec<_>>(), vec!["--router", "--http"]);
     }
 
     #[test]
