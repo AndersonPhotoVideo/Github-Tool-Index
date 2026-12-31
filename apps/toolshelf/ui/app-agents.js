@@ -1,7 +1,6 @@
-// Part 2 & Part 3 entry points: "Link agent" modal (detects Qwen4/Hermes .cmd
-// launchers + Claude/Codex/Cursor + custom launcher) and "Start stack" modal
-// (picks a project folder, asks for the goal, opens the pop-out Stack Builder
-// side window).
+// "Link agent" modal (the person's own agents, launchers, AI gateways and MCP
+// config files) and "Start stack" modal (picks a project folder, asks for the
+// goal, opens the pop-out Stack Builder side window).
 
 (function () {
   const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => (
@@ -13,7 +12,7 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
-  const agState = { profiles: [], selectedId: "", status: "", statusKind: "", endpoint: "http://127.0.0.1:8080/v1" };
+  const agState = { profiles: [], selectedId: "", status: "", statusKind: "" };
   const stState = { project: "", goal: "", launchAgent: false, status: "", statusKind: "", recent: [] };
 
   function closeAgentPanel() {
@@ -47,7 +46,7 @@
     const statusCls = agState.statusKind === "err" ? "kp-status err" : agState.statusKind === "ok" ? "kp-status ok" : "kp-status";
     const rows = agState.profiles.map((p) => {
       const on = sel && p.id === sel.id;
-      const badge = p.kind === "hermes-qwen" ? `<span class="tag yours">Qwen4</span>` : `<span class="tag">${esc(p.kind)}</span>`;
+      const badge = p.kind === "hermes-qwen" ? `<span class="tag yours">Hermes</span>` : `<span class="tag">${esc(p.kind)}</span>`;
       return `<label class="ag-row${on ? " on" : ""}" data-ag-select="${esc(p.id)}">
         <input type="radio" name="ag-pick"${on ? " checked" : ""} />
         <div class="ag-body">
@@ -59,15 +58,15 @@
 
     box.innerHTML = `<div class="kp-card wide" role="dialog" aria-label="Link local agent">
       <button type="button" class="kp-x" data-ag="close" aria-label="Close">✕</button>
-      <h2>Link your local AI agent</h2>
-      <p class="knote" style="margin-left:0">Pick your default agent for Tool Shelf. Qwen4/Hermes launchers pass <code>-Folder</code> so there is no second picker.</p>
-      <div>${rows || `<p class="knote">No agents detected yet. Click Rescan or add a custom launcher.</p>`}</div>
+      <h2>Your AI agents</h2>
+      <p class="knote" style="margin-left:0">Pick your default agent, or add your own. These settings stay on this computer.</p>
+      <div>${rows || `<p class="knote">No agents yet. Add the one you use.</p>`}</div>
       <div class="kp-actions" style="margin-top:6px">
-        <button type="button" class="kb quiet" data-ag="rescan">Rescan Qwen4 folder</button>
-        <button type="button" class="kb quiet" data-ag="custom">+ Custom launcher…</button>
+        <button type="button" class="kb quiet" data-ag="add">+ Add agent</button>
+        <button type="button" class="kb quiet" data-ag="custom">+ From launcher file…</button>
+        <button type="button" class="kb quiet" data-ag="rescan">Find installed agents</button>
       </div>
-      <label class="kp-l" for="ag-endpoint">Local AI endpoint (used for ✦ Auto-fill in Add Tool)</label>
-      <input id="ag-endpoint" class="kin" value="${esc(sel ? sel.ai_endpoint : agState.endpoint)}" placeholder="http://127.0.0.1:8080/v1" />
+      ${agentView.formHtml(sel)}
       <label class="kp-l">Default anti-forget reminders when building a project stack</label>
       <div class="ag-checks">
         <label><input type="checkbox" id="rem-inst"${rem.instructions ? " checked" : ""} /> AGENTS.md &amp; CLAUDE.md</label>
@@ -78,30 +77,44 @@
       ${agState.status ? `<div class="${statusCls}">${esc(agState.status)}</div>` : ""}
       <div class="kp-actions">
         <button type="button" class="kb quiet" data-ag="close">Close</button>
-        <button type="button" class="kb" style="margin-left:auto;background:var(--amb);color:var(--on-amb)" data-ag="save-link">Link MCP &amp; Save default</button>
+        <button type="button" class="kb" style="margin-left:auto" data-ag="save">Save</button>
+        <button type="button" class="kb" style="background:var(--amb);color:var(--on-amb)" data-ag="save-link">Save &amp; link Tool Shelf</button>
       </div>
     </div>`;
 
+    // Copy what is typed into the selected agent, so no click loses it.
     const applyEdits = () => {
-      const ep = (box.querySelector("#ag-endpoint") || {}).value || "http://127.0.0.1:8080/v1";
-      const reminders = {
-        instructions: !!(box.querySelector("#rem-inst") || {}).checked,
-        cursor_rule: !!(box.querySelector("#rem-cursor") || {}).checked,
-        claude_hook: !!(box.querySelector("#rem-hook") || {}).checked,
-        hermes_brief: !!(box.querySelector("#rem-hermes") || {}).checked,
+      if (!sel || !box.querySelector("#ag-label")) return;
+      const text = (id) => box.querySelector(id).value.trim();
+      const checked = (id) => box.querySelector(id).checked;
+      const edited = {
+        label: text("#ag-label"),
+        launcher_path: text("#ag-launcher"),
+        args: agentView.parseArgs(box.querySelector("#ag-args").value),
+        ai_endpoint: text("#ag-endpoint"),
+        ai_model: text("#ag-model"),
+        api_key_env: text("#ag-key"),
+        mcp_config_path: text("#ag-mcp"),
+        reminders: {
+          instructions: checked("#rem-inst"),
+          cursor_rule: checked("#rem-cursor"),
+          claude_hook: checked("#rem-hook"),
+          hermes_brief: checked("#rem-hermes"),
+        },
       };
-      agState.profiles = agState.profiles.map((p) => ({
-        ...p,
-        is_default: sel ? p.id === sel.id : p.is_default,
-        ai_endpoint: p.id === (sel && sel.id) ? ep.trim() : p.ai_endpoint,
-        reminders: p.id === (sel && sel.id) ? reminders : p.reminders,
-      }));
+      agState.profiles = agState.profiles.map((p) => (p.id === sel.id ? { ...p, ...edited } : p));
+    };
+    const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args || {});
+    const addAgent = (profile) => {
+      agState.profiles.push(profile);
+      agState.selectedId = profile.id;
     };
 
     box.onclick = async (event) => {
       if (event.target === box) return closeAgentPanel();
       const row = event.target.closest("[data-ag-select]");
       if (row) {
+        applyEdits();
         agState.selectedId = row.dataset.agSelect;
         agState.status = "";
         return paintAgentPanel();
@@ -115,56 +128,44 @@
         agState.statusKind = "err";
         return paintAgentPanel();
       }
-      if (act === "rescan") {
-        try {
-          agState.profiles = await window.__TAURI_INTERNALS__.invoke("agent_profiles_detect");
-          if (agState.profiles.length && !agState.profiles.some((p) => p.id === agState.selectedId)) {
-            agState.selectedId = (agState.profiles.find((p) => p.is_default) || agState.profiles[0]).id;
+      applyEdits();
+      agState.status = "";
+      agState.statusKind = "ok";
+      try {
+        if (act === "add") {
+          addAgent(agentView.blankAgent(agState.profiles));
+        } else if (act === "custom") {
+          const path = await invoke("pick_launcher_file");
+          if (!path) return;
+          addAgent(await invoke("agent_from_launcher", { path, profiles: agState.profiles }));
+          agState.status = "Added. Fill in anything else it needs, then save.";
+        } else if (act === "rescan") {
+          const before = agState.profiles.length;
+          agState.profiles = await invoke("agent_profiles_detect", { profiles: agState.profiles });
+          agState.status = `Found ${agState.profiles.length - before} new agent(s). Yours are unchanged.`;
+        } else if (act === "browse-launcher" || act === "browse-mcp") {
+          const path = await invoke(act === "browse-mcp" ? "pick_mcp_config" : "pick_launcher_file");
+          if (!path) return;
+          const field = act === "browse-mcp" ? "mcp_config_path" : "launcher_path";
+          agState.profiles = agState.profiles.map((p) => (p.id === sel.id ? { ...p, [field]: path } : p));
+        } else if (act === "remove") {
+          agState.profiles = agState.profiles.filter((p) => p.id !== sel.id);
+          agState.selectedId = "";
+          agState.status = `Removed ${sel.label || "agent"} from the list. Click Save to keep that.`;
+        } else if (act === "save" || act === "save-link") {
+          const chosen = activeProfile();
+          agState.profiles = agState.profiles.map((p) => ({ ...p, is_default: !!chosen && p.id === chosen.id }));
+          await invoke("agent_profiles_save", { profiles: agState.profiles });
+          agState.status = "Saved.";
+          if (act === "save-link" && chosen) {
+            agState.status = `Saved. ${await invoke("link_agent_mcp", { profileId: chosen.id })}`;
           }
-          agState.status = `Found ${agState.profiles.length} agent option(s).`;
-          agState.statusKind = "ok";
-        } catch (err) {
-          agState.status = String(err);
-          agState.statusKind = "err";
         }
-        return paintAgentPanel();
+      } catch (err) {
+        agState.status = String(err);
+        agState.statusKind = "err";
       }
-      if (act === "custom") {
-        try {
-          const picked = await window.__TAURI_INTERNALS__.invoke("pick_launcher_file");
-          if (!picked) return;
-          const fileName = picked.split(/[\\/]/).pop() || "Custom agent";
-          const label = fileName.replace(/\.(cmd|bat|ps1|exe)$/i, "");
-          const id = `custom-${Date.now()}`;
-          agState.profiles.push({
-            id, label, kind: "custom", launcher_path: picked, args: [],
-            is_default: false, ai_endpoint: "http://127.0.0.1:8080/v1", ai_model: "",
-            reminders: { instructions: true, cursor_rule: true, claude_hook: true, hermes_brief: true },
-          });
-          agState.selectedId = id;
-          agState.status = `Added ${label}. Click Link MCP & Save default.`;
-          agState.statusKind = "ok";
-        } catch (err) {
-          agState.status = String(err);
-          agState.statusKind = "err";
-        }
-        return paintAgentPanel();
-      }
-      if (act === "save-link") {
-        applyEdits();
-        const chosen = activeProfile();
-        if (!chosen) return;
-        try {
-          await window.__TAURI_INTERNALS__.invoke("agent_profiles_save", { profiles: agState.profiles });
-          const msg = await window.__TAURI_INTERNALS__.invoke("link_agent_mcp", { profileId: chosen.id });
-          agState.status = `Saved ${chosen.label} as default. ${msg}`;
-          agState.statusKind = "ok";
-        } catch (err) {
-          agState.status = String(err);
-          agState.statusKind = "err";
-        }
-        paintAgentPanel();
-      }
+      paintAgentPanel();
     };
   }
 

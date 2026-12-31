@@ -8,14 +8,14 @@ Working branch: `feat/add-link-agent-stack-builder`
 
 Extend Tool Shelf so a user can:
 1. **Add tools directly inside the app** from a GitHub repo URL, `owner/repo`, Hugging Face URL, website URL, or pasted saved post (Instagram/X/blog), with auto-fetch + optional local AI auto-fill + editable preview saved to personal `my-tools.jsonl`.
-2. **Link and launch a local AI agent** (pre-configured to detect `C:\Users\Tyler\Desktop\Qwen4\*.cmd` launchers like `Heretic Basalt + Hermes.cmd`, passing `-Folder`, plus Claude Code, Codex, Cursor, and custom launchers), automatically wiring the read-only `tool-shelf` MCP server with backup-first config updates.
+2. **Link and launch a local AI agent** (Claude Code, Codex and Cursor when installed, plus any launcher the person adds), automatically wiring the read-only `tool-shelf` MCP server with backup-first config updates.
 3. **Build a project tool stack interactively in a pop-out side window** (`440x860`, matching Darkroom / Contact Sheet theme) synced live via `<project>/.toolshelf/stack.json`, and export clean project instructions (`TOOL_STACK.md`, `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/toolshelf.mdc`, `.claude/skills/.toolshelf-picks.json`, optional `UserPromptSubmit` hook, and `.toolshelf/hermes-brief.md`) so any agent remembers the index and active stack on every turn.
 
 ## Decisions & Constraints
 
 - **Router remains read-only.** `ToolShelfRouter` (`127.0.0.1:8792/mcp`) never writes files or modifies `tools.jsonl`.
 - **Sync mechanism:** File-watched `<project>/.toolshelf/stack.json` (750ms polling of mtime + size while the Stack window is open) — works uniformly across Hermes/Qwen4, Claude Code, Codex, and Cursor.
-- **Add-by-link behavior:** Auto-fetch metadata + optional **Auto-fill with AI** button targeting `http://127.0.0.1:8080/v1/chat/completions` (user-configurable endpoint). Always previewed and saved as `unchecked: true` in `my-tools.jsonl`.
+- **Add-by-link behavior:** Auto-fetch metadata + optional **Auto-fill with AI** button targeting the gateway the person set in Link agent (none by default). Always previewed and saved as `unchecked: true` in `my-tools.jsonl`.
 - **URL safety:** Remote metadata fetches allow `http`/`https` only and reject private, loopback, link-local, multicast, unspecified, and metadata IP literals/hosts. Only the explicit AI auto-fill action talks to the user-configured local endpoint.
 - **No silent destructive edits:** Every overwritten config or project file is backed up first (`*.bak-<timestamp>` or `.toolshelf/backups/<timestamp>/`). Replaced skills use existing `project::copy_skill` (old copies moved aside into `.toolshelf-old/skills/`).
 - **No absolute local PC paths in shared project markdown:** `TOOL_STACK.md`, `AGENTS.md`, `CLAUDE.md`, and `.cursor/rules/toolshelf.mdc` never embed local filesystem paths (only local-only hook/brief scripts inside `.toolshelf/` may reference local tools when explicitly needed).
@@ -34,8 +34,8 @@ Extend Tool Shelf so a user can:
 
 ### Part 2: `shelf_core::agents`
 - `AgentProfile` saved in `cache_dir().join("agents.json")`: `id`, `label`, `kind` (`hermes-qwen`, `claude-code`, `codex`, `cursor`, `custom`), `launcher_path`, `args`, `is_default`, `ai_endpoint`, and `reminders` (`instructions`, `cursor_rule`, `claude_hook`, `hermes_brief`).
-- `parse_qwen_cmd(cmd_text: &str, cmd_path: &Path) -> Option<QwenLauncher>`: parses `open-hermes-qwen.ps1`, `-Engine`, and `-BasaltConfig` from `.cmd` files in `Desktop\Qwen4` (skipping `Stop Qwen` and `Engine only` helpers).
-- `detect_agents(desktop_dir: &Path, home_dir: &Path) -> Vec<AgentProfile>`: returns discovered Qwen4/Hermes `.cmd` launchers plus Claude Code, Codex, and Cursor profiles.
+- `parse_qwen_cmd(cmd_text: &str, cmd_path: &Path) -> Option<QwenLauncher>`: parses `open-hermes-qwen.ps1`, `-Engine`, and `-BasaltConfig` from a launcher file the person picks (skipping `Stop Qwen` and `Engine only` helpers).
+- `detect_agents(installed) -> Vec<AgentProfile>`: Claude Code, Codex and Cursor, only when installed. `merge_detected` keeps every saved agent.
 - `upsert_hermes_mcp_yaml(yaml: &str, launch: &McpLaunch) -> String`: non-destructively adds or updates `mcp_servers.tool-shelf` inside a Hermes YAML config while preserving all other sections and comments.
 - `build_launch_spec(profile: &AgentProfile, project_dir: &Path) -> LaunchSpec`: builds safe process execution args (`pwsh`/`powershell.exe -EncodedCommand` or direct executable + args) with zero shell interpolation bugs, passing `-Folder <project_dir>` for Qwen4/Hermes launchers.
 

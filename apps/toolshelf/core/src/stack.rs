@@ -775,7 +775,7 @@ mod tests {
                 cost: "free".into(),
                 on_pc: true,
                 why: "Modeling & rigging".into(),
-                local_path: r"C:\Users\Tyler\secret\blender".into(),
+                local_path: r"C:\Users\Sam\secret\blender".into(),
                 ..Default::default()
             }],
             gaps: vec!["Auto-rigging plugin".into()],
@@ -802,7 +802,7 @@ mod tests {
 
         for rel in ["TOOL_STACK.md", "AGENTS.md", "CLAUDE.md", ".cursor/rules/toolshelf.mdc"] {
             let text = std::fs::read_to_string(tmp.join(rel)).unwrap();
-            assert!(!text.contains(r"C:\Users\Tyler"), "leaked path in {rel}");
+            assert!(!text.contains(r"C:\Users\Sam"), "leaked path in {rel}");
         }
 
         // Running hook merge twice doesn't duplicate

@@ -167,15 +167,13 @@
       return paint();
     }
     modal.busy = true;
-    modal.status = "Asking your local AI (127.0.0.1:8080)…";
+    modal.status = "Asking your AI gateway…";
     modal.statusKind = "";
     paint();
     try {
       const filled = await window.__TAURI_INTERNALS__.invoke("autofill_tool_ai", {
         draft: modal.draft,
         rawInput: modal.raw || modal.draft.description || modal.draft.link,
-        endpoint: null,
-        model: null,
       });
       modal.draft = { ...modal.draft, ...filled };
       modal.status = "AI filled the fields. Double-check them before saving.";

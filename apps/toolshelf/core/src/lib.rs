@@ -27,9 +27,9 @@ pub mod project;
 pub mod recommend;
 pub mod stack;
 pub use agents::{
-    agents_path, build_launch_spec, default_ai_endpoint, detect_agents, load_agents,
-    parse_qwen_cmd, save_agents, upsert_hermes_mcp_yaml, AgentProfile, LaunchSpec, QwenLauncher,
-    ReminderOptions,
+    agents_path, build_launch_spec, check_profile, detect_agents, gateway, link_config_text,
+    load_agents, merge_detected, on_path, parse_qwen_cmd, profile_from_launcher, save_agents,
+    upsert_hermes_mcp_yaml, AgentProfile, Gateway, LaunchSpec, QwenLauncher, ReminderOptions,
 };
 pub use ingest::{
     autofill_request, build_manual_entry, classify_input, draft_from_post, extract_urls,

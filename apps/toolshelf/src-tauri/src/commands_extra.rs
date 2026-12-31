@@ -2,15 +2,15 @@
 //! local agent), and Part 3 (Stack Builder pop-out side window + live watch).
 
 use crate::{
-    add_to_claude_inner, current_launch, current_tools, home_dir, read_text, remember,
+    add_to_claude_inner, current_launch, current_tools, read_text, remember,
     remember_recent, router_start_inner, write_own, write_text,
 };
 use shelf_core::{
     add_own, agents_path, autofill_request, build_launch_spec, build_manual_entry, classify_input,
-    default_ai_endpoint, detect_agents, draft_from_post, export_project_files, load_agents,
-    merge_own, own_path, parse_autofill_response, parse_github_repo, parse_html_meta, read_stack,
-    save_agents, serialize_stack, stack_file_path, starter_stack, upsert_hermes_mcp_yaml,
-    validate_public_url, AgentProfile, ExportSummary, InputKind, ProjectStack, ReminderOptions,
+    check_profile, detect_agents, draft_from_post, export_project_files, load_agents,
+    gateway, link_config_text, merge_detected, merge_own, on_path, own_path, profile_from_launcher, parse_autofill_response, parse_github_repo, parse_html_meta, read_stack,
+    save_agents, serialize_stack, stack_file_path, starter_stack,
+    validate_public_url, AgentProfile, ExportSummary, Gateway, InputKind, ProjectStack, ReminderOptions,
     Tool, ToolDraft,
 };
 use std::io::Read;
@@ -31,10 +31,6 @@ fn unix_stamp() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0)
-}
-
-fn desktop_dir() -> Option<PathBuf> {
-    home_dir().map(|h| h.join("Desktop"))
 }
 
 fn local_appdata_str() -> Option<String> {
@@ -102,9 +98,30 @@ pub fn fetch_tool_link(raw: String) -> Result<ToolDraft, String> {
     }
 }
 
-fn discover_local_model(base_url: &str) -> String {
-    let url = format!("{}/models", base_url.trim_end_matches('/'));
-    let Ok(resp) = ureq::get(&url).timeout(Duration::from_secs(3)).call() else {
+/// The gateway key, read from the environment variable the person named.
+fn gateway_key(gate: &Gateway) -> Result<Option<String>, String> {
+    if gate.api_key_env.is_empty() {
+        return Ok(None);
+    }
+    std::env::var(&gate.api_key_env)
+        .ok()
+        .filter(|key| !key.trim().is_empty())
+        .map(|key| Some(key.trim().to_string()))
+        .ok_or_else(|| {
+            format!("The environment variable {} is not set. Set it, then restart Tool Shelf.", gate.api_key_env)
+        })
+}
+
+fn with_key(request: ureq::Request, key: Option<&str>) -> ureq::Request {
+    match key {
+        Some(key) => request.set("Authorization", &format!("Bearer {key}")),
+        None => request,
+    }
+}
+
+fn discover_model(base_url: &str, key: Option<&str>) -> String {
+    let request = with_key(ureq::get(&format!("{base_url}/models")).timeout(Duration::from_secs(3)), key);
+    let Ok(resp) = request.call() else {
         return "local".into();
     };
     let Ok(text) = resp.into_string() else {
@@ -118,42 +135,24 @@ fn discover_local_model(base_url: &str) -> String {
 }
 
 #[tauri::command(async)]
-pub fn autofill_tool_ai(
-    draft: ToolDraft,
-    raw_input: String,
-    endpoint: Option<String>,
-    model: Option<String>,
-) -> Result<ToolDraft, String> {
-    let base = endpoint
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| {
-            let saved = read_text(&agents_path()).unwrap_or_default();
-            load_agents(&saved)
-                .into_iter()
-                .find(|p| p.is_default)
-                .map(|p| p.ai_endpoint)
-                .filter(|s| !s.trim().is_empty())
-                .unwrap_or_else(default_ai_endpoint)
-        });
-    let base_clean = base.trim().trim_end_matches('/');
-    if !(base_clean.starts_with("http://") || base_clean.starts_with("https://")) {
-        return Err("AI endpoint must start with http:// or https://.".into());
-    }
-    let chosen_model = model
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| discover_local_model(base_clean));
-    let payload = autofill_request(&draft, &raw_input, &chosen_model);
-    let url = format!("{base_clean}/chat/completions");
-    let resp = ureq::post(&url)
+pub fn autofill_tool_ai(draft: ToolDraft, raw_input: String) -> Result<ToolDraft, String> {
+    let gate = gateway(&current_profiles())?;
+    let key = gateway_key(&gate)?;
+    let model = if gate.model.is_empty() {
+        discover_model(&gate.base, key.as_deref())
+    } else {
+        gate.model.clone()
+    };
+    let payload = autofill_request(&draft, &raw_input, &model);
+    let request = ureq::post(&format!("{}/chat/completions", gate.base))
         .set("Content-Type", "application/json")
-        .timeout(Duration::from_secs(35))
-        .send_string(&payload.to_string())
-        .map_err(|e| {
-            format!("Local AI did not answer at {base_clean} ({e}). Start Qwen4/Ollama or edit fields by hand.")
-        })?;
+        .timeout(Duration::from_secs(35));
+    let resp = with_key(request, key.as_deref()).send_string(&payload.to_string()).map_err(|e| {
+        format!("Your AI gateway did not answer at {} ({e}). Start it, change it in Link agent, or fill the fields by hand.", gate.base)
+    })?;
     let body = resp
         .into_string()
-        .map_err(|e| format!("Could not read local AI response: {e}"))?;
+        .map_err(|e| format!("Could not read the AI response: {e}"))?;
     parse_autofill_response(&body, &draft)
 }
 
@@ -181,13 +180,23 @@ pub fn save_manual_tool(
 
 // ---- Part 2: Saved agent profiles, MCP link & launch ------------------------
 
+fn installed(name: &str) -> bool {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let extensions = std::env::var("PATHEXT").unwrap_or_default();
+    on_path(name, &path, &extensions)
+}
+
+fn saved_profiles() -> Vec<AgentProfile> {
+    load_agents(&read_text(&agents_path()).unwrap_or_default())
+}
+
 fn current_profiles() -> Vec<AgentProfile> {
-    let saved = load_agents(&read_text(&agents_path()).unwrap_or_default());
-    if !saved.is_empty() {
-        return saved;
+    let saved = saved_profiles();
+    if saved.is_empty() {
+        detect_agents(installed)
+    } else {
+        saved
     }
-    let desktop = desktop_dir().unwrap_or_else(|| PathBuf::from("."));
-    detect_agents(&desktop, local_appdata_str().as_deref())
 }
 
 #[tauri::command(async)]
@@ -195,27 +204,46 @@ pub fn agent_profiles_get() -> Vec<AgentProfile> {
     current_profiles()
 }
 
+/// Look again for installed agents. Everything in `profiles` is kept as it is.
 #[tauri::command(async)]
-pub fn agent_profiles_detect() -> Vec<AgentProfile> {
-    let desktop = desktop_dir().unwrap_or_else(|| PathBuf::from("."));
-    let mut detected = detect_agents(&desktop, local_appdata_str().as_deref());
-    let existing = load_agents(&read_text(&agents_path()).unwrap_or_default());
-    for profile in existing {
-        if profile.kind == "custom" && !detected.iter().any(|d| d.id == profile.id) {
-            detected.push(profile);
-        }
-    }
-    detected
+pub fn agent_profiles_detect(profiles: Vec<AgentProfile>) -> Vec<AgentProfile> {
+    merge_detected(&profiles, detect_agents(installed))
 }
 
 #[tauri::command(async)]
 pub fn agent_profiles_save(profiles: Vec<AgentProfile>) -> Result<Vec<AgentProfile>, String> {
-    if profiles.is_empty() {
-        return Err("Keep at least one agent profile.".into());
+    for profile in &profiles {
+        check_profile(profile)?;
     }
-    let text = save_agents(&profiles);
-    write_text(&agents_path(), &text)?;
+    let path = agents_path();
+    if path.exists() {
+        std::fs::copy(&path, path.with_extension("json.bak"))
+            .map_err(|e| format!("Could not back up your agents, so nothing changed: {e}"))?;
+    }
+    write_text(&path, &save_agents(&profiles))?;
     Ok(profiles)
+}
+
+/// An agent filled in from a launcher file the person picked.
+#[tauri::command(async)]
+pub fn agent_from_launcher(path: String, profiles: Vec<AgentProfile>) -> AgentProfile {
+    let path = PathBuf::from(path);
+    let script = path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("cmd") || ext.eq_ignore_ascii_case("bat"));
+    let text = if script { std::fs::read_to_string(&path).unwrap_or_default() } else { String::new() };
+    profile_from_launcher(&path, &text, &profiles)
+}
+
+#[tauri::command]
+pub async fn pick_mcp_config(window: tauri::WebviewWindow) -> Result<Option<String>, String> {
+    let picked = rfd::AsyncFileDialog::new()
+        .set_title("Pick your agent's MCP config file")
+        .add_filter("MCP config", &["json", "yaml", "yml"])
+        .set_parent(&window)
+        .pick_file()
+        .await;
+    Ok(picked.map(|f| f.path().to_string_lossy().to_string()))
 }
 
 #[tauri::command]
@@ -229,6 +257,23 @@ pub async fn pick_launcher_file(window: tauri::WebviewWindow) -> Result<Option<S
     Ok(picked.map(|f| f.path().to_string_lossy().to_string()))
 }
 
+/// Put tool-shelf into one MCP config file, after a backup.
+fn link_config_file(target: &Path, launch: &shelf_core::McpLaunch) -> Result<String, String> {
+    let existing = if target.exists() {
+        std::fs::read_to_string(target).map_err(|e| format!("Could not read {}: {e}", target.display()))?
+    } else {
+        String::new()
+    };
+    let updated = link_config_text(target, &existing, launch)?;
+    let name = target.file_name().unwrap_or_default().to_string_lossy().to_string();
+    if target.exists() {
+        std::fs::copy(target, target.with_file_name(format!("{name}.bak-toolshelf-{}", unix_stamp())))
+            .map_err(|e| format!("Backup failed, nothing changed: {e}"))?;
+    }
+    write_text(target, &updated)?;
+    Ok(format!("Linked tool-shelf in {name}. Any old version is backed up beside it."))
+}
+
 #[tauri::command(async)]
 pub fn link_agent_mcp(profile_id: String) -> Result<String, String> {
     let profiles = current_profiles();
@@ -239,32 +284,20 @@ pub fn link_agent_mcp(profile_id: String) -> Result<String, String> {
         .ok_or_else(|| "Pick an agent profile first.".to_string())?;
     let launch = current_launch()?;
 
+    let own_config = profile.mcp_config_path.trim();
+    if !own_config.is_empty() {
+        return link_config_file(Path::new(own_config), &launch);
+    }
+
     match profile.kind.as_str() {
         "hermes-qwen" => {
-            let local = local_appdata_str()
-                .ok_or_else(|| "LOCALAPPDATA is not set on this computer.".to_string())?;
-            let qwen_cfg = PathBuf::from(&local)
-                .join("hermes")
-                .join("profiles")
-                .join("qwen")
-                .join("config.yaml");
-            let fallback_cfg = PathBuf::from(&local).join("hermes").join("config.yaml");
-            let target = if qwen_cfg.exists() { qwen_cfg } else { fallback_cfg };
-            if let Some(parent) = target.parent() {
-                std::fs::create_dir_all(parent)
-                    .map_err(|e| format!("Could not reach Hermes folder {}: {e}", parent.display()))?;
-            }
-            let existing = std::fs::read_to_string(&target).unwrap_or_default();
-            if target.exists() {
-                let bak = target.with_file_name(format!("config.yaml.bak-toolshelf-{}", unix_stamp()));
-                let _ = std::fs::copy(&target, &bak);
-            }
-            let updated = upsert_hermes_mcp_yaml(&existing, &launch);
-            write_text(&target, &updated)?;
-            Ok(format!(
-                "Linked tool-shelf MCP in Hermes ({}). Old config backed up.",
-                target.file_name().unwrap_or_default().to_string_lossy()
-            ))
+            let hermes = PathBuf::from(
+                local_appdata_str().ok_or_else(|| "LOCALAPPDATA is not set on this computer.".to_string())?,
+            )
+            .join("hermes");
+            let qwen_cfg = hermes.join("profiles").join("qwen").join("config.yaml");
+            let target = if qwen_cfg.exists() { qwen_cfg } else { hermes.join("config.yaml") };
+            link_config_file(&target, &launch)
         }
         "claude-code" => add_to_claude_inner("claude-code"),
         "codex" => Ok(
@@ -276,7 +309,7 @@ pub fn link_agent_mcp(profile_id: String) -> Result<String, String> {
                 .into(),
         ),
         _ => Ok(format!(
-            "Saved {}. Make sure the router is on (http://127.0.0.1:8792/mcp) or use Copy MCP config.",
+            "Saved {}. Make sure the router is on (http://127.0.0.1:8792/mcp) use Copy MCP config, or add its MCP config file here.",
             profile.label
         )),
     }
