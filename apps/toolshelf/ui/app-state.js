@@ -38,7 +38,7 @@ const CATS = [
 const KIND_FACE = { skill: "Skill", tool: "Tool", app: "App", model: "AI model", mcp: "Add-on (MCP)", library: "Library" };
 
 // Views that are not the main list. All of these can be in the URL.
-const VIEWS = ["trending", "myskills", "kit", "mcp", "agents"];
+const VIEWS = ["trending", "myskills", "kit", "pc", "mcp", "agents"];
 
 const state = { tools: [], unusable: new Set(), cat: "", q: "", cost: "", shut: new Set(), allShut: false, active: "", meaning: null, list: null, view: "shelf", trend: { data: null, error: "", loading: false, scope: "ai", period: "week" } };
 const TREND_PERIODS = [

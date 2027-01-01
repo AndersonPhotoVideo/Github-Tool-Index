@@ -24,3 +24,6 @@ shelf-core = { path = "../core" }
 tauri = { version = "2", features = ["image-png"] }
 toolshelf-router = { path = "../router" }
 ureq = "2"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"

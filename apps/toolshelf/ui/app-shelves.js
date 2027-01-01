@@ -166,14 +166,20 @@ function paintDiscover() {
   list.append(item);
 }
 
-// The Yours group: My skills and Project kit. Built once, then updated in place.
+// The Yours group: My skills, Project kit and On this PC. Built once, then updated in place.
 const YOURS = [
   ["myskills", "My skills", '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'],
   ["kit", "Project kit", '<path d="M4 8h16v12H4z"/><path d="M9 8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3M4 13h16"/>'],
+  ["pc", "On this PC", '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>'],
 ];
 
 function mineCount() {
   return state.tools.filter((tool) => tool.mine).length;
+}
+
+// Skills from the person's own folders are counted under My skills.
+function pcCount() {
+  return state.tools.filter((tool) => tool.on_pc && !tool.mine).length;
 }
 
 function goView(view) {
@@ -198,6 +204,7 @@ function paintYours() {
     item.classList.toggle("here", here);
     if (here) item.setAttribute("aria-current", "true");
     else item.removeAttribute("aria-current");
-    item.querySelector(".sc").textContent = item.dataset.view === "myskills" ? String(mineCount()) : "";
+    const count = { myskills: mineCount, pc: pcCount }[item.dataset.view];
+    item.querySelector(".sc").textContent = count ? String(count()) : "";
   });
 }

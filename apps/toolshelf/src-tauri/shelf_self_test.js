@@ -152,6 +152,25 @@
     };
     const kitOk = kitView.drew && kitView.title === "Project kit" && kitView.here
       && kitView.agents.join(",") === "Claude Code,Codex,Cursor";
+    // On this PC scans, draws both layouts, and a tick reaches the bar. Nothing is saved.
+    yoursItem("pc").click();
+    const pcDrew = await waitFor(() => !document.getElementById("pc-bar").hidden, 20000);
+    const press = async (sel) => { const b = document.querySelector(sel); if (b) b.click(); await wait(150); return !!b; };
+    const layoutBefore = localStorage.getItem("toolshelf-pc-layout");
+    await press('#pc-layout [data-layout="list"]');
+    const barCount = () => Number(document.querySelector("#pc-bar b").textContent.split(" ")[0]);
+    const pc = { drew: pcDrew, title: document.getElementById("title").textContent, found: state.pc.scan ? state.pc.scan.found.length : -1, rows: document.querySelectorAll("#list .pc-row, #list .pc-ask").length };
+    const countBefore = barCount();
+    const ticked = await press("#list .pc-box:checked");
+    pc.tick = ticked ? barCount() === countBefore - 1 : pc.found === 0 || countBefore === 0;
+    state.pc.edits.clear();
+    lookForCut();
+    await press('#pc-layout [data-layout="one"]');
+    pc.one = pc.found === 0 || !!document.querySelector("#list .pc-q");
+    lookForCut();
+    if (layoutBefore === null) localStorage.removeItem("toolshelf-pc-layout");
+    else localStorage.setItem("toolshelf-pc-layout", layoutBefore);
+    const pcOk = pc.drew && pc.title === "On this PC" && pc.rows === pc.found && pc.tick && pc.one;
     // The main list again: every tool has the split button, and its menu opens.
     finance().click();
     await waitFor(() => document.getElementById("title").textContent === "GitHub Tools", 3000);
@@ -169,10 +188,10 @@
     panelOk = panelOk && menu.hidden;
     const rowsOk = rowButtons.rows > 0 && rowButtons.split === rowButtons.rows;
     const noErrors = scriptErrors.length === 0;
-    const kit = { mine: mine, kit: kitView, rowButtons: rowButtons, panelOk: panelOk, agentsOk: agentsOk, barOk: barOk, cut: cut.slice(0, 8), bar: bar.map((box) => [box.left, box.right, box.width]), errors: scriptErrors };
+    const kit = { mine: mine, kit: kitView, pc: pc, rowButtons: rowButtons, panelOk: panelOk, agentsOk: agentsOk, barOk: barOk, cut: cut.slice(0, 8), bar: bar.map((box) => [box.left, box.right, box.width]), errors: scriptErrors };
     // Put the person's clipboard back (its text, or empty).
     if (clipboardSaved) await rust("clipboard_restore", { text: savedClipboard });
-    const ok = mineOk && kitOk && rowsOk && panelOk && agentsOk && barOk && cut.length === 0 && noErrors && copyOk && first.near && first.here && first.open && first.moved && cleared && shown && backOk;
+    const ok = mineOk && kitOk && pcOk && rowsOk && panelOk && agentsOk && barOk && cut.length === 0 && noErrors && copyOk && first.near && first.here && first.open && first.moved && cleared && shown && backOk;
     report(ok, JSON.stringify({ listReadyMs: listReadyMs, rustClip: rustClip, handBox: handBox, kit: kit, copy: copyState, first: first, cleared: cleared, shown: shown, hash: location.hash, back: backResult }));
   } catch (err) {
     if (clipboardSaved) { try { await rust("clipboard_restore", { text: savedClipboard }); } catch (e) { /* nothing to do */ } }

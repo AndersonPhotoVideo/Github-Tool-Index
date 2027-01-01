@@ -56,12 +56,20 @@
               <button type="button" data-scope="all">All of GitHub</button>
             </div>
             <div class="seg"><button type="button" id="pick-many" data-pick="many" title="Tick several tools and add them in one go">Select</button></div>
+            <div class="pc-tools" id="pc-tools" hidden>
+              <button type="button" class="kb quiet" id="pc-again">Scan again</button>
+              <div class="seg" role="group" aria-label="Layout" id="pc-layout">
+                <button type="button" data-layout="list">One list</button>
+                <button type="button" data-layout="one">One at a time</button>
+              </div>
+            </div>
             <div class="seg" role="group" aria-label="Groups" id="folds">
               <button type="button" id="fold-all">Fold all</button>
               <button type="button" id="open-all" class="on">Open all</button>
             </div>
           </div>
           <div class="list" id="list"></div>
+          <div class="pc-bar" id="pc-bar" hidden></div>
           <div class="gblur" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         </main>
       </div>
@@ -80,6 +88,7 @@
     <script src="kit-view.js"></script>
     <script src="picks-view.js"></script>
     <script src="best-pick.js"></script>
+    <script src="pc-view.js"></script>
     <script src="motion.js"></script>
     <script src="app-state.js"></script>
     <script src="app-tools.js"></script>
@@ -89,6 +98,7 @@
     <script src="app-myskills.js"></script>
     <script src="app-kit.js"></script>
     <script src="app-picks.js"></script>
+    <script src="app-pc.js"></script>
     <script src="app-list.js"></script>
     <script src="app-detail.js"></script>
     <script src="app-examples.js"></script>

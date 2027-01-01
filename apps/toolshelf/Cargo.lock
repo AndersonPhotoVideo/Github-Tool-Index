@@ -4406,6 +4406,7 @@ dependencies = [
  "tauri-build",
  "toolshelf-router",
  "ureq",
+ "winreg",
 ]
 
 [[package]]

@@ -29,6 +29,8 @@ jobs:
         run: node tests/motion.test.mjs
       - name: My skills and Project kit views are drawn right
         run: node tests/kit-view.test.mjs
+      - name: On this PC asks, ticks and saves the right answers
+        run: node tests/pc-view.test.mjs
       - name: Agent settings show every field and nobody's own setup
         run: node tests/agent-view.test.mjs
       - name: Add to project and Copy for agent buttons
