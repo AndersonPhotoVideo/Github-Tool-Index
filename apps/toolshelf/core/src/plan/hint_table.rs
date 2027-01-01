@@ -908,6 +908,19 @@ pub(super) const HINTS: &[Hint] = &[
         security_only: false,
     },
     Hint {
+        any: &[
+            "3d scene", "3d environment", "3d render", "3d modeling", "3d modelling", "product render",
+        ],
+        also: &[],
+        search: "3d modeling and rendering",
+        label: "3D modeling and rendering",
+        accept: &["3d creation", "procedural 3d"],
+        also_focus: &[],
+        reject: &[],
+        unless: &["website", "web site", "web app", "web page", "landing page", "browser"],
+        security_only: false,
+    },
+    Hint {
         any: &["3d"],
         also: &[
             "website", "web site", "game", "racing", "asset", "photo", "picture", "image",

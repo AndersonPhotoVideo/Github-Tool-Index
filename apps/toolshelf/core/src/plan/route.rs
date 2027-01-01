@@ -1,6 +1,7 @@
 //! Single-query routing: the order to show tools for one need.
 
 use super::*;
+use super::stack::plan_parts;
 
 /// How far down the meaning search a tool can sit and still pass the
 /// relevance check with only one shared word.
@@ -56,7 +57,7 @@ pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
         return order;
     }
     let mut plan_picks: Vec<usize> = Vec::new();
-    let plan = plan_stack(tools, query, None);
+    let plan = plan_parts(tools, query, None);
     if !plan.roles.is_empty() {
         // A job with several parts ("3D racing game") shows each part. For a
         // single need, a plan pick moves up only when the search agrees it
@@ -351,7 +352,7 @@ pub fn relevant_order(tools: &[Tool], query: &str) -> Vec<usize> {
         .take(AGREE)
         .map(|row| row.index)
         .collect();
-    let plan = plan_stack(tools, query, None);
+    let plan = plan_parts(tools, query, None);
     let mut role_names: Vec<String> = Vec::new();
     for role in &plan.roles {
         if !role_names.iter().any(|name| name == &role.pick) {

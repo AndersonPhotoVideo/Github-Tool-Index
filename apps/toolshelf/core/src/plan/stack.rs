@@ -193,16 +193,78 @@ pub(super) fn job_clause(goal: &str) -> Option<String> {
     None
 }
 
-/// Plan a job. A wrapper such as a website or an app is planned from its own
-/// parts (design, hosting, backend). The job it exists to do needs a tool of
-/// its own, so that clause is planned too and its pick goes first.
+/// The most parts a plan lists, not counting tools the person named.
+const MOST_ROLES: usize = 6;
+
+/// Plan a job, with every tool the goal names in it and none it rules out.
 pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> StackPlan {
-    let mut plan = plan_whole(tools, goal, constraints);
+    let query = whole_query(goal, constraints);
+    let asked = asked_for(tools, &query);
+    let mut plan = plan_parts(tools, goal, constraints);
+    for index in asked.named.iter().rev() {
+        add_named(&mut plan.roles, tools, *index, &asked.named);
+    }
+    let is_named = |role: &StackRole| asked.named.iter().any(|index| tools[*index].name == role.pick);
+    while plan.roles.len() > MOST_ROLES {
+        let Some(last) = plan.roles.iter().rposition(|role| !is_named(role)) else { break };
+        plan.roles.remove(last);
+    }
+    for program in asked.missing.iter().rev() {
+        plan.gaps.insert(0, format!("{program} (you named it, but it is not on the shelf yet)"));
+    }
+    plan.build_order = plan.roles.iter().map(|role| role.role.clone()).collect();
+    plan
+}
+
+/// Put a tool the person named in the plan. It takes over a part it was the
+/// backup for; otherwise it gets a line of its own at the front.
+fn add_named(roles: &mut Vec<StackRole>, tools: &[Tool], index: usize, named: &[usize]) {
+    let tool = &tools[index];
+    if roles.iter().any(|role| role.pick == tool.name) {
+        return;
+    }
+    let why = format!("You named it. {}", why_line(tool));
+    let is_named = |name: &str| named.iter().any(|other| tools[*other].name == name);
+    let backup_for = roles
+        .iter_mut()
+        .find(|role| role.backup.as_deref() == Some(tool.name.as_str()) && !is_named(&role.pick));
+    if let Some(role) = backup_for {
+        role.backup = Some(std::mem::replace(&mut role.pick, tool.name.clone()));
+        role.why = why;
+        role.how_to_use = how_to_use(tool);
+        role.on_pc = tool.on_pc;
+        role.confidence = 1.0;
+        return;
+    }
+    roles.insert(
+        0,
+        StackRole {
+            role: format!("Use {}", tool.name),
+            pick: tool.name.clone(),
+            why,
+            how_to_use: how_to_use(tool),
+            on_pc: tool.on_pc,
+            backup: None,
+            confidence: 1.0,
+            gap: false,
+        },
+    );
+}
+
+/// The parts of a job, found from what the goal is about. A wrapper such as
+/// a website or an app is planned from its own parts (design, hosting,
+/// backend). The job it exists to do needs a tool of its own, so that clause
+/// is planned too and its pick goes first.
+pub(super) fn plan_parts(tools: &[Tool], goal: &str, constraints: Option<&str>) -> StackPlan {
+    let (mut plan, known_job) = plan_whole(tools, goal, constraints);
     if let Some(clause) = job_clause(goal) {
-        let job = plan_whole(tools, &clause, constraints);
+        let (job, known_clause) = plan_whole(tools, &clause, constraints);
         // The job itself is part of the plan: a part nothing on the shelf
-        // does is a gap, not dropped.
-        for gap in &job.gaps {
+        // does is a gap, not dropped. When the goal is only a named tool and
+        // what to make with it, the clause describes the result.
+        let asked = asked_for(tools, &whole_query(goal, constraints));
+        let describes = !known_job && !known_clause && !(asked.named.is_empty() && asked.missing.is_empty());
+        for gap in job.gaps.iter().filter(|_| !describes) {
             if !plan.gaps.contains(gap) {
                 plan.gaps.push(gap.clone());
             }
@@ -213,7 +275,7 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
                     || have.role == role.role
                     || have.backup.as_deref() == Some(role.pick.as_str())
             });
-            if !known && plan.roles.len() < 6 {
+            if !known && plan.roles.len() < MOST_ROLES {
                 plan.build_order.insert(0, role.role.clone());
                 plan.roles.insert(0, role);
             }
@@ -222,13 +284,21 @@ pub fn plan_stack(tools: &[Tool], goal: &str, constraints: Option<&str>) -> Stac
     plan
 }
 
-pub(super) fn plan_whole(tools: &[Tool], goal: &str, constraints: Option<&str>) -> StackPlan {
-    let mut query = goal.trim().to_string();
-    if let Some(extra) = constraints.map(str::trim).filter(|text| !text.is_empty()) {
-        query.push(' ');
-        query.push_str(extra);
+fn whole_query(goal: &str, constraints: Option<&str>) -> String {
+    let goal = goal.trim();
+    match constraints.map(str::trim).filter(|text| !text.is_empty()) {
+        Some(extra) => format!("{goal} {extra}"),
+        None => goal.to_string(),
     }
-    let goal_l = normalize_goal(&query);
+}
+
+/// Plan one goal. Also says whether any known kind of job was found in it.
+fn plan_whole(tools: &[Tool], goal: &str, constraints: Option<&str>) -> (StackPlan, bool) {
+    let query = whole_query(goal, constraints);
+    let asked = asked_for(tools, &query);
+    let job_l = normalize_goal(&asked.job);
+    // A tool the goal rules out must not steer the search either.
+    let goal_l = if asked.refused.is_empty() { normalize_goal(&query) } else { job_l.clone() };
     let words = distinctive_words(&goal_l);
     let securityish = goal_has(
         &goal_l,
@@ -253,7 +323,7 @@ pub(super) fn plan_whole(tools: &[Tool], goal: &str, constraints: Option<&str>) 
     let mut gaps: Vec<String> = Vec::new();
     let mut hinted = false;
     for hint in HINTS {
-        if !hint_triggered(hint, &goal_l) {
+        if !hint_triggered(hint, &job_l) {
             continue;
         }
         hinted = true;
@@ -262,6 +332,7 @@ pub(super) fn plan_whole(tools: &[Tool], goal: &str, constraints: Option<&str>) 
             hits.retain(|hit| !set_aside(&tools[hit.index]));
         }
         hits = prefer_subject(tools, &focus, hits, hint, &goal_l);
+        hits.retain(|hit| !asked.refused.contains(&hit.index));
         let gap_label = refine_hits(&focus, hint, &goal_l, &mut hits);
         let nouns = outcome_nouns(&goal_l);
         for hit in hits.iter_mut() {
@@ -296,7 +367,7 @@ pub(super) fn plan_whole(tools: &[Tool], goal: &str, constraints: Option<&str>) 
             }
             continue;
         };
-        if roles.len() >= 6 {
+        if roles.len() >= MOST_ROLES {
             continue;
         }
         let pick_focus = focus_hits_for_hint(&focus[top.index], hint);
@@ -351,7 +422,7 @@ pub(super) fn plan_whole(tools: &[Tool], goal: &str, constraints: Option<&str>) 
             "Use only the tools named here. They are already on the shelf. A gap means the shelf had nothing that matched that part of the job."
         };
         let suggested = suggested_additions(tools, securityish);
-        return StackPlan {
+        let plan = StackPlan {
             goal: goal.trim().to_string(),
             scope_note: scope_note.to_string(),
             roles,
@@ -359,11 +430,12 @@ pub(super) fn plan_whole(tools: &[Tool], goal: &str, constraints: Option<&str>) 
             suggested_additions: suggested,
             build_order,
         };
+        return (plan, true);
     }
 
     if hinted {
         let build_order = roles.iter().map(|role| role.role.clone()).collect();
-        return StackPlan {
+        let plan = StackPlan {
             goal: goal.trim().to_string(),
             scope_note: "Use only the tools named here. They are already on the shelf. A gap means the shelf had nothing that matched that part of the job.".into(),
             roles,
@@ -371,6 +443,7 @@ pub(super) fn plan_whole(tools: &[Tool], goal: &str, constraints: Option<&str>) 
             suggested_additions: suggested_additions(tools, securityish),
             build_order,
         };
+        return (plan, true);
     }
 
     let nouns = outcome_nouns(&goal_l);
@@ -379,7 +452,7 @@ pub(super) fn plan_whole(tools: &[Tool], goal: &str, constraints: Option<&str>) 
     let mut chosen: Option<(i32, usize)> = None;
     for row in &ranked {
         let tool = &tools[row.index];
-        if !usable(tool) || set_aside(tool) {
+        if !usable(tool) || set_aside(tool) || asked.refused.contains(&row.index) {
             continue;
         }
         if security_topic(tool)
@@ -431,7 +504,7 @@ pub(super) fn plan_whole(tools: &[Tool], goal: &str, constraints: Option<&str>) 
             confidence(row.map(|row| row.score).unwrap_or(0.0), best_score)
         });
         push_role(&mut roles, &label, &tools[index], None, sure);
-    } else {
+    } else if asked.named.is_empty() && asked.missing.is_empty() {
         gaps.push(label);
     }
 
@@ -444,12 +517,13 @@ pub(super) fn plan_whole(tools: &[Tool], goal: &str, constraints: Option<&str>) 
         "Use only the tools named here. They are already on the shelf. A gap means the shelf had nothing that matched that part of the job."
     };
 
-    StackPlan {
+    let plan = StackPlan {
         goal: goal.trim().to_string(),
         scope_note: scope_note.to_string(),
         roles,
         gaps,
         suggested_additions: suggested,
         build_order,
-    }
+    };
+    (plan, false)
 }
