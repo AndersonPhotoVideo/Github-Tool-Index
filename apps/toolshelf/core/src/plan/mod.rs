@@ -4,6 +4,7 @@
 //! - `route`: single-query routing: the order to show tools for one need.
 //! - `hints`: matching hints to a goal and scoring the tools a hint finds.
 //! - `hint_table`: the hint table: phrases in a goal that call for a known kind of tool.
+//! - `named`: tools the person names in the goal, to use or to leave out.
 //! - `text`: word lists and text matching shared by the planner and the router.
 //! - `describe`: the words a plan shows for each pick: why, how to use it, how sure.
 
@@ -12,6 +13,7 @@ use crate::{does_other_job, fits_query, fused_ranked, mentions_query, shares_any
 mod describe;
 mod hint_table;
 mod hints;
+mod named;
 mod route;
 mod stack;
 mod text;
@@ -21,6 +23,7 @@ mod tests;
 use describe::*;
 use hint_table::*;
 use hints::*;
+use named::*;
 use route::*;
 use text::*;
 

@@ -1511,3 +1511,93 @@ fn a_deleted_repo_is_not_a_pick_when_the_plan_has_roles() {
     let names: Vec<&str> = order.iter().map(|index| tools[*index].name.as_str()).collect();
     assert!(!names.contains(&"instagram-scraper"), "{names:?}");
 }
+
+/// "Model a stylized 3D scene in Blender" used to plan nothing at all: no
+/// part of the planner looked at the tools a goal names.
+#[test]
+fn a_tool_named_in_the_goal_is_always_in_the_plan() {
+    for (goal, want) in [
+        ("Model a stylized 3D scene in Blender", &["Blender"][..]),
+        ("make a product render in blender", &["Blender"]),
+        ("make a spooky forest in Blender that looks hand painted", &["Blender"]),
+        ("edit a podcast with FFmpeg and Whisper", &["FFmpeg", "Whisper"]),
+        ("make an animated short with Blender and ComfyUI", &["Blender", "ComfyUI"]),
+        ("edit my photos in ComfyUI", &["ComfyUI"]),
+        ("use Blender MCP to build a castle", &["Blender MCP"]),
+        ("build a website with Penpot, Supabase, Next.js, GSAP, three.js, Stripe and Plausible",
+            &["Penpot", "Supabase", "Next.js", "GSAP", "three.js", "Stripe", "Plausible"]),
+    ] {
+        let plan = plan_stack(&bundled_tools(), goal, None);
+        for name in want {
+            assert!(plan.roles.iter().any(|role| role.pick == *name), "{goal}: no {name} in {plan:?}");
+        }
+        assert!(plan.gaps.is_empty(), "{goal}: {:?}", plan.gaps);
+        let order: Vec<String> = plan.roles.iter().map(|role| role.role.clone()).collect();
+        assert_eq!(plan.build_order, order, "{goal}");
+    }
+}
+
+#[test]
+fn a_named_tool_in_the_constraints_counts_too() {
+    let tools = bundled_tools();
+    let plan = plan_stack(&tools, "make a castle", Some("use Blender"));
+    assert!(plan.roles.iter().any(|role| role.pick == "Blender"), "{plan:?}");
+    let plan = plan_stack(&tools, "build a website", Some("no Figma"));
+    for role in &plan.roles {
+        assert!(role.pick != "Figma" && role.backup.as_deref() != Some("Figma"), "{plan:?}");
+    }
+}
+
+/// Naming a tool adds it. The other parts of the job stay.
+#[test]
+fn a_named_tool_keeps_the_rest_of_the_plan() {
+    let got = picks("build a website in Next.js with GSAP");
+    for name in ["Next.js", "GSAP", "Supabase", "Coolify"] {
+        assert!(got.iter().any(|pick| pick == name), "no {name}: {got:?}");
+    }
+}
+
+/// The tool the person named takes the part, and the planner's own choice
+/// becomes the backup.
+#[test]
+fn a_named_tool_that_was_the_backup_becomes_the_pick() {
+    let tools = bundled_tools();
+    for goal in ["build a website", "make a youtube video"] {
+        let plain = plan_stack(&tools, goal, None);
+        let part = plain.roles.iter().find(|role| role.backup.is_some()).expect("a part with a backup");
+        let backup = part.backup.clone().unwrap();
+        let plan = plan_stack(&tools, &format!("{goal} with {backup}"), None);
+        let now = plan.roles.iter().find(|role| role.role == part.role).expect("the part is still there");
+        assert_eq!(now.pick, backup, "{goal}: {plan:?}");
+        assert_eq!(plan.roles.iter().filter(|role| role.pick == backup).count(), 1, "{goal}: {plan:?}");
+    }
+}
+
+#[test]
+fn a_tool_the_goal_rules_out_is_never_picked() {
+    let plan = plan_stack(&bundled_tools(), "make a 3D scene without Blender", None);
+    assert!(plan.roles.iter().any(|role| role.pick == "Houdini"), "the next best one: {plan:?}");
+    for role in &plan.roles {
+        assert!(role.pick != "Blender" && role.backup.as_deref() != Some("Blender"), "{plan:?}");
+    }
+    let got = picks("make a 3D scene in Houdini instead of Blender");
+    assert!(got.iter().any(|pick| pick == "Houdini"), "{got:?}");
+    assert!(!got.iter().any(|pick| pick == "Blender"), "{got:?}");
+}
+
+#[test]
+fn a_named_program_the_shelf_lacks_is_a_gap() {
+    let mut tools = bundled_tools();
+    tools.retain(|tool| tool.name != "Adobe Photoshop");
+    let plan = plan_stack(&tools, "retouch portraits in photoshop", None);
+    assert!(plan.gaps.iter().any(|gap| gap.contains("Adobe Photoshop")), "{plan:?}");
+}
+
+/// A 3D scene is a job of its own, with or without a tool named.
+#[test]
+fn a_3d_scene_gets_a_3d_program() {
+    for goal in ["model a stylized 3d scene", "make a 3D environment of a castle", "a product render of my mug"] {
+        let got = picks(goal);
+        assert!(got.iter().any(|pick| pick == "Blender"), "{goal}: {got:?}");
+    }
+}

@@ -45,7 +45,7 @@ pub struct PcScan {
 
 /// Programs many people have that the shelf may not list yet. Only these are
 /// ever named as missing, so a scan does not read out everything installed.
-const WELL_KNOWN: [&str; 16] = [
+pub(crate) const WELL_KNOWN: [&str; 16] = [
     "Adobe After Effects",
     "Adobe Audition",
     "Adobe Illustrator",
