@@ -1,13 +1,44 @@
 //! Single-query routing: the order to show tools for one need.
 
-use super::*;
 use super::stack::plan_parts;
+use super::*;
+use crate::meaning::Ranked;
 
 /// How far down the meaning search a tool can sit and still pass the
 /// relevance check with only one shared word.
 pub(super) const AGREE: usize = 5;
 /// How far down the meaning search a plan pick can sit and still move up.
 pub(super) const PLAN_AGREE: usize = 8;
+/// How many places down a better first choice is looked for.
+const NEAR_TOP: usize = 5;
+/// How much further off than the nearest phrase on the shelf a tool's own
+/// phrase can be and still count as the same need.
+const NEED_GAP: f32 = 0.15;
+
+/// The ranking adds up places, so a tool that shares loose words can sit just
+/// above one that plainly does the job. Among the first few tools that fit,
+/// the one with the most evidence of its own leads. A deleted or retired tool
+/// never takes the lead this way.
+fn strongest_first(tools: &[Tool], order: &mut Vec<usize>, ranked: &[Ranked]) {
+    let row_of = |index: usize| ranked.iter().find(|row| row.index == index);
+    let mut best: Option<(usize, f32)> = None;
+    let fitting = order.iter().enumerate().filter_map(|(place, index)| {
+        let row = row_of(*index)?;
+        let alive = usable(&tools[*index]) && (place == 0 || !set_aside(&tools[*index]));
+        let fits = alive && row.confidence()? >= Ranked::FIT_LINE;
+        fits.then_some((place, row.evidence()))
+    });
+    for (place, evidence) in fitting.take(NEAR_TOP) {
+        if best.is_none_or(|(_, most)| evidence > most) {
+            best = Some((place, evidence));
+        }
+    }
+    if let Some((place, _)) = best {
+        let index = order.remove(place);
+        order.insert(0, index);
+    }
+}
+
 /// Words that make a query a security job.
 pub(super) const SECURITY_WORDS: &[&str] = &[
     "red team",
@@ -41,8 +72,9 @@ pub(super) const SECURITY_WORDS: &[&str] = &[
     "wifi",
 ];
 
-/// Order for a one-tool search. The meaning search's first choice stays
-/// first. Plan picks the search also ranks near the top come right after it,
+/// Order for a one-tool search. The meaning search's first choice leads,
+/// unless one of the next few has more evidence (`strongest_first`). Plan
+/// picks the search also ranks near the top come right after it,
 /// so a whole job ("3D racing game") still shows the parts it needs, then the
 /// rest of the meaning search. A single name, such as "Blender", stays a
 /// name search.
@@ -58,6 +90,8 @@ pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
     }
     let mut plan_picks: Vec<usize> = Vec::new();
     let plan = plan_parts(tools, query, None);
+    // A job with several parts keeps the planner's order.
+    let one_need = plan.roles.len() < 2;
     if !plan.roles.is_empty() {
         // A job with several parts ("3D racing game") shows each part. For a
         // single need, a plan pick moves up only when the search agrees it
@@ -162,13 +196,17 @@ pub fn route_order(tools: &[Tool], query: &str) -> Vec<usize> {
     }
     if asks_for_database(query) {
         order.retain(|index| is_app_database(&tools[*index], query));
-        return order;
-    }
-    if asks_for_local_model(query) {
+    } else if asks_for_local_model(query) {
         order.retain(|index| runs_local_model(&tools[*index]));
-        return order;
+    } else {
+        // A tool whose phrase says the same thing stays, whatever words it uses.
+        plan_picks.extend(ranked.iter().filter(|row| row.states_need()).map(|row| row.index));
+        order = keep_relevant(tools, query, order, &plan_picks);
     }
-    keep_relevant(tools, query, order, &plan_picks)
+    if one_need {
+        strongest_first(tools, &mut order, &ranked);
+    }
+    order
 }
 
 pub(super) fn stores_app_data(goal: &str) -> bool {
@@ -340,6 +378,21 @@ pub fn relevant_order_for_cost(tools: &[Tool], query: &str, cost: &str) -> Vec<u
         .collect()
 }
 
+/// Most tools `near_misses` lists.
+const NEAR: usize = 10;
+
+/// The next tools in the ranking after the picks. When search is unsure, the
+/// right tool is often one of these, so an agent can read their summaries.
+pub fn near_misses(tools: &[Tool], ranked: &[Ranked], picked: &[usize], cost: &str) -> Vec<usize> {
+    ranked
+        .iter()
+        .map(|row| row.index)
+        .filter(|index| !picked.contains(index))
+        .filter(|index| usable(&tools[*index]) && crate::cost_match(&tools[*index], cost))
+        .take(NEAR)
+        .collect()
+}
+
 pub fn relevant_order(tools: &[Tool], query: &str) -> Vec<usize> {
     // A pick is something to use. A deleted repo stays findable by search
     // and by name, with its note, but it is never a pick or an alternative.
@@ -347,7 +400,14 @@ pub fn relevant_order(tools: &[Tool], query: &str) -> Vec<usize> {
         .into_iter()
         .filter(|index| usable(&tools[*index]))
         .collect();
-    let top: Vec<usize> = fused_ranked(tools, query)
+    let ranked = fused_ranked(tools, query);
+    let nearest = ranked.iter().filter_map(|row| row.need).fold(0.0, f32::max);
+    let stated: Vec<usize> = ranked
+        .iter()
+        .filter(|row| row.states_need() && row.need >= Some(nearest - NEED_GAP))
+        .map(|row| row.index)
+        .collect();
+    let top: Vec<usize> = ranked
         .iter()
         .take(AGREE)
         .map(|row| row.index)
@@ -377,6 +437,10 @@ pub fn relevant_order(tools: &[Tool], query: &str) -> Vec<usize> {
             if top.contains(index) && shares_any_term(tool, query) && !does_other_job(tool, query) {
                 return true;
             }
+            // Or one of its phrases says what the query says in other words.
+            if stated.contains(index) && !does_other_job(tool, query) {
+                return true;
+            }
             role_names.iter().any(|name| name == &tool.name) && shares_any_term(tool, query)
         })
         .collect();
@@ -394,4 +458,50 @@ pub fn relevant_order(tools: &[Tool], query: &str) -> Vec<usize> {
         }
     }
     picks
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(index: usize, score: f32, fit: f32, need: f32) -> Ranked {
+        Ranked { index, score, keyword: 0, fit: Some(fit), named: 0.0, need: Some(need) }
+    }
+
+    #[test]
+    fn the_strongest_of_the_first_few_leads() {
+        // 1 sits lower in the search but its own phrase says the need.
+        let ranked = [row(0, 0.060, 0.35, 0.30), row(1, 0.055, 0.45, 0.80), row(2, 0.050, 0.40, 0.35)];
+        let tools = vec![Tool::default(); 3];
+        let mut order = vec![0, 1, 2];
+        strongest_first(&tools, &mut order, &ranked);
+        assert_eq!(order, [1, 0, 2]);
+    }
+
+    #[test]
+    fn a_tool_that_does_not_fit_or_sits_far_down_never_takes_the_lead() {
+        // 1 is under the fit line: nothing about it is sure.
+        let ranked = [row(0, 0.010, 0.33, 0.10), row(1, 0.090, 0.28, 0.49)];
+        let tools = vec![Tool::default(); 7];
+        let mut order = vec![0, 1];
+        strongest_first(&tools, &mut order, &ranked);
+        assert_eq!(order, [0, 1]);
+        // 6 is the strongest, but sits past the first few.
+        let mut far: Vec<Ranked> = (0..6).map(|index| row(index, 0.05, 0.40, 0.40)).collect();
+        far.push(row(6, 0.05, 0.60, 0.90));
+        let mut order: Vec<usize> = (0..7).collect();
+        strongest_first(&tools, &mut order, &far);
+        assert_eq!(order[0], 0);
+    }
+
+    #[test]
+    fn a_deleted_or_retired_tool_never_takes_the_lead() {
+        let ranked = [row(0, 0.05, 0.40, 0.40), row(1, 0.06, 0.60, 0.90)];
+        for note in ["The repo was deleted.", "The repo description marks it defunct."] {
+            let gone = Tool { note: Some(note.into()), ..Tool::default() };
+            let mut order = vec![0, 1];
+            strongest_first(&[Tool::default(), gone], &mut order, &ranked);
+            assert_eq!(order, [0, 1], "{note}");
+        }
+    }
 }

@@ -1,3 +1,7 @@
 [workspace]
 members = ["core", "src-tauri", "router"]
 resolver = "2"
+
+# The search tests run hundreds of real searches. Unoptimized they take minutes.
+[profile.test.package.shelf-core]
+opt-level = 3

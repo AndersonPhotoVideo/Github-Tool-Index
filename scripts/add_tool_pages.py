@@ -2,7 +2,7 @@
 """Add detail fields to tools.jsonl from each repo's README when it can be read.
 
 Existing name, repo, shelf, category, summary, description, how_used,
-keywords, and note are left byte-for-byte alone. New fields are appended.
+keywords, note, pairs_with, and use_when are left alone. New fields are appended.
 """
 
 from __future__ import annotations
@@ -111,18 +111,7 @@ def ideas_for(entry: dict, jobs: list[str]) -> list[str]:
     return unique[:4]
 
 
-def pairs_for(entry: dict, by_topic: dict[str, list[str]]) -> list[str]:
-    names = []
-    for topic in entry.get("topics") or []:
-        for other in by_topic.get(topic, []):
-            if other != entry["name"] and other not in names:
-                names.append(other)
-            if len(names) >= 4:
-                return names
-    return names
-
-
-def enrich(entry: dict, readme: str | None, by_topic: dict[str, list[str]]) -> None:
+def enrich(entry: dict, readme: str | None) -> None:
     description = (entry.get("description") or "").strip()
     how_used = (entry.get("how_used") or "").strip()
     summary = (entry.get("summary") or "").strip()
@@ -152,7 +141,8 @@ def enrich(entry: dict, readme: str | None, by_topic: dict[str, list[str]]) -> N
             break
     entry["use_cases"] = (cases or ([summary] if summary else []))[:5]
     entry["build_ideas"] = ideas_for(entry, jobs)
-    entry["pairs_with"] = pairs_for(entry, by_topic)
+    # Real partners are chosen by a person or an agent who read both entries.
+    entry.setdefault("pairs_with", [])
     if readme:
         entry["content_status"] = "full"
     else:
@@ -172,14 +162,10 @@ def main() -> None:
             except Exception:
                 readmes[repo] = None
             print(f"{'ok' if readmes[repo] else 'miss'} {repo}", flush=True)
-    by_topic: dict[str, list[str]] = {}
-    for entry in entries:
-        for topic in entry.get("topics") or []:
-            by_topic.setdefault(topic, []).append(entry["name"])
     full = partial = 0
     out_lines = []
     for entry in entries:
-        enrich(entry, readmes.get(entry.get("repo") or ""), by_topic)
+        enrich(entry, readmes.get(entry.get("repo") or ""))
         if entry["content_status"] == "full":
             full += 1
         else:

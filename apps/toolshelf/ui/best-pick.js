@@ -18,12 +18,7 @@
       if (tool && tool.name !== best.name && !picks.some((item) => item.name === tool.name)) picks.push(tool);
       if (picks.length === 3) break;
     }
-    for (const tool of offered.slice(1)) {
-      if (picks.length >= 3) break;
-      const other = (tool.category || "") !== (best.category || "");
-      if (other && !picks.some((item) => item.name === tool.name)) picks.push(tool);
-    }
-    return { best: best, picks: picks.slice(0, 3) };
+    return { best: best, picks: picks };
   }
 
   root.bestPick = { choose: choose };

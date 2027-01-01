@@ -29,7 +29,7 @@ use text::*;
 
 pub use describe::UNCHECKED_NOTE;
 pub use route::{
-    asks_for_database, asks_for_local_model, relevant_order, relevant_order_for_cost, route_order,
+    asks_for_database, asks_for_local_model, near_misses, relevant_order, relevant_order_for_cost, route_order,
 };
 pub use stack::plan_stack;
 pub use text::usable;

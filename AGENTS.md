@@ -13,7 +13,9 @@ If the Tool Shelf router is connected (MCP server `tool-shelf`), use it:
 1. `plan_stack` first for any new build or job. It returns a stack made only
    of shelf tools, a build order, and what is missing.
 2. `route_tool` for one tool for one need, in plain words, such as
-   "remove the background from a photo".
+   "remove the background from a photo". When search is unsure, the answer also
+   has `also_consider`: the next tools with their summaries. Read them before
+   you settle on a pick or report a gap.
 3. `read_skill` to load a skill's SKILL.md before following it.
 4. `recommend_skills` with the job (and the project folder, when you know it)
    returns the skills that fit, including the person's own skills (marked
@@ -42,8 +44,9 @@ app read them. A skill with the same name as an app on the shelf is listed as
 
 - `tools.jsonl` — **search this first.** One tool per line, one JSON object
   per line: `name`, `repo`, `shelf`, `category`, `summary` (one line),
-  `description` (full), `how_used` (full), `keywords`, `note` when there is
-  one, `kind` (`skill`, `tool`, `app`, `model`, `mcp`, `library`), `topics`
+  `description` (full), `how_used` (full), `keywords`, `use_when` (what a
+  person would say when they need it), `pairs_with` (tools really used together
+  with it), `note` when there is one, `kind` (`skill`, `tool`, `app`, `model`, `mcp`, `library`), `topics`
   (plain-language ids; the first is the home group), and `cost` (`free`,
   `freemium`, `paid`, `unknown`). Schema: `SCHEMA.md`. Grep the file; do not
   load the whole thing into context unless you need to.
@@ -56,7 +59,8 @@ How to find tools for a job:
 1. Fetch `tools.jsonl` raw:
    `https://raw.githubusercontent.com/AndersonPhotoVideo/Github-Tool-Index/main/tools.jsonl`
 2. `grep -i` it for the job's keywords (task words, not just tool names).
-3. Score matches by hits across `keywords`, `description`, and `how_used`.
+3. Score matches by hits across `use_when`, `keywords`, `description`, and
+   `how_used`.
    Return the top 3 with name, repo, one-line summary, and one line on why
    each fits the job.
 4. Read the full line before recommending anything with a caveat. Check

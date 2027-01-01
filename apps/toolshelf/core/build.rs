@@ -97,6 +97,10 @@ fn main() {
 }
 
 fn joined(value: &serde_json::Value, key: &str) -> String {
+    joined_by(value, key, " ")
+}
+
+fn joined_by(value: &serde_json::Value, key: &str, between: &str) -> String {
     value
         .get(key)
         .and_then(|item| item.as_array())
@@ -105,7 +109,7 @@ fn joined(value: &serde_json::Value, key: &str) -> String {
                 .iter()
                 .filter_map(|item| item.as_str())
                 .collect::<Vec<_>>()
-                .join(" ")
+                .join(between)
         })
         .unwrap_or_default()
 }
@@ -123,6 +127,7 @@ fn pieces_of(value: &serde_json::Value) -> Vec<embed_doc::Piece> {
     let keywords = joined(value, "keywords");
     let topics = joined(value, "topics");
     let outcomes = joined(value, "outcomes");
+    let use_when = joined_by(value, "use_when", "\n");
     let name = text("name");
     let category = text("category");
     let summary = text("summary");
@@ -141,6 +146,7 @@ fn pieces_of(value: &serde_json::Value) -> Vec<embed_doc::Piece> {
         keywords: &keywords,
         topics: &topics,
         outcomes: &outcomes,
+        use_when: &use_when,
     })
 }
 

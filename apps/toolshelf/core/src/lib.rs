@@ -58,7 +58,7 @@ pub use my_skills::{
 };
 pub use recommend::{is_skill, recommend_skills, SkillPick};
 pub use plan::{
-    asks_for_database, plan_stack, relevant_order, relevant_order_for_cost, route_order, usable,
+    asks_for_database, near_misses, plan_stack, relevant_order, relevant_order_for_cost, route_order, usable,
 };
 
 fn string_or_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
@@ -110,6 +110,11 @@ pub struct Tool {
     /// be chosen for the outcome it produces.
     #[serde(default)]
     pub outcomes: Vec<String>,
+    /// What a person would type before they know this tool exists, in their
+    /// own words ("talk instead of typing in any app"). Search reads these as
+    /// strongly as the keywords.
+    #[serde(default)]
+    pub use_when: Vec<String>,
     /// free, freemium, paid, or unknown. Empty on a line that predates the field.
     #[serde(default)]
     pub cost: String,
@@ -203,6 +208,7 @@ fn haystack(tool: &Tool) -> String {
         tool.how_used.as_str(),
         tool.repo.as_str(),
         &tool.keywords.join(" "),
+        &tool.use_when.join("\n"),
         kind_label(&tool.kind),
         &tool.topics.join(" "),
     ]

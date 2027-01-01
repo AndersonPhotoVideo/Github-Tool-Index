@@ -28,13 +28,17 @@ assert.ok(!card.picks.some((tool) => tool.name === "instagram-scraper"));
 
 // A deleted repo is not offered as a pairing chip either.
 const shelf = [
-  { name: "Lead", category: "One", pairs_with: [] },
+  { name: "Lead", category: "One", pairs_with: ["Gone", "Other"] },
   { name: "Gone", category: "Two", note: "repo deleted from GitHub" },
   { name: "Other", category: "Three" },
 ];
 const chips = choose(shelf, shelf, new Set(["Gone"]));
 assert.equal(chips.best.name, "Lead");
 assert.equal(chips.picks.map((tool) => tool.name).join(","), "Other");
+
+// The next search results are not partners. A tool with no pairs shows none.
+const alone = [{ name: "Alone", category: "One", pairs_with: [] }, ...shelf];
+assert.equal(choose(alone, alone, new Set()).picks.length, 0);
 
 // Only deleted repos: no card at all.
 assert.equal(choose(rowsOf(["instagram-scraper"]), tools, unusable), null);

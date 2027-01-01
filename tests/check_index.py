@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -188,6 +189,33 @@ def entry_hash(entry: dict) -> str:
     return hashlib.sha256(blob.encode()).hexdigest()
 
 
+def tag_faults(entry: dict, names: set[str]) -> list[str]:
+    """What is wrong with an entry's use_when phrases and its pairs."""
+    name = entry["name"]
+    faults = []
+    phrases = entry.get("use_when") or []
+    if not 4 <= len(phrases) <= 7:
+        faults.append(f"{name} has {len(phrases)} use_when phrases; write 4 to 7 (see SCHEMA.md)")
+    if len({phrase.lower() for phrase in phrases}) != len(phrases):
+        faults.append(f"{name} repeats a use_when phrase")
+    own_name = re.compile(r"(?<![a-z0-9])" + re.escape(name.lower()) + r"(?![a-z0-9])")
+    for phrase in phrases:
+        if not 4 <= len(phrase.split()) <= 12 or phrase.endswith("."):
+            faults.append(f"{name} use_when {phrase!r} is not 4 to 12 words without a full stop")
+        if own_name.search(phrase.lower()):
+            faults.append(f"{name} use_when {phrase!r} names the tool; a person who needs it does not know its name")
+    pairs = entry.get("pairs_with")
+    if not isinstance(pairs, list):
+        faults.append(f"{name} has no pairs_with list")
+        pairs = []
+    if name in pairs or len(set(pairs)) != len(pairs):
+        faults.append(f"{name} is paired with itself or with one tool twice")
+    for pair in pairs:
+        if pair not in names:
+            faults.append(f"{name} is paired with {pair!r}, which is not on the shelf")
+    return faults
+
+
 def main() -> None:
     entries = load()
     failures: list[str] = []
@@ -242,6 +270,9 @@ def main() -> None:
             failures.append(f"{entry.get('name')} missing topics")
         elif any(topic not in topics for topic in entry_topics):
             failures.append(f"{entry.get('name')} unknown topics {entry_topics}")
+
+    for entry in entries:
+        failures.extend(tag_faults(entry, set(names)))
 
     present = set(names)
     for topic, expected in BOXES.items():

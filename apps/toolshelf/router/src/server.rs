@@ -14,7 +14,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use shelf_core::{
     asks_for_database, cost_filter_active, cost_match, fits_query, fused_ranked, mentions_query,
-    plan_stack, recommend::why_line, recommend_skills, relevant_order_for_cost, route_order, usable,
+    near_misses, plan_stack, recommend::why_line, recommend_skills, relevant_order_for_cost, route_order, usable,
     Ranked, Tool,
 };
 use std::sync::Arc;
@@ -316,7 +316,7 @@ impl Shelf {
     }
 
     #[tool(
-        description = "Pick the best single tool on the shelf for one query. Uses the same meaning search as the Tool Shelf app. Returns ranked picks with why, confidence (0 to 1: how well the pick fits the query on its own, not just that it came first; a tool under 0.2 does not do the job and is left out. When nothing fits, picks is empty, the note says so, and closest names the nearest tool: report a gap, do not recommend it), how to use it, whether it is on this PC, and alternatives. If the pick is an MCP server, the result includes how to connect it. Call plan_stack instead when the person is starting a whole project or job. Optional cost filters the shelf first. cost free means usable at no cost, including freemium. cost free_only is the strict free tag. A filtered query with no relevant match returns no picks. Unknown-cost matches are listed separately."
+        description = "Pick the best single tool on the shelf for one query. Uses the same meaning search as the Tool Shelf app. Returns ranked picks with why, confidence (0 to 1: how well the pick fits the query on its own, not just that it came first; a tool under 0.2 does not do the job and is left out. When nothing fits, picks is empty, the note says so, and closest names the nearest tool: report a gap, do not recommend it. When search is unsure, also_consider lists the next tools with their summaries: read them before you settle on a pick or report a gap), how to use it, whether it is on this PC, and alternatives. If the pick is an MCP server, the result includes how to connect it. Call plan_stack instead when the person is starting a whole project or job. Optional cost filters the shelf first. cost free means usable at no cost, including freemium. cost free_only is the strict free tag. A filtered query with no relevant match returns no picks. Unknown-cost matches are listed separately."
     )]
     fn route_tool(
         &self,
@@ -337,6 +337,20 @@ impl Shelf {
         }
         let filter = args.cost.as_deref().unwrap_or("").trim();
         let ranked = fused_ranked(tools, &query);
+        // Summaries to read when search is unsure. Candidates, not picks.
+        let also_consider = |picked: &[usize]| -> Vec<Value> {
+            near_misses(tools, &ranked, picked, filter)
+                .into_iter()
+                .map(|index| {
+                    let mut entry = json!({
+                        "name": tools[index].name,
+                        "summary": tools[index].summary,
+                    });
+                    mark_yours(&mut entry, &tools[index]);
+                    entry
+                })
+                .collect()
+        };
         let order = relevant_order_for_cost(tools, &query, filter);
         let unknown = unknown_cost(&self.tools, &query, args.cost.as_deref());
         if order.is_empty() {
@@ -351,6 +365,7 @@ impl Shelf {
                 "query": args.query,
                 "picks": [],
                 "note": note,
+                "also_consider": also_consider(&[]),
                 "unknown_cost": unknown,
             }));
         }
@@ -384,7 +399,8 @@ impl Shelf {
             return text_result(json!({
                 "query": args.query,
                 "picks": [],
-                "note": "Nothing on the shelf fits this job. Report it as a gap; do not recommend the closest tool for it.",
+                "note": "Nothing on the shelf clearly fits this job. Read the summaries in also_consider. If one plainly does the job, offer that one. Otherwise report a gap; do not recommend the closest tool for it.",
+                "also_consider": also_consider(&[closest]),
                 "closest": pick_json(tools, closest, fit(closest).0, &[]),
                 "unknown_cost": unknown,
             }));
@@ -398,11 +414,20 @@ impl Shelf {
                 pick_json(tools, *index, fit(*index).0, &alts)
             })
             .collect();
-        text_result(json!({
+        let mut payload = json!({
             "query": args.query,
             "picks": picks,
             "unknown_cost": unknown,
-        }))
+        });
+        // Shared words alone never lift a pick past this line, so a top pick
+        // at or under it may be the wrong tool.
+        let (confidence, measured) = fit(fitting[0]);
+        if measured && confidence <= Ranked::NAMED_CAP {
+            let shown = &fitting[..fitting.len().min(top_k)];
+            payload["note"] = json!("Search is not sure of these picks. Read the summaries in also_consider too, and choose the tool that plainly does the job. If none does, report a gap.");
+            payload["also_consider"] = json!(also_consider(shown));
+        }
+        text_result(payload)
     }
 
     #[tool(
@@ -479,6 +504,7 @@ impl Shelf {
             "use_cases": tool.use_cases,
             "pairs_with": tool.pairs_with,
             "outcomes": tool.outcomes,
+            "use_when": tool.use_when,
             "mcp": tool.kind == "mcp",
             "docs_url": docs_url(tool),
             "next": if tool.kind == "skill" {
@@ -785,6 +811,48 @@ mod tests {
             constraints: None,
             cost: None,
         })))
+    }
+
+    /// When search is unsure, the right tool may sit just under the picks.
+    /// The answer lists the next tools with their summaries, so an agent can
+    /// read them before it settles or reports a gap. A sure answer stays short.
+    #[test]
+    fn an_unsure_answer_lists_the_next_tools_to_read() {
+        let shelf = Shelf::with_tools(Arc::new(bundled_tools()));
+        for query in ["bake a sourdough bread", "live order queue screen for staff, real-time updates"] {
+            let got = route(&shelf, query);
+            let more = got["also_consider"].as_array().unwrap_or_else(|| panic!("{query}: {got}"));
+            assert!((5..=10).contains(&more.len()), "{query}: {got}");
+            for row in more {
+                assert!(row["name"].is_string() && !row["summary"].as_str().unwrap().is_empty(), "{row}");
+                let name = &row["name"];
+                assert!(!got["picks"].as_array().unwrap().iter().any(|pick| &pick["name"] == name), "{name}");
+            }
+        }
+        let wrong = route(&shelf, "write a letter to my landlord");
+        assert!(wrong["note"].as_str().unwrap_or("").contains("report a gap"), "{wrong}");
+        let sure = route(&shelf, "remove the background from a product photo");
+        assert!(sure["picks"][0]["confidence"].as_f64().unwrap() > 0.6, "{sure}");
+        assert!(sure.get("also_consider").is_none(), "{sure}");
+    }
+
+    /// A cost filter holds for the longer list too, and a deleted repo never
+    /// appears in it.
+    #[test]
+    fn the_longer_list_keeps_the_cost_filter_and_drops_deleted_repos() {
+        let tools = bundled_tools();
+        let shelf = Shelf::with_tools(Arc::new(tools.clone()));
+        let got = payload(shelf.route_tool(Parameters(RouteArgs {
+            query: "something for instagram people".into(),
+            top_k: Some(1),
+            constraints: None,
+            cost: Some("free_only".into()),
+        })));
+        for row in got["also_consider"].as_array().into_iter().flatten() {
+            let tool = tools.iter().find(|tool| row["name"] == tool.name.as_str()).unwrap();
+            assert_eq!(tool.cost, "free", "{row}");
+            assert!(usable(tool), "{row}");
+        }
     }
 
     /// A first place that does not fit is not a pick. The answer says
