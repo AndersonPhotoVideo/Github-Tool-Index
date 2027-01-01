@@ -1,6 +1,7 @@
 use shelf_core::{
-    apply_my_skills, cache_dir, choose_tools, mark_on_pc, merge_own, on_pc_path, own_path,
-    parse_jsonl, Tool, REFRESH_URL,
+    apply_my_skills, cache_dir, choose_tools,
+    list_update::{refresh, saved_list, Refresh, Reply},
+    mark_on_pc, merge_own, on_pc_path, own_path, Tool, REFRESH_URL,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -17,29 +18,34 @@ fn read_text(path: &std::path::Path) -> Option<String> {
     }
 }
 
-fn fetch_remote() -> Option<String> {
-    let response = ureq::get(REFRESH_URL)
-        .set("User-Agent", "ToolShelf")
-        .timeout(Duration::from_secs(4))
-        .call()
-        .ok()?;
-    let text = response.into_string().ok()?;
-    parse_jsonl(&text).ok().filter(|tools| !tools.is_empty())?;
-    Some(text)
+fn fetch_list(etag: &str, timeout: Duration) -> Result<Reply, String> {
+    let mut request = ureq::get(REFRESH_URL).set("User-Agent", "ToolShelf").timeout(timeout);
+    if !etag.is_empty() {
+        request = request.set("If-None-Match", etag);
+    }
+    let response = request.call().map_err(|err| err.to_string())?;
+    if response.status() == 304 {
+        return Ok(Reply::NotModified);
+    }
+    let etag = response.header("ETag").unwrap_or_default().to_string();
+    let text = response.into_string().map_err(|err| err.to_string())?;
+    Ok(Reply::List { text, etag })
 }
 
-fn write_cache(text: &str) {
-    let path = cache_dir().join("tools.jsonl");
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    let _ = std::fs::write(path, text);
+/// Check GitHub for a newer list and save it when it is good. The app and the
+/// router share the saved copy, so they share this one way to change it.
+pub fn refresh_saved_list(timeout: Duration) -> Refresh {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|time| time.as_secs())
+        .unwrap_or(0);
+    refresh(&cache_dir(), BUNDLED, now, |etag| fetch_list(etag, timeout))
 }
 
 /// The shared list the router answers from, without this person's own
 /// layers. A tools.jsonl from TOOLSHELF_JSONL or from the folder that holds
-/// the exe wins. Otherwise main is fetched, then the last cached copy, then
-/// the copy built into the binary. The HTTP router loads this once per
+/// the exe wins. Otherwise a newer list on main is saved first, then the saved
+/// copy is read, then the copy built into the binary. The HTTP router loads this once per
 /// process, so a newer main list needs a restart. The vector index is
 /// rebuilt for whatever list this returns, so a size change does not crash
 /// the router.
@@ -51,21 +57,17 @@ pub fn load_base() -> Arc<Vec<Tool>> {
         .ok()
         .and_then(|exe| exe.parent().map(|dir| dir.join("tools.jsonl")));
     let beside_text = beside_path.as_ref().and_then(|path| read_text(path));
-    let local_override = env_text.is_some() || beside_text.is_some();
-    let remote_text = if local_override { None } else { fetch_remote() };
-    let cache_text = read_text(&cache_dir().join("tools.jsonl"));
+    if env_text.is_none() && beside_text.is_none() {
+        let outcome = refresh_saved_list(Duration::from_secs(4));
+        tracing::info!("list check: {outcome:?}");
+    }
+    let cache_text = saved_list(&cache_dir());
     let (tools, origin) = choose_tools(
         BUNDLED,
         env_text.as_deref(),
         beside_text.as_deref(),
-        remote_text.as_deref(),
         cache_text.as_deref(),
     );
-    if origin == "remote" {
-        if let Some(text) = &remote_text {
-            write_cache(text);
-        }
-    }
     tracing::info!("router index from {origin} ({} tools)", tools.len());
     Arc::new(tools)
 }

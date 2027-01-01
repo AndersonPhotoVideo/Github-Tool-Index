@@ -405,9 +405,11 @@ pub struct PickRow {
     /// The shelf entry's own name when it differs, such as "comfyui (your skill)".
     pub shelf_name: String,
     pub in_project: String,
+    /// False for a tool that is not a skill: a note of a choice, with nothing to copy.
+    pub is_skill: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct PicksView {
     pub goal: String,
     pub picks: Vec<PickRow>,
@@ -416,19 +418,24 @@ pub struct PicksView {
 /// The most picks read from the file.
 const MAX_PICKS: usize = 50;
 
-/// Where an agent saves its picks, relative to the project, for each agent.
-pub fn picks_rel_path(agent: &str) -> Option<String> {
-    agent_skills_dir(agent).map(|dir| format!("{dir}/.toolshelf-picks.json"))
-}
-
-/// The picks file in a project, looked for in each agent's skills folder in
-/// turn. A missing or unreadable file is none.
+/// Everything picked for a project, from the shared picks file and the older
+/// per-agent ones. A missing or unreadable file holds none.
 pub fn read_picks(project: &Path, tools: &[Tool]) -> Option<PicksView> {
-    let text = AGENTS
+    crate::picks::picks_files(project)
         .iter()
-        .filter_map(|agent| picks_rel_path(agent))
-        .find_map(|rel| std::fs::read_to_string(project.join(rel)).ok())?;
-    picks_view(&text, project, tools)
+        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .filter_map(|text| picks_view(&text, project, tools))
+        .reduce(|mut all, more| {
+            if all.goal.is_empty() {
+                all.goal = more.goal;
+            }
+            for pick in more.picks {
+                if !all.picks.iter().any(|have| slug(&have.name) == slug(&pick.name)) {
+                    all.picks.push(pick);
+                }
+            }
+            all
+        })
 }
 
 /// The picks in a file's text, set against the shelf.
@@ -441,13 +448,18 @@ pub fn picks_view(text: &str, project: &Path, tools: &[Tool]) -> Option<PicksVie
         .filter(|pick| !pick.name.trim().is_empty() && seen.insert(slug(&pick.name)))
         .take(MAX_PICKS)
         .map(|pick| {
-            let tool = find_skill(tools, &pick.name);
+            let skill = find_skill(tools, &pick.name);
+            let tool = tools
+                .iter()
+                .find(|tool| tool.name.eq_ignore_ascii_case(pick.name.trim()))
+                .or(skill);
             PickRow {
+                is_skill: skill.is_some(),
                 why: pick.why.trim().to_string(),
                 on_shelf: tool.is_some(),
-                can_add: tool.is_some_and(|tool| !tool.local_path.trim().is_empty()),
+                can_add: skill.is_some_and(|tool| !tool.local_path.trim().is_empty()),
                 shelf_name: tool.map(|tool| tool.name.clone()).unwrap_or_default(),
-                in_project: tool
+                in_project: skill
                     .map(|tool| in_project(project, tool).to_string())
                     .unwrap_or_default(),
                 name: pick.name.trim().to_string(),
@@ -510,7 +522,7 @@ pub fn ask_claude_prompt(project: Option<&Path>, goal: &str) -> String {
     } else {
         format!("The project is: {}", goal.trim())
     };
-    let picks = picks_rel_path("claude-code").unwrap_or_default();
+    let picks = crate::picks::PICKS_PATH;
     format!(
         "Recommend skills for {place} using the tool-shelf MCP server.\n\n\
 {about}\n\n\
@@ -822,6 +834,17 @@ mod tests {
         assert!(view.picks[1].on_shelf && !view.picks[1].can_add, "on the shelf with no copy here");
         assert!(!view.picks[2].on_shelf && !view.picks[2].can_add);
         assert_eq!(view.picks[2].name, "made-up");
+        // The shared picks file comes first, and holds tools as well as skills.
+        let blender = crate::picks::pick_for(&shelf("Blender", "app"), "2026-12-31");
+        let again = crate::picks::pick_for(&shelf("shelf-skill", "skill"), "2026-12-31");
+        crate::picks::add_picks(project.path(), &[blender, again]).unwrap();
+        tools.push(shelf("Blender", "app"));
+        let both = read_picks(project.path(), &tools).unwrap();
+        let names: Vec<&str> = both.picks.iter().map(|pick| pick.name.as_str()).collect();
+        assert_eq!(names, ["Blender", "shelf-skill", "invoice-writer", "made-up"]);
+        assert_eq!(both.goal, "A billing site");
+        assert!(both.picks[0].on_shelf && !both.picks[0].is_skill && !both.picks[0].can_add);
+        assert!(both.picks[1].is_skill);
         // No file, and a file that is not JSON, are no picks.
         assert!(read_picks(root.path(), &tools).is_none());
         assert!(picks_view("not json", project.path(), &tools).is_none());
@@ -856,7 +879,7 @@ mod tests {
         assert!(text.contains("recommend_skills"), "{text}");
         assert!(text.contains("A billing website"), "{text}");
         assert!(text.contains("project_path D:/work/site"), "{text}");
-        assert!(text.contains(".claude/skills/.toolshelf-picks.json"), "{text}");
+        assert!(text.contains(".toolshelf/picks.json"), "{text}");
         assert!(text.contains("Wait for my yes"), "{text}");
         assert!(text.contains("keep the old copy"), "{text}");
         assert!(text.contains(".claude/.toolshelf-old/skills/"), "{text}");

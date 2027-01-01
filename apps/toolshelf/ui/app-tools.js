@@ -1,6 +1,5 @@
 // Labels, cost tags and filtering for one tool or a list of tools.
 
-function kindLabel(kind) { return KIND_LABEL[kind] || ""; }
 function face(kind) { return KIND_FACE[kind] || "Tool"; }
 function statusTag(tool) {
   if (tool.unchecked) return `<span class="tag unv">Not checked</span>`;

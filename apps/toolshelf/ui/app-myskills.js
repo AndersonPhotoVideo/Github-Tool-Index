@@ -77,19 +77,8 @@ async function mineAct(act, path) {
 
 function renderMySkills() {
   const mine = state.mine;
-  document.getElementById("title").textContent = "My skills";
-  document.getElementById("folds").hidden = true;
-  document.getElementById("scope").hidden = true;
-  paintChips([]);
-  const totals = new Map();
-  for (const tool of state.tools) totals.set(shelfOf(tool), (totals.get(shelfOf(tool)) || 0) + 1);
-  paintShelves((letter) => totals.get(letter) || 0, "");
-
+  const list = plainView("My skills", "", "Stays on this computer. Never uploaded.");
   const sub = document.getElementById("sub");
-  const showing = document.getElementById("showing");
-  const list = document.getElementById("list");
-  list.replaceChildren();
-  showing.replaceChildren(el(`<b>Stays on this computer. Never uploaded.</b>`));
   if (!mine.info && !mine.error) {
     sub.textContent = "Reading your skills folders…";
     loadMine();

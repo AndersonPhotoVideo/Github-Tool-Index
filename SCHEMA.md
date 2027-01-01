@@ -40,6 +40,7 @@ unchanged. A consumer that only knows the old fields can ignore the new ones.
 | `cost` | string | yes | What it costs to use. One of `free`, `freemium`, `paid`, `unknown` |
 | `cost_note` | string | yes | One sentence on why that value was chosen |
 | `cost_source` | string | yes | The page that decision came from: a license file, the GitHub license API via the repo page, or the official pricing page |
+| `schema_version` | integer | no | Only for a list that older apps cannot read. Today's apps read version 1. An app that meets a higher number keeps the list it has and asks the person to update the app |
 
 `mine` and `local_path` are personal. A test parses every line of `tools.jsonl` and fails if either is set. Own skills are read from the person's folders each session (see `docs/YOUR-OWN-SHELF.md`); one with the same name as a `skill` entry marks that entry, and one with the same name as any other kind is added as its own entry named `<name> (your skill)`.
 

@@ -911,6 +911,7 @@ pub(super) const HINTS: &[Hint] = &[
         any: &["3d"],
         also: &[
             "website", "web site", "game", "racing", "asset", "photo", "picture", "image",
+            "drawing", "sketch", "illustration",
         ],
         search: "3d model generation",
         label: "3D assets",

@@ -10,7 +10,7 @@ mod meaning;
 use serde::{Deserialize, Deserializer, Serialize};
 
 pub use meaning::{
-    does_other_job, fits_query, fused_ranked, fused_ranked_mode, fused_search, mentions_query,
+    does_other_job, fits_query, fused_ranked, fused_ranked_mode, mentions_query,
     shares_any_term, Ranked,
 };
 
@@ -18,18 +18,20 @@ pub mod agents;
 pub mod catalog;
 pub mod ingest;
 pub mod kit;
+pub mod list_update;
 pub mod claude_setup;
 pub mod mcpconfig;
 pub mod my_skills;
 pub mod own;
+pub mod picks;
 pub mod plan;
 pub mod project;
 pub mod recommend;
 pub mod stack;
 pub use agents::{
-    agents_path, build_launch_spec, default_ai_endpoint, detect_agents, load_agents,
-    parse_qwen_cmd, save_agents, upsert_hermes_mcp_yaml, AgentProfile, LaunchSpec, QwenLauncher,
-    ReminderOptions,
+    agents_path, build_launch_spec, check_profile, detect_agents, gateway, link_config_text,
+    load_agents, merge_detected, on_path, parse_qwen_cmd, profile_from_launcher, save_agents,
+    upsert_hermes_mcp_yaml, AgentProfile, Gateway, LaunchSpec, QwenLauncher, ReminderOptions,
 };
 pub use ingest::{
     autofill_request, build_manual_entry, classify_input, draft_from_post, extract_urls,
@@ -38,7 +40,7 @@ pub use ingest::{
 };
 pub use stack::{
     export_project_files, merge_claude_hook_settings, read_stack, render_agents_md,
-    render_claude_md, render_cursor_rule_mdc, render_hermes_brief_md, render_picks_json,
+    render_claude_md, render_cursor_rule_mdc, render_hermes_brief_md,
     render_remind_ps1, render_tool_stack_md, serialize_stack, stack_file_path, starter_stack,
     ExportSummary, ProjectStack, RouteDecision, StackSkill, StackStage, StackTool,
 };
@@ -151,12 +153,6 @@ pub fn cost_match(tool: &Tool, cost: &str) -> bool {
         "free_only" => got == "free",
         other => got == other,
     }
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Group {
-    pub id: String,
-    pub names: Vec<String>,
 }
 
 const KIND_LABEL: &[(&str, &str)] = &[
@@ -311,87 +307,6 @@ pub fn list_view(
     }
 }
 
-fn topic_order_default() -> Vec<String> {
-    [
-        "3d",
-        "animation",
-        "video",
-        "pictures",
-        "looks",
-        "voice",
-        "design",
-        "skills",
-        "agents",
-        "coding",
-        "models",
-        "memory",
-        "connectors",
-        "web",
-        "business",
-        "social",
-        "money",
-        "learn",
-        "computer",
-        "safety",
-        "testing",
-        "intel",
-    ]
-    .into_iter()
-    .map(str::to_string)
-    .collect()
-}
-
-/// Same membership rule as `groupEntries` in viewer/filter.js.
-pub fn group_entries(entries: &[Tool], cats: &[String], topic_order: &[String]) -> Vec<Group> {
-    let selected: Vec<&str> = cats
-        .iter()
-        .map(|cat| cat.as_str())
-        .filter(|cat| !cat.is_empty())
-        .collect();
-    let homes: Vec<String> = if selected.is_empty() {
-        if topic_order.is_empty() {
-            topic_order_default()
-        } else {
-            topic_order.to_vec()
-        }
-    } else {
-        selected.iter().map(|id| (*id).to_string()).collect()
-    };
-    let mut buckets: Vec<(String, Vec<String>)> =
-        homes.into_iter().map(|id| (id, Vec::new())).collect();
-    let mut sorted = entries.to_vec();
-    sorted.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
-    for entry in &sorted {
-        if !selected.is_empty() {
-            if let Some(home) = selected
-                .iter()
-                .copied()
-                .find(|id| entry.topics.iter().any(|topic| topic == id))
-            {
-                if let Some((_, items)) = buckets.iter_mut().find(|(id, _)| id == home) {
-                    items.push(entry.name.clone());
-                }
-            }
-            continue;
-        }
-        let mut seen = Vec::new();
-        for topic in &entry.topics {
-            if seen.iter().any(|seen: &String| seen == topic) {
-                continue;
-            }
-            seen.push(topic.clone());
-            if let Some((_, items)) = buckets.iter_mut().find(|(id, _)| id == topic) {
-                items.push(entry.name.clone());
-            }
-        }
-    }
-    buckets
-        .into_iter()
-        .filter(|(_, items)| !items.is_empty())
-        .map(|(id, names)| Group { id, names })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -525,24 +440,6 @@ mod tests {
                 .collect();
             assert_eq!(got, case.names, "cats={:?} q={}", case.cats, case.q);
         }
-    }
-
-    #[test]
-    fn three_d_group_is_only_3d() {
-        let tools = bundled_tools();
-        let groups = group_entries(&tools, &["3d".into()], &[]);
-        assert_eq!(groups.len(), 1);
-        assert_eq!(groups[0].id, "3d");
-        assert!(groups[0].names.iter().any(|name| name == "Blender"));
-        assert!(groups[0].names.iter().all(|name| {
-            tools
-                .iter()
-                .find(|tool| &tool.name == name)
-                .unwrap()
-                .topics
-                .iter()
-                .any(|topic| topic == "3d")
-        }));
     }
 
     #[test]

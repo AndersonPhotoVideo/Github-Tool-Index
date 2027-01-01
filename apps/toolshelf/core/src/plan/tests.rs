@@ -878,12 +878,12 @@ fn media_and_business_jobs_match_the_outcome() {
         ),
         (
             "animate a character",
-            &["Blender"][..],
+            &["Blender", "Mixamo"][..],
             &["Open LLM VTuber", "Cactus Compute"][..],
         ),
         (
             "bring a character to life with animation",
-            &["Blender"][..],
+            &["Blender", "Mixamo"][..],
             &["Open LLM VTuber"][..],
         ),
         (
@@ -1435,7 +1435,7 @@ fn search_and_route_lead_with_the_tool_that_does_the_job() {
         ("make a desktop app", &["Tauri"][..]),
         ("track website analytics", &["Plausible"][..]),
         ("convert a video to mp4", &["FFmpeg"][..]),
-        ("animate a character", &["Blender"][..]),
+        ("animate a character", &["Blender", "Mixamo"][..]),
         ("make a game", &["Godot"][..]),
         ("scrape instagram", &["instagrapi"][..]),
         ("make a presentation", &["ppt-master", "Presenton"][..]),

@@ -26,9 +26,10 @@ If the Tool Shelf router is connected (MCP server `tool-shelf`), use it:
    folder name. Ask before replacing a copy that is already there, and keep the
    old one: move it to `.claude/.toolshelf-old/skills/` (`.agents/...` for
    Codex, `.cursor/...` for Cursor), beside the skills folder and never inside
-   it, so no agent loads it as a second skill. You may save your picks to `.claude/skills/.toolshelf-picks.json` in
+   it, so no agent loads it as a second skill. You may save your picks to `.toolshelf/picks.json` in
    the project, as `{"goal": "...", "picks": [{"name": "...", "why": "..."}]}`,
-   so the person can review them in the Tool Shelf app. Never write a folder path
+   so the person can review them in the Tool Shelf app. The app's Add to project
+   button writes the same file: keep the picks and fields already in it. Never write a folder path
    from the person's computer into the project.
 5. `install_guide` for the docs link and install steps. It installs nothing.
 

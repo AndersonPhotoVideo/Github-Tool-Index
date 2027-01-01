@@ -181,7 +181,7 @@ impl From<std::io::Error> for CopyError {
 /// True when `path` is inside the project once links are followed. The
 /// nearest piece of it that already exists is the one checked, so nothing has
 /// to be made first to find out.
-fn stays_inside(path: &Path, project_abs: &Path) -> bool {
+pub(crate) fn stays_inside(path: &Path, project_abs: &Path) -> bool {
     let mut nearest = path;
     while std::fs::symlink_metadata(nearest).is_err() {
         match nearest.parent() {

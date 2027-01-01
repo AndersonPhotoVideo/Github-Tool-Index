@@ -463,26 +463,27 @@ pub fn render_cursor_rule_mdc(stack: &ProjectStack) -> String {
     )
 }
 
-/// Project Kit compatible `.claude/skills/.toolshelf-picks.json`.
-pub fn render_picks_json(stack: &ProjectStack) -> String {
-    let picks: Vec<serde_json::Value> = stack
-        .skills
-        .iter()
-        .map(|s| {
-            serde_json::json!({
-                "name": s.name,
-                "why": s.why,
-            })
+/// The stack's tools and skills as picks for the project's picks file.
+fn stack_picks(stack: &ProjectStack, tools: &[Tool], today: &str) -> Vec<crate::picks::Pick> {
+    let staged = stack.stages.iter().flat_map(|stage| &stage.tools).map(|tool| (&tool.name, &tool.why));
+    let skills = stack.skills.iter().map(|skill| (&skill.name, &skill.why));
+    staged
+        .chain(skills)
+        .map(|(name, why)| {
+            let mut pick = tools
+                .iter()
+                .find(|tool| &tool.name == name)
+                .map(|tool| crate::picks::pick_for(tool, today))
+                .unwrap_or_else(|| crate::picks::pick_for(&Tool { name: name.clone(), ..Tool::default() }, today));
+            if !why.is_empty() {
+                pick.why = why.clone();
+            }
+            pick
         })
-        .collect();
-    serde_json::to_string_pretty(&serde_json::json!({
-        "goal": stack.goal,
-        "picks": picks,
-    }))
-    .unwrap_or_else(|_| "{}".into())
+        .collect()
 }
 
-/// Startup brief for Hermes/Qwen4 so it starts directly in brainstorming + RAG mode.
+/// Startup brief for Hermes so it starts directly in brainstorming + RAG mode.
 pub fn render_hermes_brief_md(stack: &ProjectStack) -> String {
     let mut out = String::new();
     out.push_str(&format!(
@@ -608,7 +609,7 @@ pub fn export_project_files(
     tools: &[Tool],
     opts: &ReminderOptions,
     stamp: u64,
-    _today: &str,
+    today: &str,
 ) -> Result<ExportSummary, String> {
     std::fs::create_dir_all(project_dir)
         .map_err(|e| format!("Could not create project folder {}: {e}", project_dir.display()))?;
@@ -672,14 +673,8 @@ pub fn export_project_files(
             &mut backed_up,
         )?;
     }
-    write_with_backup(
-        project_dir,
-        ".claude/skills/.toolshelf-picks.json",
-        &render_picks_json(stack),
-        &backup_root,
-        &mut written,
-        &mut backed_up,
-    )?;
+    crate::picks::add_picks(project_dir, &stack_picks(stack, tools, today))?;
+    written.push(crate::picks::PICKS_PATH.to_string());
     if opts.claude_hook {
         write_with_backup(
             project_dir,
@@ -775,7 +770,7 @@ mod tests {
                 cost: "free".into(),
                 on_pc: true,
                 why: "Modeling & rigging".into(),
-                local_path: r"C:\Users\Tyler\secret\blender".into(),
+                local_path: r"C:\Users\Sam\secret\blender".into(),
                 ..Default::default()
             }],
             gaps: vec!["Auto-rigging plugin".into()],
@@ -798,11 +793,12 @@ mod tests {
         assert!(tmp.join(".toolshelf/hermes-brief.md").exists());
         assert!(tmp.join(".toolshelf/remind.ps1").exists());
         assert!(tmp.join(".claude/settings.local.json").exists());
-        assert!(tmp.join(".claude/skills/.toolshelf-picks.json").exists());
+        let picks = std::fs::read_to_string(tmp.join(".toolshelf/picks.json")).unwrap();
+        assert!(picks.contains("Blender") && picks.contains("2026-12-30"), "{picks}");
 
         for rel in ["TOOL_STACK.md", "AGENTS.md", "CLAUDE.md", ".cursor/rules/toolshelf.mdc"] {
             let text = std::fs::read_to_string(tmp.join(rel)).unwrap();
-            assert!(!text.contains(r"C:\Users\Tyler"), "leaked path in {rel}");
+            assert!(!text.contains(r"C:\Users\Sam"), "leaked path in {rel}");
         }
 
         // Running hook merge twice doesn't duplicate

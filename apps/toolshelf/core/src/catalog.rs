@@ -61,15 +61,13 @@ fn usable(text: &str) -> Option<Vec<Tool>> {
 
 /// Pick the list the app and the router show.
 ///
-/// A `TOOLSHELF_JSONL` file wins, then `tools.jsonl` next to the exe, then a
-/// freshly fetched copy, then the last cached copy, then the copy built into
-/// the binary. A bad or empty candidate is skipped. The caller decides whether
-/// to fetch; this function only chooses among the texts it was given.
+/// A `TOOLSHELF_JSONL` file wins, then `tools.jsonl` next to the exe, then the
+/// last list saved from GitHub (`list_update`), then the copy built into the
+/// binary. A bad or empty candidate is skipped.
 pub fn choose_tools(
     bundled: &str,
     env_text: Option<&str>,
     beside_text: Option<&str>,
-    remote_text: Option<&str>,
     cache_text: Option<&str>,
 ) -> (Vec<Tool>, &'static str) {
     if let Some(text) = env_text {
@@ -80,11 +78,6 @@ pub fn choose_tools(
     if let Some(text) = beside_text {
         if let Some(tools) = usable(text) {
             return (tools, "beside");
-        }
-    }
-    if let Some(text) = remote_text {
-        if let Some(tools) = usable(text) {
-            return (tools, "remote");
         }
     }
     if let Some(text) = cache_text {
@@ -106,29 +99,28 @@ mod tests {
     }
 
     #[test]
-    fn local_file_beats_the_network_and_a_new_tool_shows_up_without_a_rebuild() {
+    fn local_file_beats_the_saved_list_and_a_new_tool_shows_up_without_a_rebuild() {
         let bundled = format!("{}\n", line("Bundled"));
-        let remote = format!("{}\n{}\n", line("Bundled"), line("Shelf Probe"));
         let beside = format!("{}\n", line("Beside Only"));
-        let cache = format!("{}\n", line("Cached"));
+        let cache = format!("{}\n{}\n", line("Bundled"), line("Shelf Probe"));
 
-        let (tools, origin) = choose_tools(&bundled, None, None, Some(&remote), Some(&cache));
-        assert_eq!(origin, "remote");
+        let (tools, origin) = choose_tools(&bundled, None, None, Some(&cache));
+        assert_eq!(origin, "cache");
         assert_eq!(tools.len(), 2);
         assert!(tools.iter().any(|tool| tool.name == "Shelf Probe"));
 
         let (tools, origin) =
-            choose_tools(&bundled, None, Some(&beside), Some(&remote), Some(&cache));
+            choose_tools(&bundled, None, Some(&beside), Some(&cache));
         assert_eq!(origin, "beside");
         assert_eq!(tools.len(), 1);
         assert_eq!(tools[0].name, "Beside Only");
 
         let (tools, origin) =
-            choose_tools(&bundled, Some("not json"), None, Some("[]"), Some(&cache));
+            choose_tools(&bundled, Some("not json"), Some("[]"), Some(&cache));
         assert_eq!(origin, "cache");
-        assert_eq!(tools[0].name, "Cached");
+        assert_eq!(tools.len(), 2);
 
-        let (tools, origin) = choose_tools(&bundled, None, None, None, None);
+        let (tools, origin) = choose_tools(&bundled, None, None, None);
         assert_eq!(origin, "bundled");
         assert_eq!(tools[0].name, "Bundled");
     }
