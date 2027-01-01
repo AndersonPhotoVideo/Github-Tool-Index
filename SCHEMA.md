@@ -29,7 +29,8 @@ unchanged. A consumer that only knows the old fields can ignore the new ones.
 | `details` | string | yes | Plain-English breakdown. Built from the description, the how-it's-used line, and the repo README when that page could be read |
 | `use_cases` | array of strings | yes | Short use cases taken from those same sources |
 | `build_ideas` | array of strings | yes | Project ideas that stay inside the jobs the entry already lists |
-| `pairs_with` | array of strings | yes | Names of other entries in this file that share a topic |
+| `pairs_with` | array of strings | yes | Names of other entries a person really uses together with this one: one feeds the other, runs inside it, or covers the next step. Not a list of similar tools. Empty when there is no real partner |
+| `use_when` | array of strings | yes | 4 to 7 short phrases a person would say when they need this tool, before they know it exists, such as `rest sore hands by talking instead of typing`. Search compares a query with each phrase on its own |
 | `content_status` | string | yes | `full` when the repo README was read for this pass, `partial` when it was not |
 | `on_pc` | boolean | no | Not stored in the shared list. Each person keeps their own `on-this-pc.txt` (one tool name per line) in `%LOCALAPPDATA%\ToolShelf`, and the shelf then says "On your PC" for those tools. See `docs/YOUR-OWN-SHELF.md` |
 | `unchecked` | boolean | no | Never set in the shared list. The app sets it on a repo a person added themselves, such as from Trending, and stores those in their own `my-tools.jsonl` |
@@ -41,6 +42,14 @@ unchanged. A consumer that only knows the old fields can ignore the new ones.
 | `cost_note` | string | yes | One sentence on why that value was chosen |
 | `cost_source` | string | yes | The page that decision came from: a license file, the GitHub license API via the repo page, or the official pricing page |
 | `schema_version` | integer | no | Only for a list that older apps cannot read. Today's apps read version 1. An app that meets a higher number keeps the list it has and asks the person to update the app |
+
+How to write `use_when` for a new entry:
+
+- Start with the plainest words for its main job, then other jobs, problems it ends, and everyday wordings.
+- 4 to 12 words each, no full stop, and never the tool's own name. Name the host product or maker when people ask by it ("give Blender ...").
+- Only jobs the entry's own text supports. A phrase that promises more sends people to the wrong tool.
+
+`tests/check_index.py` checks the counts, the lengths, and that every pair is on the shelf.
 
 `mine` and `local_path` are personal. A test parses every line of `tools.jsonl` and fails if either is set. Own skills are read from the person's folders each session (see `docs/YOUR-OWN-SHELF.md`); one with the same name as a `skill` entry marks that entry, and one with the same name as any other kind is added as its own entry named `<name> (your skill)`.
 

@@ -281,6 +281,8 @@ pub(super) fn subject_words(goal: &str) -> Vec<String> {
         .collect()
 }
 
+/// True for a tool whose note says it is no longer kept up, or that it lists
+/// the same repo as another entry. Another tool that does the job goes first.
 pub(super) fn set_aside(tool: &Tool) -> bool {
     let note = tool.note.as_deref().unwrap_or("").to_lowercase();
     [
@@ -292,6 +294,7 @@ pub(super) fn set_aside(tool: &Tool) -> bool {
         "dormant",
         "no longer maintained",
         "retired",
+        "duplicate of",
     ]
     .iter()
     .any(|word| note.contains(word))

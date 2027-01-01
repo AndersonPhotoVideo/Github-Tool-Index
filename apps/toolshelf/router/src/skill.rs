@@ -417,6 +417,7 @@ mod tests {
             unchecked: false,
             link: String::new(),
             outcomes: Vec::new(),
+            use_when: Vec::new(),
             cost: String::new(),
             cost_note: String::new(),
             cost_source: String::new(),

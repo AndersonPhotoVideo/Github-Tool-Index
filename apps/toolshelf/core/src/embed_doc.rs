@@ -5,7 +5,7 @@
 //! recipe, so a list loaded later is embedded the same way as the vectors
 //! baked into the binary.
 
-pub const RECIPE: &str = "chunks-v2";
+pub const RECIPE: &str = "chunks-v4";
 
 pub const LEGACY: u8 = 0;
 pub const WHOLE: u8 = 1;
@@ -15,6 +15,9 @@ pub const SLIDING: u8 = 4;
 pub const SENTENCE: u8 = 5;
 pub const SEMANTIC: u8 = 6;
 pub const HIERARCHY: u8 = 7;
+/// One `use_when` phrase on its own. Search compares a request with each
+/// phrase, which the longer chunks blur together.
+pub const NEED: u8 = 8;
 
 #[derive(Clone, Debug)]
 pub struct Piece {
@@ -34,6 +37,8 @@ pub struct EntryText<'a> {
     pub keywords: &'a str,
     pub topics: &'a str,
     pub outcomes: &'a str,
+    /// One phrase per line.
+    pub use_when: &'a str,
 }
 
 /// The original one-text recipe. It stays as its own method so the older
@@ -44,9 +49,10 @@ pub fn embed_document(
     description: &str,
     cases: &str,
     outcomes: &str,
+    use_when: &str,
 ) -> String {
     clip(
-        &format!("{name}\n{category}\n{description}\n{cases}\n{outcomes}"),
+        &format!("{name}\n{category}\n{description}\n{cases}\n{outcomes}\n{use_when}"),
         1800,
     )
 }
@@ -59,6 +65,7 @@ pub fn pieces(entry: &EntryText<'_>) -> Vec<Piece> {
         entry.description,
         entry.use_cases,
         entry.outcomes,
+        entry.use_when,
     );
     if !legacy.trim().is_empty() {
         out.push(Piece {
@@ -125,6 +132,19 @@ pub fn pieces(entry: &EntryText<'_>) -> Vec<Piece> {
             text: clip(&group, 700),
         });
     }
+    // An entry with no phrases, such as a person's own skill, is compared by
+    // its summary.
+    let needs = if entry.use_when.trim().is_empty() {
+        entry.summary
+    } else {
+        entry.use_when
+    };
+    for need in needs.lines() {
+        out.push(Piece {
+            method: NEED,
+            text: clip(&need.to_lowercase(), 400),
+        });
+    }
     out.retain(|piece| !piece.text.trim().is_empty());
     cap(&mut out, LEGACY, 1);
     cap(&mut out, WHOLE, 1);
@@ -134,6 +154,7 @@ pub fn pieces(entry: &EntryText<'_>) -> Vec<Piece> {
     cap(&mut out, SENTENCE, 2);
     cap(&mut out, SEMANTIC, 2);
     cap(&mut out, HIERARCHY, 6);
+    cap(&mut out, NEED, 8);
     out
 }
 
@@ -159,7 +180,7 @@ fn whole_text(entry: &EntryText<'_>) -> String {
     parts.join("\n")
 }
 
-fn fields<'a>(entry: &'a EntryText<'a>) -> [(&'a str, &'a str); 10] {
+fn fields<'a>(entry: &'a EntryText<'a>) -> [(&'a str, &'a str); 11] {
     [
         ("name", entry.name),
         ("summary", entry.summary),
@@ -171,6 +192,7 @@ fn fields<'a>(entry: &'a EntryText<'a>) -> [(&'a str, &'a str); 10] {
         ("keywords", entry.keywords),
         ("topics", entry.topics),
         ("outcomes", entry.outcomes),
+        ("use when", entry.use_when),
     ]
 }
 

@@ -44,6 +44,7 @@ export function filterEntries(entries, { cats = [], q = "", cost = "" } = {}) {
       entry.how_used,
       entry.repo,
       keywords,
+      (entry.use_when || []).join("\n"),
       KIND_LABEL[entry.kind] || "",
       (entry.topics || []).join(" "),
     ]

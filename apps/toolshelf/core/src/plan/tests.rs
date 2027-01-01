@@ -1363,11 +1363,14 @@ fn free_filter_keeps_a_real_fit_or_a_gap() {
         ("edit a wedding video", &["Blender"][..]),
         ("turn a logo into a vector", &["Inkscape"][..]),
         ("make a low resolution photo sharper", &["Real-ESRGAN"][..]),
+        // Nuclei is a vulnerability scanner; held_out_jobs.rs accepts it for
+        // the same job.
         (
             "scan a website for vulnerabilities",
-            &["Shannon", "Strix"][..],
+            &["Nuclei", "Shannon", "Strix"][..],
         ),
-        ("automate tasks between apps", &["n8n"][..]),
+        // Zapier and n8n do the same job: one hosted, one you can run yourself.
+        ("automate tasks between apps", &["n8n", "Zapier"][..]),
     ];
     for (query, wants) in searches {
         let order = route_order(&tools, query);
