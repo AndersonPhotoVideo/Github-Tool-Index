@@ -77,13 +77,15 @@ function drawView() {
   document.getElementById("folds").hidden = !shelf;
   document.getElementById("pick-many").parentElement.hidden = !shelf || !window.__TAURI_INTERNALS__;
   document.getElementById("scope").hidden = state.view !== "trending";
+  document.getElementById("pc-tools").hidden = true;
+  document.getElementById("pc-bar").hidden = true;
   if (!shelf && ticks.on) setTicking(false);
   for (const view of ["mcp", "agents"]) {
     const button = document.getElementById(`open-${view}`);
     button.classList.toggle("here", state.view === view);
     button.setAttribute("aria-pressed", state.view === view ? "true" : "false");
   }
-  const page = { trending: renderTrending, myskills: renderMySkills, kit: renderKit, mcp: renderMcp, agents: renderAgents }[state.view];
+  const page = { trending: renderTrending, myskills: renderMySkills, kit: renderKit, pc: renderPc, mcp: renderMcp, agents: renderAgents }[state.view];
   if (page) {
     page();
     return;
@@ -241,10 +243,14 @@ function applyFolds() {
   setTimeout(updateBlur, 260);
 }
 
+function kindIcon(kind) {
+  return { model: "spark", skill: "spark", mcp: "plug", tool: "code", library: "code" }[kind] || "monitor";
+}
+
 function row(tool) {
   const repo = tool.repo && tool.repo.includes("/") ? tool.repo : "";
   const kact = window.__TAURI_INTERNALS__ ? pickSplit(tool) : "";
-  const article = el(`<article class="row${ticks.names.has(tool.name) ? " ticked" : ""}" data-name="${escapeHtml(tool.name)}" tabindex="0"><span class="kt">${icon(tool.kind === "model" || tool.kind === "skill" ? "spark" : tool.kind === "mcp" ? "plug" : tool.kind === "tool" || tool.kind === "library" ? "code" : "monitor")}</span><div class="rb"><h2>${escapeHtml(tool.name)}</h2><p>${escapeHtml(tool.summary || "")}</p></div><div class="rt">${costTag(tool)}<span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div>${(() => { const link = toolLink(tool); return link ? `<a class="repo" href="${escapeHtml(link.href)}">${escapeHtml(link.label)} ${icon("out")}</a>` : `<span class="repo">${tool.mine ? "On this computer" : "No public repo"}</span>`; })()}${kact}</article>`);
+  const article = el(`<article class="row${ticks.names.has(tool.name) ? " ticked" : ""}" data-name="${escapeHtml(tool.name)}" tabindex="0"><span class="kt">${icon(kindIcon(tool.kind))}</span><div class="rb"><h2>${escapeHtml(tool.name)}</h2><p>${escapeHtml(tool.summary || "")}</p></div><div class="rt">${costTag(tool)}<span class="tag">${escapeHtml(face(tool.kind))}</span><span class="tag">${escapeHtml(effect(tool.kind))}</span>${statusTag(tool)}</div>${(() => { const link = toolLink(tool); return link ? `<a class="repo" href="${escapeHtml(link.href)}">${escapeHtml(link.label)} ${icon("out")}</a>` : `<span class="repo">${tool.mine ? "On this computer" : "No public repo"}</span>`; })()}${kact}</article>`);
   const link = article.querySelector("a.repo");
   if (link) {
     link.addEventListener("click", (event) => {

@@ -23,6 +23,7 @@ pub mod claude_setup;
 pub mod mcpconfig;
 pub mod my_skills;
 pub mod own;
+pub mod pc_scan;
 pub mod picks;
 pub mod plan;
 pub mod project;

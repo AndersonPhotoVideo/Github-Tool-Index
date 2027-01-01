@@ -5,6 +5,18 @@ you already have, add your own tools, or run a whole different list.
 
 ## Mark the tools you already have
 
+In the app, open **On this PC** in the sidebar, under **Yours**.
+
+- It looks at the names of your installed programs, commands, AI connectors and
+  plugins. It runs nothing and sends nothing.
+- Tools it is sure about start ticked. Untick any that are wrong.
+- For the ones it is not sure about, it says what it found and asks you.
+- **One list** shows everything. **One at a time** asks one question at a time.
+- Nothing is saved until you press **Save my list**. The old list is kept beside
+  it as `on-this-pc.txt.bak`.
+
+Or write the list by hand:
+
 1. Open the folder `%LOCALAPPDATA%\ToolShelf` (paste that into the File
    Explorer address bar). On a Mac or Linux it is `~/.cache/toolshelf`.
 2. Make a text file there named `on-this-pc.txt`.

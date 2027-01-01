@@ -1,5 +1,6 @@
 mod commands_extra;
 mod commands_picks;
+mod pc;
 
 use shelf_core::{
     add_own, cache_dir, choose_tools, mark_on_pc, mcp_launch,
@@ -409,25 +410,20 @@ fn open_repo(repo: String) -> Result<(), String> {
         } else {
             return Err("That repo link is not usable.".into());
         };
+    browser_command(&url).spawn().map(|_| ()).map_err(|err| err.to_string())
+}
+
+/// The command that opens a link in the person's own browser.
+fn browser_command(url: &str) -> std::process::Command {
     #[cfg(target_os = "windows")]
-    let mut cmd = {
-        let mut cmd = std::process::Command::new("cmd");
-        cmd.args(["/C", "start", "", &url]);
-        cmd
-    };
+    let (program, before): (&str, &[&str]) = ("rundll32", &["url.dll,FileProtocolHandler"]);
     #[cfg(target_os = "macos")]
-    let mut cmd = {
-        let mut cmd = std::process::Command::new("open");
-        cmd.arg(&url);
-        cmd
-    };
+    let (program, before): (&str, &[&str]) = ("open", &[]);
     #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
-    let mut cmd = {
-        let mut cmd = std::process::Command::new("xdg-open");
-        cmd.arg(&url);
-        cmd
-    };
-    cmd.spawn().map(|_| ()).map_err(|err| err.to_string())
+    let (program, before): (&str, &[&str]) = ("xdg-open", &[]);
+    let mut cmd = std::process::Command::new(program);
+    cmd.args(before).arg(url);
+    cmd
 }
 
 // ---- My skills and Project kit ------------------------------------------------
@@ -456,7 +452,7 @@ fn my_skills_snapshot() -> shelf_core::kit::MySkillsState {
 
 /// Read the shelf again so a changed skills folder shows up. The shared list
 /// is not fetched again: the saved copy is used.
-fn rescan_tools() -> Result<(), String> {
+pub(crate) fn rescan_tools() -> Result<(), String> {
     remember(resolve_index()?);
     Ok(())
 }
@@ -750,6 +746,8 @@ pub fn run() {
             clipboard_read,
             clipboard_restore,
             shelf_self_test_result,
+            pc::pc_scan,
+            pc::pc_save,
             commands_picks::project_add_picks,
             commands_picks::project_remove_picks,
             commands_picks::agent_prompt,
@@ -805,6 +803,15 @@ mod tests {
         let cmd = router_command(&merged);
         assert_eq!(cmd.get_program(), r"C:\Tools\ToolShelf.exe");
         assert_eq!(cmd.get_args().collect::<Vec<_>>(), vec!["--router", "--http"]);
+    }
+
+    /// `cmd /C start` ends a link at `&` and runs the rest as a command.
+    #[test]
+    fn a_link_reaches_the_browser_whole() {
+        let url = "https://github.com/owner/repo/issues/new?template=a.yml&title=Add%3A+X";
+        let cmd = browser_command(url);
+        assert_ne!(cmd.get_program(), "cmd");
+        assert_eq!(cmd.get_args().last().unwrap(), url);
     }
 
     #[test]
