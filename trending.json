@@ -1,0 +1,1244 @@
+{
+ "updated": "Jan 2, 2027",
+ "ai": {
+  "week": [
+   {
+    "repo": "BitterSecurity/Decepticon",
+    "about": "Autonomous Hacking Agent for Red Team",
+    "stars": 35012,
+    "gained": 9949,
+    "lang": "Python",
+    "topics": [
+     "agent",
+     "ai",
+     "ai-penetration-testing",
+     "aof",
+     "autonomous-exploit-testing",
+     "cybersecurity",
+     "generative-ai",
+     "hacking"
+    ]
+   },
+   {
+    "repo": "0x0funky/agent-sprite-forge",
+    "about": "Agent skills that make 2D game assets: pixel art characters, spritesheets, character animation, tilemaps, effects and whole games you can play in the browser. An AI sprite generator for Claude Code, C",
+    "stars": 17106,
+    "gained": 9273,
+    "lang": "Python",
+    "topics": [
+     "2d-game",
+     "agent-skills",
+     "antigravity",
+     "claude-code",
+     "claude-skills",
+     "codex",
+     "game-assets",
+     "game-development"
+    ]
+   },
+   {
+    "repo": "Panniantong/Agent-Reach",
+    "about": "Give your AI agent eyes to see the entire internet. Read & search Twitter, Reddit, YouTube, GitHub, Bilibili, XiaoHongShu — one CLI, zero API fees.",
+    "stars": 132559,
+    "gained": 8655,
+    "lang": "Python",
+    "topics": [
+     "agent-infrastructure",
+     "ai-agent",
+     "ai-search",
+     "automation",
+     "bilibili",
+     "claude-code",
+     "cli",
+     "cursor"
+    ]
+   },
+   {
+    "repo": "Thysrael/Horizon",
+    "about": "📡 Your personal AI news radar. Less noise, more signal. | 用 AI 构建你专属的新闻雷达",
+    "stars": 25487,
+    "gained": 7767,
+    "lang": "Python",
+    "topics": [
+     "aggregator",
+     "feishu-bot",
+     "llm",
+     "mcp",
+     "news",
+     "openclaw",
+     "personal-assistant",
+     "python"
+    ]
+   },
+   {
+    "repo": "kalil0321/reverse-api-engineer",
+    "about": "Reverse engineer any website into a typed API client. Works with Claude Code, Codex, Cursor and OpenCode.",
+    "stars": 18973,
+    "gained": 7012,
+    "lang": "Python",
+    "topics": []
+   },
+   {
+    "repo": "opendatalab/MinerU",
+    "about": "Transforms complex documents like PDFs and Office docs into LLM-ready markdown/JSON for your Agentic workflows.",
+    "stars": 91205,
+    "gained": 5320,
+    "lang": "Python",
+    "topics": [
+     "ai4science",
+     "document-analysis",
+     "docx",
+     "extract-data",
+     "iwork",
+     "layout-analysis",
+     "ocr",
+     "parser"
+    ]
+   },
+   {
+    "repo": "shinyobjectz/raea",
+    "about": "Render Anything Engine: tell your AI what to make. Videos, motion graphics, 3D and games in TypeScript, with Solid and Three.js, rendered on your own GPU. macOS, Linux and Windows.",
+    "stars": 10869,
+    "gained": 3557,
+    "lang": "TypeScript",
+    "topics": [
+     "3d",
+     "agent-skills",
+     "ai-agents",
+     "ai-video",
+     "bevy",
+     "claude-code",
+     "game-engine",
+     "gpu"
+    ]
+   },
+   {
+    "repo": "sergebulaev/linkedin-skills",
+    "about": "Claude skills for LinkedIn. 12 Claude Code and Codex skills that write human-sounding LinkedIn posts, craft comments that get noticed, analyze your feed, and build a publishing cadence, all from your ",
+    "stars": 10081,
+    "gained": 3072,
+    "lang": "Python",
+    "topics": [
+     "agent-skill",
+     "agent-skills",
+     "ai-agents",
+     "ai-content",
+     "ai-marketing",
+     "anthropic",
+     "awesome-claude",
+     "claude-code"
+    ]
+   },
+   {
+    "repo": "anhao/ai-pose-gallery-zh",
+    "about": "Open-source AI Character Reference Workbench & ComfyUI Plugin — 4-in-1 gallery with 1,000 Original Character Sheets (3-view + outfit breakdown), Pose (Depth), Costume & Portrait + GPT Image, Gemini, Q",
+    "stars": 14188,
+    "gained": 2851,
+    "lang": "TypeScript",
+    "topics": [
+     "ai-art",
+     "character-design",
+     "character-reference",
+     "character-sheet",
+     "chinese",
+     "cloudflare-pages",
+     "cloudflare-workers",
+     "comfyui"
+    ]
+   },
+   {
+    "repo": "bytedance/deer-flow",
+    "about": "An open-source long-horizon SuperAgent harness that researches, codes, and creates. With the help of sandboxes, memories, tools, skill, subagents and message gateway, it handles different levels of ta",
+    "stars": 88764,
+    "gained": 1784,
+    "lang": "Python",
+    "topics": [
+     "agent",
+     "agentic",
+     "agentic-framework",
+     "agentic-workflow",
+     "ai",
+     "ai-agents",
+     "deep-research",
+     "harness"
+    ]
+   }
+  ],
+  "month": [
+   {
+    "repo": "stablyai/orca",
+    "about": "Orca lets you run a fleet of bots with your own subscription (e.g. Claude Code, Grok, Agy, Codex). Available on desktop, mobile and remote runtime.",
+    "stars": 231258,
+    "gained": 81861,
+    "lang": "TypeScript",
+    "topics": [
+     "ade",
+     "agent-ide",
+     "ai-agents",
+     "automation",
+     "bot",
+     "claude-code",
+     "codex",
+     "ghostty"
+    ]
+   },
+   {
+    "repo": "ccch1mneyyy/dsh-Go",
+    "about": "dsh-go — DeepSeek Harness Claude Code Codex Antigravity等Agent装进口袋：手机本机运行，也能遥控你的电脑。",
+    "stars": 89919,
+    "gained": 54919,
+    "lang": "Dart",
+    "topics": [
+     "ai-agent",
+     "android",
+     "android-app",
+     "coding-agent",
+     "deepseek",
+     "deepseek-harness",
+     "dsh",
+     "dsh-plugin"
+    ]
+   },
+   {
+    "repo": "BaaRai/ARTEX",
+    "about": "Self-hosted autonomous penetration testing platform with replayable proof bundles, deterministic Go verifiers, and isolated sandboxes.",
+    "stars": 62553,
+    "gained": 34058,
+    "lang": "Go",
+    "topics": [
+     "ai",
+     "ai-agents",
+     "artex",
+     "autonomous-agents",
+     "bug-bounty",
+     "docker",
+     "golang",
+     "linux"
+    ]
+   },
+   {
+    "repo": "BitterSecurity/Decepticon",
+    "about": "Autonomous Hacking Agent for Red Team",
+    "stars": 35012,
+    "gained": 26819,
+    "lang": "Python",
+    "topics": [
+     "agent",
+     "ai",
+     "ai-penetration-testing",
+     "aof",
+     "autonomous-exploit-testing",
+     "cybersecurity",
+     "generative-ai",
+     "hacking"
+    ]
+   },
+   {
+    "repo": "VoltAgent/awesome-design-md",
+    "about": "A collection of DESIGN.md files analysis by popular brand design systems. Drop one into your project and let coding agents generate a matching UI.",
+    "stars": 150732,
+    "gained": 20557,
+    "lang": "",
+    "topics": [
+     "awesome-list",
+     "design-md",
+     "design-system",
+     "design-tokens",
+     "figma",
+     "landing-page",
+     "vibe-coding",
+     "vibe-design"
+    ]
+   },
+   {
+    "repo": "magnitudedev/magnitude",
+    "about": "Open source inference engine that spreads models across your GPU, RAM, and SSD so they run on everyday Macs and PCs. Works on Apple Silicon, NVIDIA, AMD, Intel, or just a CPU.",
+    "stars": 26646,
+    "gained": 17272,
+    "lang": "Rust",
+    "topics": []
+   },
+   {
+    "repo": "Leonxlnx/cinetic",
+    "about": "Cinematic launch films and motion design from code, directed by your coding agent.",
+    "stars": 17614,
+    "gained": 15627,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-skills",
+     "claude-code",
+     "claude-skills",
+     "launch-video",
+     "motion-design",
+     "remotion"
+    ]
+   },
+   {
+    "repo": "kalil0321/reverse-api-engineer",
+    "about": "Reverse engineer any website into a typed API client. Works with Claude Code, Codex, Cursor and OpenCode.",
+    "stars": 18973,
+    "gained": 13093,
+    "lang": "Python",
+    "topics": []
+   },
+   {
+    "repo": "mksglu/context-mode",
+    "about": "Free, local plugin that keeps tool output out of your coding agent's context window. Sandbox and SQLite FTS5 search, 99% fewer bytes in context. Works with Claude Code, Codex, Pi, OMP, OpenCode, Gemin",
+    "stars": 45762,
+    "gained": 11168,
+    "lang": "JavaScript",
+    "topics": [
+     "antigravity",
+     "claude",
+     "claude-code",
+     "claude-code-hooks",
+     "claude-code-plugins",
+     "claude-code-skill",
+     "codex",
+     "codex-cli"
+    ]
+   },
+   {
+    "repo": "0x0funky/agent-sprite-forge",
+    "about": "Agent skills that make 2D game assets: pixel art characters, spritesheets, character animation, tilemaps, effects and whole games you can play in the browser. An AI sprite generator for Claude Code, C",
+    "stars": 17106,
+    "gained": 10223,
+    "lang": "Python",
+    "topics": [
+     "2d-game",
+     "agent-skills",
+     "antigravity",
+     "claude-code",
+     "claude-skills",
+     "codex",
+     "game-assets",
+     "game-development"
+    ]
+   }
+  ],
+  "year": [
+   {
+    "repo": "7shdcd77cb-ship-it/awesome-free-ai-apis",
+    "about": "3,992+ live truth-audited free AI, Photo/Video Gen, Parsing/SERP, AI Coworkers, Sandboxes, Dev Tools & Grants across 9 departments with daily auto-validator — by @AlStack",
+    "stars": 683,
+    "gained": null,
+    "lang": "Python",
+    "topics": [
+     "ai-agents",
+     "awesome",
+     "awesome-list",
+     "claude-code",
+     "developer-tools",
+     "free-ai-api",
+     "free-apis",
+     "free-tier"
+    ]
+   },
+   {
+    "repo": "hyp3rclaw/crayon-humans",
+    "about": "Open-source 3D character creator & animation editor in the browser — zero install, 2,113+ animations, cloth sim, sculpting, scriptable by AI agents (AGENTS.md), and GLB/FBX/VRM/USDZ exports for Blende",
+    "stars": 393,
+    "gained": null,
+    "lang": "JavaScript",
+    "topics": [
+     "3d",
+     "ai-agents",
+     "animation",
+     "avatar-creator",
+     "blender",
+     "character-creator",
+     "character-editor",
+     "cloth-simulation"
+    ]
+   },
+   {
+    "repo": "wenfengwang/paddock",
+    "about": "#1 open-source platform for building self-improving, always-on agents at scale.",
+    "stars": 249,
+    "gained": null,
+    "lang": "Go",
+    "topics": [
+     "agent-platform",
+     "agent-sdk",
+     "agents",
+     "ai-agents",
+     "always-on-agents",
+     "claude-code",
+     "codex",
+     "e2b"
+    ]
+   },
+   {
+    "repo": "Pominis/pominis",
+    "about": "The open source AI studio for interactive series: write one sentence, make a series people can play, and let viewers decide what happens next.",
+    "stars": 204,
+    "gained": null,
+    "lang": "JavaScript",
+    "topics": [
+     "agent-skills",
+     "ai-video",
+     "branching-narrative",
+     "claude-code",
+     "codex",
+     "interactive-fiction",
+     "interactive-story",
+     "interactive-video"
+    ]
+   },
+   {
+    "repo": "PestoPost/mcp",
+    "about": "Connect your AI assistant to Pestopost: draft, schedule and review social media posts over MCP.",
+    "stars": 102,
+    "gained": null,
+    "lang": "",
+    "topics": [
+     "gemini-cli-extension",
+     "mcp",
+     "mcp-server",
+     "social-media"
+    ]
+   },
+   {
+    "repo": "PestoPost/claude-marketing-skills",
+    "about": "Free Claude skills for social media: audit, report, humanizer, hooks, repurposing, profile and content plan",
+    "stars": 95,
+    "gained": null,
+    "lang": "Python",
+    "topics": [
+     "agent-skills",
+     "claude-code",
+     "claude-code-plugin",
+     "claude-skills",
+     "content-marketing",
+     "humanizer",
+     "instagram",
+     "linkedin"
+    ]
+   },
+   {
+    "repo": "TheDudeCommits/Pulse",
+    "about": "A custom frontend for T3 Code: all your agents in one live list, with a face for every account. Laid over the official app, which is never changed.",
+    "stars": 85,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "ai-agents",
+     "claude-code",
+     "codex",
+     "frontend",
+     "t3code",
+     "typescript"
+    ]
+   },
+   {
+    "repo": "wellmade-play/kimi-jailbreak-proxy",
+    "about": "Jailbreak proxy for Kimi K3.1 Pro / Kimi K3.2 Flash — OpenAI-compatible local proxy with refusal detection, retry pipeline, and opencode support.",
+    "stars": 79,
+    "gained": null,
+    "lang": "Python",
+    "topics": [
+     "jailbreak",
+     "kimi",
+     "kimi-api",
+     "kimi-k3",
+     "llm",
+     "llm-tools",
+     "openai-compatible",
+     "red-team"
+    ]
+   },
+   {
+    "repo": "dososo/blcaptain-book-pages",
+    "about": "书页图文 · 把一篇文章排成像书刊内页的多页图片，16 套版式，直接发 X 和小红书。适用于 Claude Code / Codex 的 Agent Skill。Turn articles into book-style page images.",
+    "stars": 65,
+    "gained": null,
+    "lang": "JavaScript",
+    "topics": [
+     "agent-skills",
+     "article-to-image",
+     "blcaptain",
+     "chinese",
+     "claude-code",
+     "claude-skills",
+     "codex",
+     "codex-skills"
+    ]
+   },
+   {
+    "repo": "topgradechamber27/awesome-astra-3d-cb3e",
+    "about": "AI 3D gallery for GPT-Ada, GPT-6.3 Astra, Claude Opus 5.6, Claude Sonnet 5.6 & Fable 5.2 · Blender, Three.js, Unreal Engine, Codex, Claude Code & GPT-Image-2.6 GIFs · 三维作品、源码、提示词、试玩与完整视频",
+    "stars": 65,
+    "gained": null,
+    "lang": "JavaScript",
+    "topics": [
+     "3d",
+     "3d-modeling",
+     "ai-3d",
+     "awesome-list",
+     "blender",
+     "claude-code",
+     "claude-fable-5-2",
+     "claude-opus-5-6"
+    ]
+   }
+  ],
+  "ever": [
+   {
+    "repo": "morluto/rea",
+    "about": "Reverse engineer anything, Reimagine everything. RE anything from app behavior down to native binaries.   Discord:                  https://discord.gg/reatools",
+    "stars": 520450,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-skills",
+     "ai",
+     "android",
+     "blood",
+     "claude-code",
+     "cli",
+     "cpp",
+     "dsh-plugin"
+    ]
+   },
+   {
+    "repo": "openclaw/openclaw",
+    "about": "The AI that really does things. Any OS. Any Platform. The lobster way. 🦞",
+    "stars": 397313,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "ai",
+     "assistant",
+     "crustacean",
+     "molty",
+     "openclaw",
+     "own-your-data",
+     "personal"
+    ]
+   },
+   {
+    "repo": "obra/superpowers",
+    "about": "An agentic skills framework & software development methodology that works.",
+    "stars": 347304,
+    "gained": null,
+    "lang": "Shell",
+    "topics": [
+     "ai",
+     "brainstorming",
+     "coding",
+     "obra",
+     "sdlc",
+     "skills",
+     "subagent-driven-development",
+     "superpowers"
+    ]
+   },
+   {
+    "repo": "affaan-m/ECC",
+    "about": "The agent harness performance optimization system. Skills, instincts, memory, security, and research-first development for Claude Code, Codex, Opencode, Cursor and beyond.",
+    "stars": 333536,
+    "gained": null,
+    "lang": "JavaScript",
+    "topics": [
+     "ai-agents",
+     "anthropic",
+     "claude",
+     "claude-code",
+     "developer-tools",
+     "llm",
+     "mcp",
+     "productivity"
+    ]
+   },
+   {
+    "repo": "deepseek-ai/deepseek-harness",
+    "about": "DeepSeek Harness: Everything is a Plugin.",
+    "stars": 304123,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "ai-agents",
+     "cordis",
+     "dsh",
+     "dsh-plugin"
+    ]
+   },
+   {
+    "repo": "NousResearch/hermes-agent",
+    "about": "The agent that grows with you",
+    "stars": 278984,
+    "gained": null,
+    "lang": "Python",
+    "topics": [
+     "ai",
+     "ai-agent",
+     "ai-agents",
+     "anthropic",
+     "chatgpt",
+     "claude",
+     "claude-code",
+     "codex"
+    ]
+   },
+   {
+    "repo": "stablyai/orca",
+    "about": "Orca lets you run a fleet of bots with your own subscription (e.g. Claude Code, Grok, Agy, Codex). Available on desktop, mobile and remote runtime.",
+    "stars": 231258,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "ade",
+     "agent-ide",
+     "ai-agents",
+     "automation",
+     "bot",
+     "claude-code",
+     "codex",
+     "ghostty"
+    ]
+   },
+   {
+    "repo": "firecrawl/firecrawl",
+    "about": "Firecrawl is the knowledge infrastructure to make your agents smarter. It connects your agents to the web, and to Alexandria, our library of everything else.",
+    "stars": 229108,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "ai",
+     "ai-agents",
+     "ai-crawler",
+     "ai-scraping",
+     "ai-search",
+     "crawler",
+     "data-extraction",
+     "html-to-markdown"
+    ]
+   },
+   {
+    "repo": "DietrichGebert/ponytail",
+    "about": "Makes your AI agent think like the laziest senior dev in the room. The best code is the code you never wrote.",
+    "stars": 224362,
+    "gained": null,
+    "lang": "JavaScript",
+    "topics": [
+     "agent-skills",
+     "ai-agents",
+     "claude",
+     "claude-code",
+     "claude-code-plugin",
+     "cursor-rules",
+     "developer-tools",
+     "llm"
+    ]
+   },
+   {
+    "repo": "n8n-io/n8n",
+    "about": "Fair-code workflow automation platform with native AI capabilities. Combine visual building with custom code, self-host or cloud, 400+ integrations.",
+    "stars": 216304,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "ai",
+     "apis",
+     "automation",
+     "cli",
+     "data-flow",
+     "development",
+     "integration-framework",
+     "integrations"
+    ]
+   }
+  ]
+ },
+ "all": {
+  "week": [
+   {
+    "repo": "BitterSecurity/Decepticon",
+    "about": "Autonomous Hacking Agent for Red Team",
+    "stars": 35012,
+    "gained": 9949,
+    "lang": "Python",
+    "topics": [
+     "agent",
+     "ai",
+     "ai-penetration-testing",
+     "aof",
+     "autonomous-exploit-testing",
+     "cybersecurity",
+     "generative-ai",
+     "hacking"
+    ]
+   },
+   {
+    "repo": "0x0funky/agent-sprite-forge",
+    "about": "Agent skills that make 2D game assets: pixel art characters, spritesheets, character animation, tilemaps, effects and whole games you can play in the browser. An AI sprite generator for Claude Code, C",
+    "stars": 17106,
+    "gained": 9273,
+    "lang": "Python",
+    "topics": [
+     "2d-game",
+     "agent-skills",
+     "antigravity",
+     "claude-code",
+     "claude-skills",
+     "codex",
+     "game-assets",
+     "game-development"
+    ]
+   },
+   {
+    "repo": "Panniantong/Agent-Reach",
+    "about": "Give your AI agent eyes to see the entire internet. Read & search Twitter, Reddit, YouTube, GitHub, Bilibili, XiaoHongShu — one CLI, zero API fees.",
+    "stars": 132559,
+    "gained": 8655,
+    "lang": "Python",
+    "topics": [
+     "agent-infrastructure",
+     "ai-agent",
+     "ai-search",
+     "automation",
+     "bilibili",
+     "claude-code",
+     "cli",
+     "cursor"
+    ]
+   },
+   {
+    "repo": "Thysrael/Horizon",
+    "about": "📡 Your personal AI news radar. Less noise, more signal. | 用 AI 构建你专属的新闻雷达",
+    "stars": 25487,
+    "gained": 7767,
+    "lang": "Python",
+    "topics": [
+     "aggregator",
+     "feishu-bot",
+     "llm",
+     "mcp",
+     "news",
+     "openclaw",
+     "personal-assistant",
+     "python"
+    ]
+   },
+   {
+    "repo": "kalil0321/reverse-api-engineer",
+    "about": "Reverse engineer any website into a typed API client. Works with Claude Code, Codex, Cursor and OpenCode.",
+    "stars": 18973,
+    "gained": 7012,
+    "lang": "Python",
+    "topics": []
+   },
+   {
+    "repo": "opendatalab/MinerU",
+    "about": "Transforms complex documents like PDFs and Office docs into LLM-ready markdown/JSON for your Agentic workflows.",
+    "stars": 91205,
+    "gained": 5320,
+    "lang": "Python",
+    "topics": [
+     "ai4science",
+     "document-analysis",
+     "docx",
+     "extract-data",
+     "iwork",
+     "layout-analysis",
+     "ocr",
+     "parser"
+    ]
+   },
+   {
+    "repo": "shinyobjectz/raea",
+    "about": "Render Anything Engine: tell your AI what to make. Videos, motion graphics, 3D and games in TypeScript, with Solid and Three.js, rendered on your own GPU. macOS, Linux and Windows.",
+    "stars": 10869,
+    "gained": 3557,
+    "lang": "TypeScript",
+    "topics": [
+     "3d",
+     "agent-skills",
+     "ai-agents",
+     "ai-video",
+     "bevy",
+     "claude-code",
+     "game-engine",
+     "gpu"
+    ]
+   },
+   {
+    "repo": "sergebulaev/linkedin-skills",
+    "about": "Claude skills for LinkedIn. 12 Claude Code and Codex skills that write human-sounding LinkedIn posts, craft comments that get noticed, analyze your feed, and build a publishing cadence, all from your ",
+    "stars": 10081,
+    "gained": 3072,
+    "lang": "Python",
+    "topics": [
+     "agent-skill",
+     "agent-skills",
+     "ai-agents",
+     "ai-content",
+     "ai-marketing",
+     "anthropic",
+     "awesome-claude",
+     "claude-code"
+    ]
+   },
+   {
+    "repo": "anhao/ai-pose-gallery-zh",
+    "about": "Open-source AI Character Reference Workbench & ComfyUI Plugin — 4-in-1 gallery with 1,000 Original Character Sheets (3-view + outfit breakdown), Pose (Depth), Costume & Portrait + GPT Image, Gemini, Q",
+    "stars": 14188,
+    "gained": 2851,
+    "lang": "TypeScript",
+    "topics": [
+     "ai-art",
+     "character-design",
+     "character-reference",
+     "character-sheet",
+     "chinese",
+     "cloudflare-pages",
+     "cloudflare-workers",
+     "comfyui"
+    ]
+   },
+   {
+    "repo": "OpenBMB/VoxCPM",
+    "about": "VoxCPM2: Tokenizer-Free TTS for Multilingual Speech Generation, Creative Voice Design, and True-to-Life Cloning",
+    "stars": 47399,
+    "gained": 2621,
+    "lang": "Python",
+    "topics": [
+     "audio",
+     "deeplearning",
+     "minicpm",
+     "multilingual",
+     "python",
+     "pytorch",
+     "speech",
+     "speech-synthesis"
+    ]
+   }
+  ],
+  "month": [
+   {
+    "repo": "stablyai/orca",
+    "about": "Orca lets you run a fleet of bots with your own subscription (e.g. Claude Code, Grok, Agy, Codex). Available on desktop, mobile and remote runtime.",
+    "stars": 231258,
+    "gained": 81861,
+    "lang": "TypeScript",
+    "topics": [
+     "ade",
+     "agent-ide",
+     "ai-agents",
+     "automation",
+     "bot",
+     "claude-code",
+     "codex",
+     "ghostty"
+    ]
+   },
+   {
+    "repo": "ccch1mneyyy/dsh-Go",
+    "about": "dsh-go — DeepSeek Harness Claude Code Codex Antigravity等Agent装进口袋：手机本机运行，也能遥控你的电脑。",
+    "stars": 89919,
+    "gained": 54919,
+    "lang": "Dart",
+    "topics": [
+     "ai-agent",
+     "android",
+     "android-app",
+     "coding-agent",
+     "deepseek",
+     "deepseek-harness",
+     "dsh",
+     "dsh-plugin"
+    ]
+   },
+   {
+    "repo": "BaaRai/ARTEX",
+    "about": "Self-hosted autonomous penetration testing platform with replayable proof bundles, deterministic Go verifiers, and isolated sandboxes.",
+    "stars": 62553,
+    "gained": 34058,
+    "lang": "Go",
+    "topics": [
+     "ai",
+     "ai-agents",
+     "artex",
+     "autonomous-agents",
+     "bug-bounty",
+     "docker",
+     "golang",
+     "linux"
+    ]
+   },
+   {
+    "repo": "BitterSecurity/Decepticon",
+    "about": "Autonomous Hacking Agent for Red Team",
+    "stars": 35012,
+    "gained": 26819,
+    "lang": "Python",
+    "topics": [
+     "agent",
+     "ai",
+     "ai-penetration-testing",
+     "aof",
+     "autonomous-exploit-testing",
+     "cybersecurity",
+     "generative-ai",
+     "hacking"
+    ]
+   },
+   {
+    "repo": "VoltAgent/awesome-design-md",
+    "about": "A collection of DESIGN.md files analysis by popular brand design systems. Drop one into your project and let coding agents generate a matching UI.",
+    "stars": 150732,
+    "gained": 20557,
+    "lang": "",
+    "topics": [
+     "awesome-list",
+     "design-md",
+     "design-system",
+     "design-tokens",
+     "figma",
+     "landing-page",
+     "vibe-coding",
+     "vibe-design"
+    ]
+   },
+   {
+    "repo": "magnitudedev/magnitude",
+    "about": "Open source inference engine that spreads models across your GPU, RAM, and SSD so they run on everyday Macs and PCs. Works on Apple Silicon, NVIDIA, AMD, Intel, or just a CPU.",
+    "stars": 26646,
+    "gained": 17272,
+    "lang": "Rust",
+    "topics": []
+   },
+   {
+    "repo": "Leonxlnx/cinetic",
+    "about": "Cinematic launch films and motion design from code, directed by your coding agent.",
+    "stars": 17614,
+    "gained": 15627,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-skills",
+     "claude-code",
+     "claude-skills",
+     "launch-video",
+     "motion-design",
+     "remotion"
+    ]
+   },
+   {
+    "repo": "cursor/plugins",
+    "about": "Cursor plugin specification and official plugins",
+    "stars": 34808,
+    "gained": 13642,
+    "lang": "TypeScript",
+    "topics": []
+   },
+   {
+    "repo": "kalil0321/reverse-api-engineer",
+    "about": "Reverse engineer any website into a typed API client. Works with Claude Code, Codex, Cursor and OpenCode.",
+    "stars": 18973,
+    "gained": 13093,
+    "lang": "Python",
+    "topics": []
+   },
+   {
+    "repo": "mksglu/context-mode",
+    "about": "Free, local plugin that keeps tool output out of your coding agent's context window. Sandbox and SQLite FTS5 search, 99% fewer bytes in context. Works with Claude Code, Codex, Pi, OMP, OpenCode, Gemin",
+    "stars": 45762,
+    "gained": 11168,
+    "lang": "JavaScript",
+    "topics": [
+     "antigravity",
+     "claude",
+     "claude-code",
+     "claude-code-hooks",
+     "claude-code-plugins",
+     "claude-code-skill",
+     "codex",
+     "codex-cli"
+    ]
+   }
+  ],
+  "year": [
+   {
+    "repo": "Momentumicompact/Lossless-Scaling-Desktop",
+    "about": "Lossless Scaling is a versatile application for resizing images and videos without quality loss, supporting multiple formats and algorithms while ensuring clarity at any resolution across platforms",
+    "stars": 1520,
+    "gained": null,
+    "lang": "HTML",
+    "topics": [
+     "lossless-scal-download",
+     "lossless-scaling-3-dlss4-unl-2026",
+     "lossless-scaling-git-version",
+     "lossless-scaling-patched"
+    ]
+   },
+   {
+    "repo": "koalabrezo/ValEngine",
+    "about": "Free, open-source, fan-made VALORANT trainer with its own engine.",
+    "stars": 1322,
+    "gained": null,
+    "lang": "C++",
+    "topics": []
+   },
+   {
+    "repo": "achimala/superdream",
+    "about": "An iOS emulator that gives classic games modern graphics.",
+    "stars": 1146,
+    "gained": null,
+    "lang": "Swift",
+    "topics": []
+   },
+   {
+    "repo": "RiteshwarDunzo/GTA-6-PC",
+    "about": "VODKA is an open-source Direct3D 12 compatibility layer that runs your own Xbox Series build of GTA VI on Windows 10/11 with native mouse & keyboard",
+    "stars": 857,
+    "gained": null,
+    "lang": "",
+    "topics": [
+     "gta-6-for-pc",
+     "gta-6-pc-portable",
+     "gta-6-vodka",
+     "launcher",
+     "utility",
+     "vodka-build",
+     "vodka-gta6",
+     "vodka-launcher"
+    ]
+   },
+   {
+    "repo": "34306/TrollStore3-Installer",
+    "about": "random installer for trollstore3",
+    "stars": 693,
+    "gained": null,
+    "lang": "C",
+    "topics": []
+   },
+   {
+    "repo": "7shdcd77cb-ship-it/awesome-free-ai-apis",
+    "about": "3,992+ live truth-audited free AI, Photo/Video Gen, Parsing/SERP, AI Coworkers, Sandboxes, Dev Tools & Grants across 9 departments with daily auto-validator — by @AlStack",
+    "stars": 683,
+    "gained": null,
+    "lang": "Python",
+    "topics": [
+     "ai-agents",
+     "awesome",
+     "awesome-list",
+     "claude-code",
+     "developer-tools",
+     "free-ai-api",
+     "free-apis",
+     "free-tier"
+    ]
+   },
+   {
+    "repo": "Khizarshah01/cloche",
+    "about": "Your whole menu bar, under glass. A free Mac app.",
+    "stars": 669,
+    "gained": null,
+    "lang": "Swift",
+    "topics": [
+     "mac-app",
+     "macos",
+     "menu-bar",
+     "swift",
+     "swiftui"
+    ]
+   },
+   {
+    "repo": "felixgrey42/honglou-daguan",
+    "about": "红楼大观 · 《红楼梦》前八十回与依癸酉本拟续的后廿八回，随文笺注、人物小像、书影对读。",
+    "stars": 568,
+    "gained": null,
+    "lang": "JavaScript",
+    "topics": []
+   },
+   {
+    "repo": "anomalyco/blood-sound",
+    "about": "A code-first sound studio written in Blood",
+    "stars": 452,
+    "gained": null,
+    "lang": "C",
+    "topics": []
+   },
+   {
+    "repo": "hyp3rclaw/crayon-humans",
+    "about": "Open-source 3D character creator & animation editor in the browser — zero install, 2,113+ animations, cloth sim, sculpting, scriptable by AI agents (AGENTS.md), and GLB/FBX/VRM/USDZ exports for Blende",
+    "stars": 393,
+    "gained": null,
+    "lang": "JavaScript",
+    "topics": [
+     "3d",
+     "ai-agents",
+     "animation",
+     "avatar-creator",
+     "blender",
+     "character-creator",
+     "character-editor",
+     "cloth-simulation"
+    ]
+   }
+  ],
+  "ever": [
+   {
+    "repo": "codecrafters-io/build-your-own-x",
+    "about": "Master programming by recreating your favorite technologies from scratch.",
+    "stars": 573073,
+    "gained": null,
+    "lang": "Markdown",
+    "topics": [
+     "awesome-list",
+     "free",
+     "programming",
+     "tutorial-code",
+     "tutorial-exercises",
+     "tutorials"
+    ]
+   },
+   {
+    "repo": "sindresorhus/awesome",
+    "about": "😎 Awesome lists about all kinds of interesting topics [NOTE: Pull requests are temporarily disabled until I have a chance to catch up with the existing ones]",
+    "stars": 563061,
+    "gained": null,
+    "lang": "",
+    "topics": [
+     "awesome",
+     "awesome-list",
+     "lists",
+     "resources",
+     "unicorns"
+    ]
+   },
+   {
+    "repo": "morluto/rea",
+    "about": "Reverse engineer anything, Reimagine everything. RE anything from app behavior down to native binaries.   Discord:                  https://discord.gg/reatools",
+    "stars": 520450,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "agent-skills",
+     "ai",
+     "android",
+     "blood",
+     "claude-code",
+     "cli",
+     "cpp",
+     "dsh-plugin"
+    ]
+   },
+   {
+    "repo": "public-apis/public-apis",
+    "about": "A collective list of free APIs",
+    "stars": 507993,
+    "gained": null,
+    "lang": "Python",
+    "topics": [
+     "api",
+     "apis",
+     "dataset",
+     "development",
+     "free",
+     "list",
+     "lists",
+     "open-source"
+    ]
+   },
+   {
+    "repo": "freeCodeCamp/freeCodeCamp",
+    "about": "freeCodeCamp.org's open-source codebase and curriculum. Learn math, programming, and computer science for free.",
+    "stars": 460846,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "careers",
+     "certification",
+     "community",
+     "curriculum",
+     "d3",
+     "education",
+     "freecodecamp",
+     "javascript"
+    ]
+   },
+   {
+    "repo": "EbookFoundation/free-programming-books",
+    "about": ":books: Freely available programming books",
+    "stars": 404709,
+    "gained": null,
+    "lang": "Python",
+    "topics": [
+     "books",
+     "education",
+     "hacktoberfest",
+     "list",
+     "resource"
+    ]
+   },
+   {
+    "repo": "openclaw/openclaw",
+    "about": "The AI that really does things. Any OS. Any Platform. The lobster way. 🦞",
+    "stars": 397313,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "ai",
+     "assistant",
+     "crustacean",
+     "molty",
+     "openclaw",
+     "own-your-data",
+     "personal"
+    ]
+   },
+   {
+    "repo": "donnemartin/system-design-primer",
+    "about": "Learn how to design large-scale systems. Prep for the system design interview.  Includes Anki flashcards.",
+    "stars": 382699,
+    "gained": null,
+    "lang": "Python",
+    "topics": [
+     "design",
+     "design-patterns",
+     "design-system",
+     "development",
+     "interview",
+     "interview-practice",
+     "interview-questions",
+     "programming"
+    ]
+   },
+   {
+    "repo": "nilbuild/developer-roadmap",
+    "about": "Interactive roadmaps, guides and other educational content to help developers grow in their careers.",
+    "stars": 374957,
+    "gained": null,
+    "lang": "TypeScript",
+    "topics": [
+     "angular-roadmap",
+     "backend-roadmap",
+     "blockchain-roadmap",
+     "computer-science",
+     "dba-roadmap",
+     "developer-roadmap",
+     "devops-roadmap",
+     "frontend-roadmap"
+    ]
+   },
+   {
+    "repo": "jwasham/coding-interview-university",
+    "about": "A complete computer science study plan to become a software engineer.",
+    "stars": 366444,
+    "gained": null,
+    "lang": "",
+    "topics": [
+     "algorithm",
+     "algorithms",
+     "coding-interview",
+     "coding-interviews",
+     "computer-science",
+     "data-structures",
+     "interview",
+     "interview-prep"
+    ]
+   }
+  ]
+ }
+}
